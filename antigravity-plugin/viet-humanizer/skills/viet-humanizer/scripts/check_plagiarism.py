@@ -50,12 +50,28 @@ VI_STOPWORDS: Set[str] = {
 ABBREV_RE = re.compile(r"\b(TP|Tp|Q|P|TS|ThS|PGS|GS|KTS|KS|BS|Mr|Mrs|Ms|Dr|St|vs|v\.v)\.")
 TOKEN_RE = re.compile(r"[0-9a-zà-ỹđ]+(?:[.,/%-][0-9a-zà-ỹđ]+)*", re.IGNORECASE)
 VI_CHAR_RE = re.compile(r"[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", re.IGNORECASE)
+ZERO_WIDTH_STRIP_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad\u180e]")
 
 USER_AGENT = "VietHumanizerBot/4.2 (+https://viet-humanizer-studio.pages.dev)"
 
 
+def read_text_file_safe(path: str) -> Tuple[Optional[str], Optional[str]]:
+    """Safely reads a UTF-8 / UTF-8 BOM plain-text file, rejecting binary files cleanly."""
+    try:
+        with open(path, "rb") as bf:
+            sample = bf.read(8192)
+            if b"\x00" in sample:
+                return None, f"Tệp '{path}' là tệp nhị phân (không phải văn bản UTF-8 thuần .txt/.md)."
+        with open(path, "r", encoding="utf-8-sig") as tf:
+            return tf.read(), None
+    except UnicodeDecodeError:
+        return None, f"Tệp '{path}' không đúng mã hóa UTF-8 (có thể là tệp nhị phân .docx/.pdf/.zip)."
+    except OSError as exc:
+        return None, f"Không thể đọc tệp '{path}': {exc}"
+
+
 def strip_markdown_for_scan(raw: str) -> str:
-    s = raw.replace("\r\n", "\n")
+    s = ZERO_WIDTH_STRIP_RE.sub("", raw).replace("\r\n", "\n")
     s = re.sub(r"```[\s\S]*?```", " ", s)
     s = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", s)
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
@@ -86,7 +102,7 @@ def split_paragraphs_and_sentences(raw: str) -> List[Dict[str, Any]]:
 
 
 def norm_tokens(text: str) -> List[str]:
-    norm = unicodedata.normalize("NFC", text).lower()
+    norm = unicodedata.normalize("NFC", ZERO_WIDTH_STRIP_RE.sub("", text)).lower()
     return [m.group(0).lower() for m in TOKEN_RE.finditer(norm)]
 
 
@@ -760,8 +776,11 @@ def main() -> int:
         print(f"LỖI: Không tìm thấy file đầu vào: {args.input}", file=sys.stderr)
         return 2
 
-    with open(args.input, "r", encoding="utf-8-sig") as f:
-        input_text = f.read().strip()
+    raw_input, read_err = read_text_file_safe(args.input)
+    if read_err is not None or raw_input is None:
+        print(f"LỖI: {read_err}", file=sys.stderr)
+        return 2
+    input_text = raw_input.strip()
 
     if not input_text:
         print("LỖI: File đầu vào trống.", file=sys.stderr)
@@ -802,8 +821,11 @@ def main() -> int:
             else:
                 warnings.append(f"Không tải được URL đối chiếu {src_ref}: {page.get('error')}")
         elif os.path.isfile(src_ref):
-            with open(src_ref, "r", encoding="utf-8-sig") as sf:
-                s_text = sf.read().strip()
+            s_raw, s_err = read_text_file_safe(src_ref)
+            if s_err is not None or s_raw is None:
+                warnings.append(s_err or f"Không thể đọc tệp nguồn đối chiếu: {src_ref}")
+                continue
+            s_text = s_raw.strip()
             candidate_docs.append({
                 "id": f"cmp-file-{idx}",
                 "url": f"file://{os.path.abspath(src_ref)}",

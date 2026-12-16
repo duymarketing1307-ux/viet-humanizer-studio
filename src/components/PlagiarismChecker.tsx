@@ -18,6 +18,7 @@ import {
 import {
   extractDomain,
   formatCitation,
+  isUrlExcluded,
   normTokens,
   runPlagiarismComparison,
   type CandidateSourceDoc,
@@ -227,13 +228,14 @@ export default function PlagiarismChecker({
         setErrorMsg('Vui lòng dán nội dung (hoặc lấy từ URL) cho ít nhất 1 bài nguồn đối chiếu bên phải.');
         return;
       }
+      const effectiveCount = validDocs.filter((d) => !isUrlExcluded(d.url, excludeList)).length;
       const localRep = runPlagiarismComparison({
         inputText: text,
         candidateDocs: validDocs,
         mode: 'compare',
         sensitivity,
         excludedUrls: excludeList,
-        webSearchProvider: `Đối chiếu trực tiếp ${validDocs.length} nguồn cục bộ (100% chính xác)`,
+        webSearchProvider: `Đối chiếu trực tiếp ${effectiveCount} nguồn cục bộ (100% chính xác)`,
       });
       setReport(localRep);
       onToast(`Hoàn tất đối chiếu: ${localRep.overallPlagiarismPct}% trùng lặp · ${localRep.uniquePct}% độc bản!`);
@@ -717,10 +719,21 @@ export default function PlagiarismChecker({
                       return (
                         <div
                           key={src.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={isActive}
+                          aria-label={`Chọn nguồn ${src.title} (${src.contributionPct}% trùng khớp) để tô sáng câu tương ứng`}
                           className={`plag-src-card ${isActive ? 'active' : ''}`}
                           onClick={() => {
                             setSelectedSourceId(isActive ? null : src.id);
                             setSelectedSentIdx(isActive ? null : src.sentenceIndices[0] ?? null);
+                          }}
+                          onKeyDown={(e) => {
+                            if ((e.key === 'Enter' || e.key === ' ') && !(e.target as HTMLElement).closest('.plag-src-actions')) {
+                              e.preventDefault();
+                              setSelectedSourceId(isActive ? null : src.id);
+                              setSelectedSentIdx(isActive ? null : src.sentenceIndices[0] ?? null);
+                            }
                           }}
                         >
                           <div className="plag-src-top">

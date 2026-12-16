@@ -69,17 +69,21 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const targetHash = next === 'plagiarism' ? '#plagiarism' : '#humanizer';
       if (window.location.hash !== targetHash) {
-        window.history.replaceState(null, '', targetHash);
+        window.history.pushState({ tab: next }, '', targetHash);
       }
     }
   };
 
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromUrl = () => {
       setActiveAppTab(window.location.hash === '#plagiarism' ? 'plagiarism' : 'humanizer');
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('popstate', syncFromUrl);
+    };
   }, []);
 
   const [sourceText, setSourceText] = useState<string>('');

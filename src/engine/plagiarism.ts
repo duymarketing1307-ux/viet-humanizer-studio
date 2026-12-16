@@ -69,9 +69,11 @@ export interface PlagiarismReport {
 }
 
 const ABBREV_RE = /\b(TP|Tp|Q|P|TS|ThS|PGS|GS|KTS|KS|BS|Mr|Mrs|Ms|Dr|St|vs|v\.v)\./g;
+const ZERO_WIDTH_STRIP_RE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad\u180e]/g;
 
 export function stripMarkdownForScan(raw: string): string {
   return raw
+    .replace(ZERO_WIDTH_STRIP_RE, '')
     .replace(/\r\n/g, '\n')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -115,6 +117,7 @@ export function splitParagraphsAndSentences(raw: string): Array<{ paragraph: num
 export function normTokens(text: string): string[] {
   return (
     text
+      .replace(ZERO_WIDTH_STRIP_RE, '')
       .normalize('NFC')
       .toLowerCase()
       .match(/[0-9a-zà-ỹđ]+(?:[.,/%-][0-9a-zà-ỹđ]+)*/gi) || []

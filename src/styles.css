@@ -1050,6 +1050,9 @@ body {
   min-height: 410px;
   max-height: 540px;
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cg-legend {
@@ -1096,12 +1099,18 @@ body {
   font-size: 14.5px;
   line-height: 1.85;
   color: #1e293b;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cg-sent {
   border-radius: 4px;
   padding: 1px 2px;
   transition: background 0.12s ease, box-shadow 0.12s ease;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .cg-sent-exact {
@@ -1221,6 +1230,9 @@ body {
   gap: 10px;
   max-height: 360px;
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .plag-src-card {
@@ -1230,6 +1242,15 @@ body {
   padding: 11px 13px;
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.plag-src-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .plag-src-card:hover,
@@ -1249,6 +1270,7 @@ body {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink);
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -1256,6 +1278,8 @@ body {
   font-size: 11.5px;
   color: var(--muted);
   margin-top: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .plag-pct-pill {
@@ -1267,6 +1291,7 @@ body {
   padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .plag-src-excerpt {
@@ -1275,6 +1300,8 @@ body {
   font-style: italic;
   margin-top: 7px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .plag-src-actions {
