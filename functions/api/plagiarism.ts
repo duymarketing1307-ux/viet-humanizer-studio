@@ -159,7 +159,17 @@ async function searchViaGeminiGrounding(
     batches.push(picked.slice(i, i + 4));
   }
 
-  const candidateModels = ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+  // Try models most likely to include Free-tier Google Search Grounding (500-1,500 RPD) first,
+  // then newer Flash / Hydrogen models. Fast 429/404 responses fail over in ~300ms each.
+  const candidateModels = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash',
+    'gemini-flash-latest',
+    'gemini-4-hydrogen',
+    'gemini-3-flash-preview',
+  ];
   let workingModel: string | undefined;
   let lastError: string | undefined;
 
@@ -172,6 +182,7 @@ async function searchViaGeminiGrounding(
 
     for (const model of modelsToTry) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const isGen3Or4 = /^gemini-(?:3|4)/i.test(model);
       const isLite = /lite/i.test(model);
       const buildBody = (withMinimalThinking: boolean) =>
         JSON.stringify({
@@ -185,10 +196,10 @@ async function searchViaGeminiGrounding(
         });
 
       try {
-        let up = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildBody(!isLite), 22000);
+        let up = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildBody(isGen3Or4 && !isLite), 18000);
         let rawText = await up.text();
         if (!up.ok && up.status === 400 && /thinking/i.test(rawText)) {
-          up = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildBody(false), 22000);
+          up = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildBody(false), 18000);
           rawText = await up.text();
         }
         let data: {
@@ -283,7 +294,7 @@ async function searchViaWikipedia(
     const wikiHost = isLikelyVi ? 'vi.wikipedia.org' : 'en.wikipedia.org';
 
     try {
-      const searchUrl = `https://${wikiHost}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=2&format=json`;
+      const searchUrl = `https://${wikiHost}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=3&format=json`;
       const sRes = await fetch(searchUrl, {
         headers: { 'User-Agent': 'VietHumanizerBot/4.2 (https://viet-humanizer-studio.pages.dev)' },
         signal: AbortSignal.timeout(4500),

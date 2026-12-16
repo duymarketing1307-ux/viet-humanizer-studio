@@ -568,7 +568,7 @@ def search_wikipedia(fingerprints: List[Dict[str, Any]]) -> List[Dict[str, Any]]
             continue
         wiki_host = "vi.wikipedia.org" if VI_CHAR_RE.search(clean_q) else "en.wikipedia.org"
         try:
-            s_url = f"https://{wiki_host}/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(clean_q)}&srlimit=2&format=json"
+            s_url = f"https://{wiki_host}/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(clean_q)}&srlimit=3&format=json"
             req = urllib.request.Request(s_url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=6.0) as resp:
                 s_data = json.loads(resp.read().decode("utf-8", errors="replace"))
@@ -641,7 +641,15 @@ def search_gemini_grounding(fingerprints: List[Dict[str, Any]], gemini_key: str)
         + numbered
     )
     last_error: Optional[str] = None
-    for model in ("gemini-4-hydrogen", "gemini-3-flash-preview", "gemini-3.5-flash-lite"):
+    for model in (
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-flash-latest",
+        "gemini-4-hydrogen",
+        "gemini-3-flash-preview",
+    ):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model)}:generateContent?key={urllib.parse.quote(gemini_key)}"
         payload = json.dumps({
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
