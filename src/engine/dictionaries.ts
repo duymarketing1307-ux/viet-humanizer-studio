@@ -175,38 +175,38 @@ export const YMYL_HYPE_CLICKBAIT_VI: string[] = [
 ];
 
 export const FLUFF_OPENING_PATTERNS_VI: RegExp[] = [
-  /^\s*trong bối cảnh\b/i,
-  /^\s*trong thời đại\b/i,
+  /^\s*trong bối cảnh(?![0-9A-Za-zÀ-ỹĐđ])/i,
+  /^\s*trong thời đại(?![0-9A-Za-zÀ-ỹĐđ])/i,
   /^\s*hiện nay,\s/i,
   /^\s*ngày nay,\s/i,
-  /^\s*thị trường\b.{0,45}\bđang (?:ngày càng|dành sự quan tâm|thu hút)/i,
-  /^\s*bạn đang tìm hiểu\b/i,
-  /^\s*bạn có biết\b/i,
-  /^\s*có bao giờ bạn\b/i,
-  /^\s*như chúng ta đã biết\b/i,
-  /^\s*không thể phủ nhận\b/i,
-  /^\s*khi nhắc đến\b/i,
+  /^\s*thị trường.{0,55}\s(?:đang ngày càng|đang dành sự quan tâm|đang thu hút|đang chứng kiến)/i,
+  /^\s*bạn đang tìm hiểu/i,
+  /^\s*bạn có biết/i,
+  /^\s*có bao giờ bạn/i,
+  /^\s*như chúng ta đã biết/i,
+  /^\s*không thể phủ nhận/i,
+  /^\s*khi nhắc đến/i,
 ];
 
 export const EXPERIENCE_OBSERVATION_REGEXES_VI: RegExp[] = [
-  /\bsố\s+\d+\s+đường\b/gi,
-  /\b(?:phường|quận|huyện|xã|thị trấn)\s+[A-ZÀ-ỸĐ]/g,
-  /\b(?:mặt tiền|hẻm|ngã tư|vòng xoay|nút giao|trục đường)\b/gi,
-  /\bcách\b.{1,25}\b\d+(?:[.,]\d+)?\s*(?:m|km|phút)\b/gi,
-  /\b(?:giờ cao điểm|giờ tan tầm|thực địa|hiện trường|hiện trạng|khảo sát|quan sát|kiểm tra trực tiếp|đo thực tế|thử nghiệm|sử dụng thực tế|trải nghiệm thực tế|trên thực tế|đi thực tế)\b/gi,
-  /\b(?:mật độ dân cư|mật độ xây dựng|hạ tầng xung quanh|lối thoát xe|nhà phố|khu dân cư hiện hữu)\b/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])số\s+\d+\s+đường(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:phường|quận|huyện|xã|thị trấn)\s+[A-ZÀ-ỸĐ]/g,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:mặt tiền|hẻm|ngã tư|vòng xoay|nút giao|trục đường)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])cách.{1,25}\d+(?:[.,]\d+)?\s*(?:m|km|phút)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:giờ cao điểm|giờ tan tầm|thực địa|hiện trường|hiện trạng|khảo sát|quan sát|kiểm tra trực tiếp|đo thực tế|thử nghiệm|sử dụng thực tế|trải nghiệm thực tế|trên thực tế|đi thực tế)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:mật độ dân cư|mật độ xây dựng|hạ tầng xung quanh|lối thoát xe|nhà phố|khu dân cư hiện hữu)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
 ];
 
 export const TRUST_NUANCE_REGEXES_VI: RegExp[] = [
-  /\b(?:chưa có văn bản|chưa được phê duyệt|chưa chính thức|chưa xác nhận|mới dừng ở|mới là đề xuất|đề xuất|đang lấy ý kiến|đang chờ|dự kiến)\b/gi,
-  /\b(?:rủi ro|hạn chế|nhược điểm|lưu ý|điều kiện|phụ thuộc vào|áp lực|ùn tắc|chậm tiến độ|chi phí phát sinh|cần kiểm chứng)\b/gi,
-  /\b(?:tách bạch|phân biệt rõ|khác với|trái lại|ngược lại|tuy nhiên|mặt khác|song cần)\b/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:chưa có văn bản|chưa được phê duyệt|chưa chính thức|chưa xác nhận|mới dừng ở|mới là đề xuất|đề xuất|đang lấy ý kiến|đang chờ|dự kiến)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:rủi ro|hạn chế|nhược điểm|lưu ý|điều kiện|phụ thuộc vào|áp lực|ùn tắc|chậm tiến độ|chi phí phát sinh|cần kiểm chứng)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:tách bạch|phân biệt rõ|khác với|trái lại|ngược lại|tuy nhiên|mặt khác|song cần)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
 ];
 
 export const AUTHORITY_SOURCE_REGEXES_VI: RegExp[] = [
-  /\b(?:UBND|Sở\s+[A-ZÀ-ỸĐ]|Bộ\s+[A-ZÀ-ỸĐ]|Chính phủ|Quốc hội|Nghị định|Thông tư|Quyết định|Luật\s+[A-ZÀ-ỸĐ])/g,
-  /\b(?:quy hoạch\s+1\/\d+|1\/500|1\/2000|giấy phép|chấp thuận chủ trương|hồ sơ pháp lý|hồ sơ|niêm yết|công bố|phê duyệt)\b/gi,
-  /\b(?:Tập đoàn|Công ty\s+(?:TNHH|Cổ phần|CP)|Cổ phần|TNHH)\b/gi,
-  /\b(?:báo chí đưa tin|theo hồ sơ|theo tài liệu|theo dữ liệu|theo báo cáo|theo VOV|theo VnExpress|theo Tuổi Trẻ|theo CafeF)\b/gi,
-  /\b(?:năm\s+(?:19|20)\d{2}|tháng\s+\d{1,2}\/(?:19|20)\d{2}|quý\s+[1-4]\/(?:19|20)\d{2})\b/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:UBND|Sở\s+[A-ZÀ-ỸĐ]|Bộ\s+[A-ZÀ-ỸĐ]|Chính phủ|Quốc hội|Nghị định|Thông tư|Quyết định|Luật\s+[A-ZÀ-ỸĐ])/g,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:quy hoạch\s+1\/\d+|1\/500|1\/2000|giấy phép|chấp thuận chủ trương|hồ sơ pháp lý|hồ sơ|niêm yết|công bố|phê duyệt)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:Tập đoàn|Công ty\s+(?:TNHH|Cổ phần|CP)|Cổ phần|TNHH)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:báo chí đưa tin|theo hồ sơ|theo tài liệu|theo dữ liệu|theo báo cáo|theo VOV|theo VnExpress|theo Tuổi Trẻ|theo CafeF)(?![0-9A-Za-zÀ-ỹĐđ])/gi,
+  /(?<![0-9A-Za-zÀ-ỹĐđ])(?:năm\s+(?:19|20)\d{2}|tháng\s+\d{1,2}\/(?:19|20)\d{2}|quý\s+[1-4]\/(?:19|20)\d{2})(?![0-9A-Za-zÀ-ỹĐđ])/gi,
 ];

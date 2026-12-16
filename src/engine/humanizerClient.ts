@@ -195,7 +195,9 @@ ${profile.promptRule}
 5. NHỊP ĐOẠN ĐA TẦNG & DỄ QUÉT CHO AI OVERVIEWS:
    - KHÔNG BAO GIỜ tách mọi câu thành từng đoạn 1 câu rời rạc, và cũng không viết đoạn tường chữ > 165 từ.
    - Gom các câu cùng ý thành đoạn dài 3–5 câu liền mạch (~55–115 từ, không xuống dòng giữa các câu trong cùng đoạn), xen kẽ với đúng 1–2 đoạn ngắn 1 câu để nhấn mạnh dữ kiện.
-6. NHỊP CÂU BIẾN THIÊN MẠNH (BURSTINESS CV >= 0.36): Trong mỗi đoạn 3–5 câu, trộn câu ngắn 10–13 từ (chứa số liệu/địa danh thật) xen kẽ câu phân tích dài 25–35 từ, không để 3 câu liên tiếp dài bằng nhau.
+6. NHỊP CÂU BIẾN THIÊN MẠNH (BURSTINESS CV >= 0.36 — CỰC KỲ QUAN TRỌNG):
+   - TUYỆT ĐỐI KHÔNG viết mọi câu đều dài 22–40 từ!
+   - Trong MỖI đoạn 3–4 câu, BẮT BUỘC cài ít nhất 1–2 câu dữ kiện ngắn gọn CHỈ 9–13 TỪ (chứa số liệu/mốc năm/địa danh thật, ví dụ: "Năm 2011, đồ án quy hoạch 1/500 cũ được phê duyệt." hoặc "Khu đất tại số 238 đường 3 Tháng 2 rộng 8,2 ha.") đứng xen kẽ câu phân tích dài 25–35 từ. Không để 3 câu liên tiếp dài bằng nhau.
 7. XOAY VÒNG 6 KIỂU MỞ CÂU TRONG TỪNG CỤM 6 CÂU: Luân phiên Thời gian / Địa điểm / Điều kiện-Nguồn / Số liệu / Chủ thể riêng / Mệnh đề thường.
 8. TÍN HIỆU E-E-A-T & TRUNG THỰC 2 CHIỀU (TRUSTWORTHINESS): Ghi đích danh pháp nhân, cơ quan, mốc năm/tháng; tách bạch rõ hồ sơ đã duyệt vs đề xuất/chưa chính thức; giữ góc nhìn khách quan 2 chiều (nêu hạn chế/rủi ro/điều kiện có trong Fact-Sheet). CẤM tuyệt đối cam kết phóng đại YMYL ("chắc chắn sinh lời", "cam kết tăng giá", "không có rủi ro", "cơ hội ngàn năm có một", "sốt đất").
 9. MỞ BÀI ANSWER-FIRST & CẤU TRÚC H1 -> H2 CHUẨN QUERY FAN-OUT:
@@ -232,7 +234,7 @@ ${factSheet}`;
 
     const fixPrompt = `Bản viết hiện tại chưa đạt chuẩn khép kín 4 trục. Hãy sửa TRIỆT ĐỂ các lỗi dưới đây trên đúng bài viết này:
 - LƯU Ý NHỊP ĐOẠN: Nếu đang có quá nhiều đoạn 1 câu rời rạc, hãy GOM các câu cùng ý thành đoạn 3–5 câu liền mạch (chỉ giữ 1–2 đoạn 1 câu nhấn mạnh).
-- LƯU Ý NHỊP CÂU: Trộn câu ngắn 10–13 từ (chứa số liệu/sự kiện thật) với câu dài 25–35 từ, xoay vòng kiểu mở câu (Thời gian / Địa điểm / Điều kiện / Số liệu / Chủ thể).
+- LƯU Ý NHỊP CÂU (CHỐNG BÁO OAN GPTZERO): Nếu CV câu < 0.34 hoặc có vùng trượt yếu (Weak-Spot), BẮT BUỘC chẻ gọn một số câu dài thành các câu dữ kiện ngắn 9–13 từ (chứa mốc năm/số liệu/địa danh thật) đứng xen giữa các câu dài 25–35 từ, đồng thời xoay vòng kiểu mở câu (Thời gian / Địa điểm / Điều kiện / Số liệu / Chủ thể).
 - Giữ 100% số liệu đã có và từ khóa ${kwText}.
 
 BÁO CÁO LỖI CẦN SỬA:
