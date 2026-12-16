@@ -172,10 +172,13 @@ ${profile.promptRule}
 2. CẤM GIỌNG AI RĂN DẠY / COPYWRITER: Cấm tuyệt đối "bạn cần", "nhà đầu tư cần/nên", "người mua cần/nên", "đừng tin lời đồn", "khoan vội bàn", "dân làm nghề", câu hỏi tu từ (?), câu châm ngôn 6-10 từ rỗng, khung "Thứ nhất.. Thứ tư.." hay "Đầu tiên.. Sau cùng..".
 3. CẤM TỪ SÁO RỖNG & DANH TỪ ĐỆM: Cấm "trong bối cảnh", "đáng chú ý", "hơn nữa", "bên cạnh đó", "không chỉ... mà còn...", "tóm lại", "nhìn chung", "vị trí đắc địa", "tọa lạc tại", "mở ra cơ hội"; cấm tối đa danh từ đệm kiểu LLM ("bài toán", "câu chuyện", "bước ngoặt", "biến số", "yếu tố", "khả năng", "vấn đề", "quá trình", "chốt chặn").
 4. TRIỆT TIÊU CÂU CHỐT THẮT NƠ (BOW-TIE) & LẶP Ý LIỀN KỀ: Tuyệt đối không kết đoạn bằng câu tóm lại ý vừa viết ("Đó là mốc...", "Diễn biến này...", "Điều này..."). Dừng đoạn ngay khi hết dữ kiện mới.
-5. NHỊP ĐOẠN ĐA TẦNG (CHỐNG BÁO OAN): Với bài >= 450 từ, BẮT BUỘC xen kẽ đoạn 1 câu (nêu 1 mốc dữ kiện sắc gọn), đoạn 2-3 câu và đoạn 4-5 câu liền mạch. Không để mọi đoạn đều 2-3 câu.
-6. XOAY VÒNG 6 KIỂU MỞ CÂU TRONG TỪNG CỤM 6 CÂU: Luân phiên Thời gian / Địa điểm / Nguồn-Điều kiện / Số liệu / Chủ thể riêng / Mệnh đề thường.
-7. DÀY DỮ KIỆN THẬT + NGOẶC ĐƠN/NGOẶC KÉP: >= 75% số câu có mỏ neo thật (số, ngày/năm, địa danh, ngoặc kép "...", ngoặc đơn (...)). Cấm bullet "- **Tiêu đề:**" và cấm dấu gạch ngang dài "—" hoặc " – ".
-8. BẢO TOÀN 100% SỐ LIỆU, PHÁP LÝ & TỪ KHÓA SEO: Không được thiếu bất kỳ con số, ngày tháng, tên pháp nhân nào trong PROTECTED_FACTS, và không bịa thêm chi tiết ngoài Fact-Sheet.
+5. NHỊP ĐOẠN ĐA TẦNG (CHỐNG BÁO OAN — RẤT QUAN TRỌNG):
+   - KHÔNG BAO GIỜ tách mọi câu thành từng đoạn 1 câu rời rạc!
+   - Phải gom các câu cùng ý thành đoạn dài 3–5 câu liền mạch (không xuống dòng giữa các câu trong cùng một đoạn), xen kẽ với đúng 1–2 đoạn ngắn 1 câu để nhấn ý.
+   - Ví dụ nhịp chuẩn cho bài ~400 từ (4–5 đoạn): Đoạn 1 gồm 3 câu liền nhau; Đoạn 2 gồm 4 câu liền nhau; Đoạn 3 gồm 1 câu nhấn mạnh dữ kiện; Đoạn 4 gồm 4 câu liền nhau.
+6. NHỊP CÂU BIẾN THIÊN MẠNH (BURSTINESS CV >= 0.36): Trong mỗi đoạn 3–5 câu, BẮT BUỘC trộn câu thông tin ngắn gọn (10–13 từ, chứa số liệu/địa danh thật) xen kẽ câu phân tích dài 25–35 từ, không để 3 câu liên tiếp dài bằng nhau.
+7. XOAY VÒNG 6 KIỂU MỞ CÂU TRONG TỪNG CỤM 6 CÂU: Luân phiên Thời gian (Năm 2008..., Tháng 10/2026...) / Địa điểm (Tại số 238..., Quanh khu đất...) / Điều kiện-Nguồn (Theo hồ sơ..., Nếu triển khai...) / Số liệu (Hơn 4,2 ha..., 8,2 ha...) / Chủ thể riêng (Vingroup..., Berjaya...) / Mệnh đề thường.
+8. DÀY DỮ KIỆN THẬT + NGOẶC ĐƠN/NGOẶC KÉP + BẢO TOÀN 100% SỐ LIỆU & TỪ KHÓA SEO: >= 75% số câu có mỏ neo thật (số, ngày/năm, địa danh, ngoặc kép "...", ngoặc đơn (...)). Cấm bullet "- **Tiêu đề:**" và cấm dấu gạch ngang dài "—" hoặc " – ". Giữ 100% mọi con số, ngày tháng, tên pháp nhân trong PROTECTED_FACTS.
 
 Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (H1, H2, đoạn văn xuôi sạch), không kèm lời bình luận mở đầu hay kết thúc.`;
 
@@ -187,16 +190,19 @@ ${factSheet}`;
   let audit = analyzeText(draft, sourceText, keywords);
   let passesUsed = 1;
 
-  // PHA 3: Vòng lặp tự vá lỗi 4 trục (tối đa 2 vòng tự sửa nếu FAIL)
-  for (let loop = 1; loop <= 2 && audit.overallStatus === 'FAIL'; loop++) {
+  // PHA 3: Vòng lặp tự vá lỗi 4 trục (tối đa 3 vòng tự sửa nếu chưa PASS)
+  for (let loop = 1; loop <= 3 && audit.overallStatus === 'FAIL'; loop++) {
     onProgress({
       phase: 'surgery',
-      label: `Pha 3/5 — Tự tinh chỉnh 4 trục (Vòng ${loop}/2)`,
+      label: `Pha 3/5 — Tự tinh chỉnh 4 trục (Vòng ${loop}/3)`,
       detail: `Đang sửa ${audit.gateFailures.length} điểm chưa đạt ngưỡng xanh (Score ${audit.humanScore}/100, False-Flag ${audit.falseFlagRiskPct}%)...`,
-      percent: 62 + loop * 8,
+      percent: 58 + loop * 8,
     });
 
-    const fixPrompt = `Bản viết hiện tại chưa đạt chuẩn khép kín 4 trục. Hãy sửa TRIỆT ĐỂ các lỗi dưới đây trên đúng bài viết này (giữ nguyên các phần đã tốt, KHÔNG bịa thêm số liệu ngoài Fact-Sheet, giữ 100% từ khóa ${kwText}):
+    const fixPrompt = `Bản viết hiện tại chưa đạt chuẩn khép kín 4 trục. Hãy sửa TRIỆT ĐỂ các lỗi dưới đây trên đúng bài viết này:
+- LƯU Ý NHỊP ĐOẠN: Nếu đang có quá nhiều đoạn 1 câu rời rạc, hãy GOM các câu cùng ý thành đoạn 3–5 câu liền mạch (chỉ giữ 1–2 đoạn 1 câu nhấn mạnh).
+- LƯU Ý NHỊP CÂU: Trộn câu ngắn 10–13 từ (chứa số liệu/sự kiện thật) với câu dài 25–35 từ, xoay vòng kiểu mở câu (Thời gian / Địa điểm / Điều kiện / Số liệu / Chủ thể).
+- Giữ 100% số liệu trong Fact-Sheet và từ khóa ${kwText}.
 
 BÁO CÁO LỖI CẦN SỬA:
 ${formatAuditIssuesForPrompt(audit)}
@@ -209,8 +215,16 @@ ${draft}
 
 Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), không giải thích thêm.`;
 
-    draft = cleanMarkdownOutput(await callLlm(config, editorSystem, fixPrompt, 0.65));
-    audit = analyzeText(draft, sourceText, keywords);
+    const candidate = cleanMarkdownOutput(await callLlm(config, editorSystem, fixPrompt, 0.65));
+    const candAudit = analyzeText(candidate, sourceText, keywords);
+    // Keep candidate if it improves score or reduces false-flag risk without losing facts
+    if (
+      candAudit.humanScore > audit.humanScore ||
+      (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct)
+    ) {
+      draft = candidate;
+      audit = candAudit;
+    }
     passesUsed++;
   }
 
@@ -261,9 +275,10 @@ Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
 
       const patched = cleanMarkdownOutput(await callLlm(config, editorSystem, surgeryPrompt, 0.6));
       const patchedAudit = analyzeText(patched, sourceText, keywords);
-      // Only accept surgery if it preserves facts/SEO and improves or maintains quality
+      // Only accept surgery if it strictly keeps or improves score & false-flag risk and preserves facts
       if (
-        patchedAudit.humanScore >= audit.humanScore - 2 &&
+        patchedAudit.humanScore >= audit.humanScore &&
+        patchedAudit.falseFlagRiskPct <= audit.falseFlagRiskPct &&
         (!patchedAudit.comparison || patchedAudit.comparison.factRetentionPct >= 95)
       ) {
         draft = patched;
