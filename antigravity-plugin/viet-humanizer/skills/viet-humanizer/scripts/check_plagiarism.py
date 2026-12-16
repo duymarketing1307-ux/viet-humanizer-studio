@@ -264,32 +264,44 @@ def select_search_fingerprint_sentences(raw_text: str, max_queries: int = 8) -> 
 def get_thresholds(sensitivity: str) -> Dict[str, Any]:
     if sensitivity == "strict":
         return {
-            "exactMinRun": 5,
-            "exactShortRun": 4,
-            "exactFourgramRatio": 0.42,
+            "exactMinRun": 8,
+            "exactMidRun": 6,
+            "exactMidRatio": 0.30,
+            "exactShortRun": 5,
+            "exactShortRatio": 0.50,
+            "exactFourgramRatio": 0.38,
+            "exactFourgramMinRun": 5,
             "paraContainment": 0.45,
             "paraDice": 0.42,
             "paraMinSharedContent": 4,
-            "paraMinContentInExact": 3,
+            "paraMinContentInExact": 4,
         }
     if sensitivity == "relaxed":
         return {
-            "exactMinRun": 7,
-            "exactShortRun": 6,
-            "exactFourgramRatio": 0.58,
+            "exactMinRun": 12,
+            "exactMidRun": 9,
+            "exactMidRatio": 0.38,
+            "exactShortRun": 7,
+            "exactShortRatio": 0.60,
+            "exactFourgramRatio": 0.55,
+            "exactFourgramMinRun": 7,
             "paraContainment": 0.60,
             "paraDice": 0.54,
             "paraMinSharedContent": 6,
-            "paraMinContentInExact": 4,
+            "paraMinContentInExact": 5,
         }
     return {
-        "exactMinRun": 6,
-        "exactShortRun": 5,
-        "exactFourgramRatio": 0.50,
+        "exactMinRun": 10,
+        "exactMidRun": 8,
+        "exactMidRatio": 0.32,
+        "exactShortRun": 6,
+        "exactShortRatio": 0.55,
+        "exactFourgramRatio": 0.45,
+        "exactFourgramMinRun": 6,
         "paraContainment": 0.52,
         "paraDice": 0.46,
         "paraMinSharedContent": 5,
-        "paraMinContentInExact": 3,
+        "paraMinContentInExact": 4,
     }
 
 
@@ -404,13 +416,14 @@ def run_plagiarism_comparison(
                 exact_content_count >= th["paraMinContentInExact"]
                 and (
                     max_run >= th["exactMinRun"]
-                    or (word_count <= 10 and max_run >= th["exactShortRun"] and exact_ratio >= 0.5)
-                    or (fourgram_ratio >= th["exactFourgramRatio"] and max_run >= 4)
+                    or (max_run >= th["exactMidRun"] and exact_ratio >= th["exactMidRatio"])
+                    or (word_count <= 12 and max_run >= th["exactShortRun"] and exact_ratio >= th["exactShortRatio"])
+                    or (fourgram_ratio >= th["exactFourgramRatio"] and max_run >= th["exactFourgramMinRun"])
                 )
             )
 
             if is_exact:
-                sim_pct = min(100, round(max(exact_ratio * 100, fourgram_ratio * 100, 68)))
+                sim_pct = min(100, round(max(exact_ratio * 100, fourgram_ratio * 100, 55)))
                 if best_kind != "EXACT" or sim_pct > best_sim or (sim_pct == best_sim and max_run > best_exact_run):
                     best_kind = "EXACT"
                     best_sim = sim_pct
@@ -481,12 +494,22 @@ def run_plagiarism_comparison(
     source_agg: Dict[str, Dict[str, Any]] = {}
 
     for sr in sentence_results:
+        exact_credit = (
+            min(sr["wordCount"], max(sr["exactRunWords"], round((sr["wordCount"] * sr["similarityPct"]) / 100)))
+            if sr["kind"] == "EXACT"
+            else 0
+        )
+        para_credit = (
+            round(sr["wordCount"] * min(0.85, max(0.45, sr["similarityPct"] / 100)))
+            if sr["kind"] == "PARAPHRASE"
+            else 0
+        )
         if sr["kind"] == "EXACT":
             exact_sents += 1
-            exact_words += sr["wordCount"]
+            exact_words += exact_credit
         elif sr["kind"] == "PARAPHRASE":
             para_sents += 1
-            para_words += sr["wordCount"]
+            para_words += para_credit
         else:
             uniq_sents += 1
 
@@ -504,17 +527,17 @@ def run_plagiarism_comparison(
             })
             if sr["kind"] == "EXACT":
                 cur["exactSents"] += 1
-                cur["weightedWords"] += sr["wordCount"]
+                cur["weightedWords"] += exact_credit
             else:
                 cur["paraSents"] += 1
-                cur["weightedWords"] += sr["wordCount"] * 0.65
+                cur["weightedWords"] += para_credit * 0.75
             cur["simSum"] += sr["similarityPct"]
             cur["indices"].append(sr["sentenceIndex"])
 
     denom = max(total_words, 1)
     exact_pct = round((exact_words / denom) * 100, 1)
     para_pct = round((para_words / denom) * 100, 1)
-    overall_pct = min(100, round(((exact_words + para_words * 0.65) / denom) * 100))
+    overall_pct = min(100, round(((exact_words + para_words * 0.75) / denom) * 100))
     unique_pct = max(0, 100 - overall_pct)
 
     sources_out = []

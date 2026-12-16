@@ -237,45 +237,65 @@ function prepareSourceDoc(doc: CandidateSourceDoc): PreparedSource {
 
 interface SensitivityThresholds {
   exactMinRun: number;
+  exactMidRun: number;
+  exactMidRatio: number;
   exactShortRun: number;
+  exactShortRatio: number;
   exactFourgramRatio: number;
+  exactFourgramMinRun: number;
   paraContainment: number;
   paraDice: number;
   paraMinSharedContent: number;
   paraMinContentInExact: number;
 }
 
+/**
+ * Calibrated specifically for Vietnamese (syllable-spaced language where 1 technical term like
+ * "tối ưu hóa công cụ tìm kiếm" = 7 tokens and "Ủy ban nhân dân Thành phố Hồ Chí Minh" = 9 tokens).
+ */
 function getThresholds(sensitivity: PlagiarismSensitivity): SensitivityThresholds {
   if (sensitivity === 'strict') {
     return {
-      exactMinRun: 5,
-      exactShortRun: 4,
-      exactFourgramRatio: 0.42,
+      exactMinRun: 8,
+      exactMidRun: 6,
+      exactMidRatio: 0.30,
+      exactShortRun: 5,
+      exactShortRatio: 0.50,
+      exactFourgramRatio: 0.38,
+      exactFourgramMinRun: 5,
       paraContainment: 0.45,
       paraDice: 0.42,
       paraMinSharedContent: 4,
-      paraMinContentInExact: 3,
+      paraMinContentInExact: 4,
     };
   }
   if (sensitivity === 'relaxed') {
     return {
-      exactMinRun: 7,
-      exactShortRun: 6,
-      exactFourgramRatio: 0.58,
+      exactMinRun: 12,
+      exactMidRun: 9,
+      exactMidRatio: 0.38,
+      exactShortRun: 7,
+      exactShortRatio: 0.60,
+      exactFourgramRatio: 0.55,
+      exactFourgramMinRun: 7,
       paraContainment: 0.60,
       paraDice: 0.54,
       paraMinSharedContent: 6,
-      paraMinContentInExact: 4,
+      paraMinContentInExact: 5,
     };
   }
   return {
-    exactMinRun: 6,
-    exactShortRun: 5,
-    exactFourgramRatio: 0.50,
+    exactMinRun: 10,
+    exactMidRun: 8,
+    exactMidRatio: 0.32,
+    exactShortRun: 6,
+    exactShortRatio: 0.55,
+    exactFourgramRatio: 0.45,
+    exactFourgramMinRun: 6,
     paraContainment: 0.52,
     paraDice: 0.46,
     paraMinSharedContent: 5,
-    paraMinContentInExact: 3,
+    paraMinContentInExact: 4,
   };
 }
 
@@ -390,11 +410,12 @@ export function runPlagiarismComparison(params: {
       const isExactMatch =
         exactContentCount >= th.paraMinContentInExact &&
         (maxRun >= th.exactMinRun ||
-          (wordCount <= 10 && maxRun >= th.exactShortRun && exactRatio >= 0.5) ||
-          (fourgramRatio >= th.exactFourgramRatio && maxRun >= 4));
+          (maxRun >= th.exactMidRun && exactRatio >= th.exactMidRatio) ||
+          (wordCount <= 12 && maxRun >= th.exactShortRun && exactRatio >= th.exactShortRatio) ||
+          (fourgramRatio >= th.exactFourgramRatio && maxRun >= th.exactFourgramMinRun));
 
       if (isExactMatch) {
-        const simPct = Math.min(100, Math.round(Math.max(exactRatio * 100, fourgramRatio * 100, 68)));
+        const simPct = Math.min(100, Math.round(Math.max(exactRatio * 100, fourgramRatio * 100, 55)));
         if (bestKind !== 'EXACT' || simPct > bestSim || (simPct === bestSim && maxRun > bestExactRun)) {
           bestKind = 'EXACT';
           bestSim = simPct;
@@ -496,12 +517,20 @@ export function runPlagiarismComparison(params: {
   const docLookup = new Map(filteredDocs.map((d) => [d.id, d]));
 
   for (const sr of sentenceResults) {
+    // Proportional word weighting avoids over-counting a 45-word sentence when only 12 words matched
+    const exactCreditWords =
+      sr.kind === 'EXACT'
+        ? Math.min(sr.wordCount, Math.max(sr.exactRunWords, Math.round((sr.wordCount * sr.similarityPct) / 100)))
+        : 0;
+    const paraCreditWords =
+      sr.kind === 'PARAPHRASE' ? Math.round(sr.wordCount * Math.min(0.85, Math.max(0.45, sr.similarityPct / 100))) : 0;
+
     if (sr.kind === 'EXACT') {
       exactSentenceCount++;
-      exactWords += sr.wordCount;
+      exactWords += exactCreditWords;
     } else if (sr.kind === 'PARAPHRASE') {
       paraphraseSentenceCount++;
-      paraphraseWords += sr.wordCount;
+      paraphraseWords += paraCreditWords;
     } else {
       uniqueSentenceCount++;
     }
@@ -520,10 +549,10 @@ export function runPlagiarismComparison(params: {
       };
       if (sr.kind === 'EXACT') {
         cur.exactSents++;
-        cur.weightedWords += sr.wordCount;
+        cur.weightedWords += exactCreditWords;
       } else {
         cur.paraSents++;
-        cur.weightedWords += sr.wordCount * 0.65;
+        cur.weightedWords += paraCreditWords * 0.75;
       }
       cur.simSum += sr.similarityPct;
       cur.indices.push(sr.sentenceIndex);
@@ -537,7 +566,7 @@ export function runPlagiarismComparison(params: {
   const paraphraseMatchPct = Number(((paraphraseWords / denom) * 100).toFixed(1));
   const overallPlagiarismPct = Math.min(
     100,
-    Math.round(((exactWords + paraphraseWords * 0.65) / denom) * 100)
+    Math.round(((exactWords + paraphraseWords * 0.75) / denom) * 100)
   );
   const uniquePct = Math.max(0, 100 - overallPlagiarismPct);
 
