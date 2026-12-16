@@ -990,7 +990,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  transition: all 0.15s ease;
+  transition: box-shadow 0.15s ease;
 }
 
 .mode-switch-btn:hover {
@@ -1129,6 +1129,13 @@ body {
   gap: 12px;
   max-height: 470px;
   overflow-y: auto;
+}
+
+@media (max-width: 720px) {
+  .compare-src-list {
+    max-height: none;
+    overflow-y: visible;
+  }
 }
 
 .compare-src-card {

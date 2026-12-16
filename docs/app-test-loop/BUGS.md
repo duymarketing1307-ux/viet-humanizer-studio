@@ -8,6 +8,10 @@
 | BUG-004 | Bộ cài 1 chạm & hướng dẫn còn nhãn `v3.0.0`/`4 trục`, nuốt lỗi `py_compile` sớm, sót `__pycache__` và lỗi nhập `Y ` khi gỡ | P2 | VERIFIED | Windows NT 10.0 Physical (`antigravity-plugin/`, `0a09aa0`) | 2026-12-16 (round-001-retest) | [round-001-retest.md](./round-001-retest.md) |
 | BUG-005 | `analyze_human_score.py` chấm điểm cao ảo `86–89/100` (`ff=0%`) cho văn bản 0 từ văn xuôi | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`16d04b5`) | 2026-12-16 (round-002-retest) | [round-002-retest.md](./round-002-retest.md) |
 | BUG-006 | `perturb_humanizer.py` thiếu `utf-8-sig`, từ chối preset `--intensity` và chứa danh từ đệm `"khả năng"` | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`16d04b5`) | 2026-12-16 (round-002-retest) | [round-002-retest.md](./round-002-retest.md) |
+| BUG-007 | `CAI_DAT_WINDOWS.bat` lỗi ký tự `&` chưa thoát khi `echo` và `GO_CAI_DAT_WINDOWS.bat` còn nhãn cũ `v4.0.0` | P2 | READY_FOR_RETEST | Windows NT 10.0 Physical (`round-003-code`) | 2026-12-16 (round-003-code) | [round-003-code.md](./round-003-code.md) |
+| BUG-008 | `check_plagiarism.py` chấm `100% Độc bản` ảo cho 0-prose và lệch công thức cộng `%` giữa `exact/paraphrase` với `overall` | P2 | READY_FOR_RETEST | Windows NT 10.0 Physical, Python 3.14.7 (`round-003-code`) | 2026-12-16 (round-003-code) | [round-003-code.md](./round-003-code.md) |
+| BUG-009 | `check_plagiarism.py` nuốt lý do lỗi thật (`warnings`) khi toàn bộ nguồn `--compare` bị chặn SSRF hoặc không tìm thấy | P2 | READY_FOR_RETEST | Windows NT 10.0 Physical, Python 3.14.7 (`round-003-code`) | 2026-12-16 (round-003-code) | [round-003-code.md](./round-003-code.md) |
+| BUG-010 | `check_plagiarism.py` thiếu kiểm tra SSRF trước mỗi bước HTTP redirect và chưa lọc MIME binary/`image/svg+xml` | P2 | READY_FOR_RETEST | Windows NT 10.0 Physical, Python 3.14.7 (`round-003-code`) | 2026-12-16 (round-003-code) | [round-003-code.md](./round-003-code.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -17,3 +21,7 @@
 - **BUG-004**: `OPEN` (round-001-tester) → `PLANNED` (round-001-planner) → `READY_FOR_RETEST` (round-001-code, `0a09aa0`) → `VERIFIED` (round-001-retest).
 - **BUG-005**: `OPEN` (round-002-tester) → `PLANNED` (round-002-planner) → `READY_FOR_RETEST` (round-002-code, `16d04b5`) → `VERIFIED` (round-002-retest).
 - **BUG-006**: `OPEN` (round-002-tester) → `PLANNED` (round-002-planner) → `READY_FOR_RETEST` (round-002-code, `16d04b5`) → `VERIFIED` (round-002-retest).
+- **BUG-007**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner).
+- **BUG-008**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner).
+- **BUG-009**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner).
+- **BUG-010**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner).

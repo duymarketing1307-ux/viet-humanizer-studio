@@ -562,13 +562,15 @@ export function runPlagiarismComparison(params: {
   }
 
   const denom = Math.max(totalWords, 1);
-  const exactMatchPct = Number(((exactWords / denom) * 100).toFixed(1));
-  const paraphraseMatchPct = Number(((paraphraseWords / denom) * 100).toFixed(1));
-  const overallPlagiarismPct = Math.min(
-    100,
-    Math.round(((exactWords + paraphraseWords * 0.75) / denom) * 100)
-  );
-  const uniquePct = Math.max(0, 100 - overallPlagiarismPct);
+  const noProse = totalWords === 0 || checkedSentences === 0;
+  const weightedParaWords = paraphraseWords * 0.75;
+  const exactMatchPct = noProse ? 0 : Number(((exactWords / denom) * 100).toFixed(1));
+  const paraphraseMatchPct = noProse ? 0 : Number(((weightedParaWords / denom) * 100).toFixed(1));
+  const overallPlagiarismPct = noProse ? 0 : Math.min(100, Math.round(exactMatchPct + paraphraseMatchPct));
+  const uniquePct = noProse ? 0 : Math.max(0, 100 - overallPlagiarismPct);
+  const finalWarning =
+    warningNote ||
+    (noProse ? 'Không tìm thấy câu văn xuôi đủ dài (>= 5 từ) để đối chiếu đạo văn.' : undefined);
 
   const sources: MatchedSourceSummary[] = [...sourceMap.values()]
     .map((entry) => {
@@ -606,7 +608,7 @@ export function runPlagiarismComparison(params: {
     sourcesScannedCount: filteredDocs.length,
     webSearchProvider,
     excludedUrls,
-    warningNote,
+    warningNote: finalWarning,
     sources,
     sentences: sentenceResults,
   };

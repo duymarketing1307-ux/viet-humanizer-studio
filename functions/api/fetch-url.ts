@@ -1,3 +1,7 @@
+import { normTokens } from '../../src/engine/plagiarism';
+
+const MAX_FETCH_CHARS = 34000;
+
 /**
  * Safe HTML-to-Article Extractor for "Check plagiarism via URL" & full-page plagiarism verification.
  * Strictly blocks private/loopback/link-local hosts (SSRF protection).
@@ -56,7 +60,7 @@ function decodeHtmlEntities(str: string): string {
 export function extractArticleFromHtml(
   html: string,
   skipBoilerplate = true
-): { title: string; text: string } {
+): { title: string; text: string; truncated: boolean } {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? decodeHtmlEntities(titleMatch[1].replace(/\s+/g, ' ').trim()) : '';
 
@@ -87,6 +91,7 @@ export function extractArticleFromHtml(
   if (skipBoilerplate) {
     chunk = chunk
       .replace(/<(header|nav|footer|aside|form|button|select)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(?:table|div)\b[^>]*class=["'][^"']*(?:ambox|infobox|navbox|hatnote|mw-editsection|toc)[^"']*["'][^>]*>[\s\S]*?<\/(?:table|div)>/gi, ' ')
       .replace(
         /<div\b[^>]*(?:class|id)=["'][^"']*(?:navbar|header|footer|sidebar|breadcrumb|menu|comment|related|share|cookie|popup|modal)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
         ' '
@@ -112,14 +117,15 @@ export function extractArticleFromHtml(
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  return { title, text: decoded.slice(0, 45000) };
+  const truncated = decoded.length > MAX_FETCH_CHARS;
+  return { title, text: decoded.slice(0, MAX_FETCH_CHARS), truncated };
 }
 
 export async function fetchCleanPage(
   rawUrl: string,
   skipBoilerplate = true,
   timeoutMs = 7000
-): Promise<{ ok: boolean; finalUrl: string; title: string; text: string; error?: string }> {
+): Promise<{ ok: boolean; finalUrl: string; title: string; text: string; truncated?: boolean; error?: string }> {
   const safe = isSafePublicUrl(rawUrl);
   if (!safe) {
     return { ok: false, finalUrl: rawUrl, title: '', text: '', error: 'URL không hợp lệ hoặc không thuộc mạng công khai.' };
@@ -138,15 +144,24 @@ export async function fetchCleanPage(
       },
     });
 
+    const finalUrl = res.url || safe.toString();
+    if (!isSafePublicUrl(finalUrl)) {
+      return { ok: false, finalUrl, title: '', text: '', error: 'URL chuyển hướng không thuộc mạng công khai.' };
+    }
+
     if (!res.ok) {
-      return { ok: false, finalUrl: res.url || safe.toString(), title: '', text: '', error: `Trang trả về HTTP ${res.status}` };
+      return { ok: false, finalUrl, title: '', text: '', error: `Trang trả về HTTP ${res.status}` };
     }
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.includes('text/') && !contentType.includes('html') && !contentType.includes('xml')) {
+    const isAllowedMime =
+      contentType.includes('text/html') ||
+      contentType.includes('application/xhtml+xml') ||
+      contentType.includes('text/plain');
+    if (!isAllowedMime) {
       return {
         ok: false,
-        finalUrl: res.url || safe.toString(),
+        finalUrl,
         title: '',
         text: '',
         error: `Không hỗ trợ định dạng nội dung (${contentType || 'binary'})`,
@@ -155,20 +170,27 @@ export async function fetchCleanPage(
 
     const rawBody = (await res.text()).slice(0, 650000);
     if (contentType.includes('text/plain')) {
-      return { ok: true, finalUrl: res.url || safe.toString(), title: safe.hostname, text: rawBody.trim().slice(0, 45000) };
+      const trimmed = rawBody.trim();
+      return {
+        ok: true,
+        finalUrl,
+        title: safe.hostname,
+        text: trimmed.slice(0, MAX_FETCH_CHARS),
+        truncated: trimmed.length > MAX_FETCH_CHARS,
+      };
     }
 
-    const { title, text } = extractArticleFromHtml(rawBody, skipBoilerplate);
+    const { title, text, truncated } = extractArticleFromHtml(rawBody, skipBoilerplate);
     if (text.length < 40) {
       return {
         ok: false,
-        finalUrl: res.url || safe.toString(),
+        finalUrl,
         title,
         text,
         error: 'Trang web dùng render JavaScript động hoặc chặn bot nên không trích xuất đủ văn bản.',
       };
     }
-    return { ok: true, finalUrl: res.url || safe.toString(), title: title || safe.hostname, text };
+    return { ok: true, finalUrl, title: title || safe.hostname, text, truncated };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Không thể tải URL';
     return { ok: false, finalUrl: safe.toString(), title: '', text: '', error: msg };
@@ -202,7 +224,7 @@ export const onRequestPost: PagesFunction = async ({ request }) => {
     });
   }
 
-  const words = result.text.match(/[0-9A-Za-zÀ-ỹĐđ]+/g) || [];
+  const words = normTokens(result.text);
   let domain = '';
   try {
     domain = new URL(result.finalUrl).hostname.replace(/^www\./i, '');
@@ -218,6 +240,7 @@ export const onRequestPost: PagesFunction = async ({ request }) => {
       title: result.title,
       text: result.text,
       wordCount: words.length,
+      truncated: Boolean(result.truncated),
     }),
     { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
   );

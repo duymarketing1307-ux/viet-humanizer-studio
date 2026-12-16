@@ -43,9 +43,9 @@ if %ERRORLEVEL% GEQ 8 (
     exit /b 1
 )
 
-echo       Sao chep thanh cong!
+echo       Sao chep thanh cong.
 echo.
-echo [3/3] Dang kiem tra Python 3 ^(dung cho bo do 5 truc E-E-A-T & Scorecard^)...
+echo [3/3] Dang kiem tra Python 3 ^(dung cho bo do 5 truc E-E-A-T ^& Check Dao Van^)...
 set "PY_CMD="
 where python >nul 2>&1 && (
     python -c "import sys; assert sys.version_info >= (3, 9)" >nul 2>&1 && set "PY_CMD=python"
@@ -63,7 +63,7 @@ if defined PY_CMD (
     %PY_CMD% -B -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in [r'%DEST_DIR%\skills\viet-humanizer\scripts\analyze_human_score.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\check_plagiarism.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\render_scorecard.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\perturb_humanizer.py']]" >nul 2>&1
     if !ERRORLEVEL! NEQ 0 set "PY_ERR=1"
     if !PY_ERR! EQU 0 (
-        echo       Kiem tra 4 script Python ^(5 truc + Check Dao Van + Scorecard^): HOP LE 100%%!
+        echo       Kiem tra 4 script Python ^(5 truc + Check Dao Van + Scorecard^): HOP LE 100%%.
     ) else (
         echo [CANH BAO] Mot so script kiem tra cu phap bi loi, hay bao lai truong nhom.
         if "!SILENT_MODE!"=="0" pause
@@ -73,12 +73,12 @@ if defined PY_CMD (
     echo [CANH BAO] May cua ban CHUA cai Python 3 ^(hoac chua them vao PATH^).
     echo       Plugin da cai xong, NHUNG de bo do 5 truc E-E-A-T va Scorecard hoat dong,
     echo       hay cai Python 3 mien phi tai: https://www.python.org/downloads/
-    echo       ^(Luu y: Nho tich chon "Add python.exe to PATH" luc cai dat!^)
+    echo       ^(Luu y: Nho tich chon "Add python.exe to PATH" luc cai dat.^)
 )
 
 echo.
 echo ========================================================================
-echo   CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.2.0 DA SAN SANG
+echo   CAI DAT HOAN TAT - VIET HUMANIZER STUDIO v4.2.0 DA SAN SANG
 echo ========================================================================
 echo   Cach dung ngay trong Antigravity:
 echo   1. Mo ^(hoac khoi dong lai^) ung dung Antigravity tren may cua ban.

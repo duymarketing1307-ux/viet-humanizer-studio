@@ -352,8 +352,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!text) {
     return jsonResponse({ error: 'Vui lòng dán nội dung cần kiểm tra đạo văn.' }, 400);
   }
-  if (text.length > 36000) {
-    return jsonResponse({ error: 'Văn bản quá dài (> 36.000 ký tự). Vui lòng chia nhỏ dưới ~5.000 từ mỗi lượt quét.' }, 413);
+  if (text.length > 50000) {
+    return jsonResponse({ error: 'Văn bản quá dài (> 50.000 ký tự). Vui lòng chia nhỏ dưới ~7.000 từ mỗi lượt quét.' }, 413);
   }
 
   const sensitivity: PlagiarismSensitivity =
@@ -397,8 +397,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       activeEngines.push(`Google Search Grounding (${geminiRes.modelUsed})`);
       discoveredRaw.push(...geminiRes.candidates);
     } else if (geminiRes.error) {
+      const reasonVi = /quota|billing|limit|429/i.test(geminiRes.error)
+        ? 'khóa Gemini Free-tier hiện chưa mở hạn mức Google Search Grounding'
+        : 'máy chủ Google Search Grounding tạm không phản hồi';
       warnings.push(
-        `Google Search Grounding qua Gemini API tạm chưa khả dụng trên khóa hiện tại (${geminiRes.error.slice(0, 120)}). Đã quét qua kho Wikipedia mở; để quét toàn bộ Google Web với tốc độ cao nhất, bạn có thể nhập Serper.dev Key miễn phí (2.500 lượt) trong Cài đặt AI hoặc dùng chế độ "So sánh nguồn trực tiếp".`
+        `Google Search Grounding qua Gemini API tạm chưa khả dụng (${reasonVi}). Đã tự động quét qua kho Wikipedia VI/EN mở; để quét toàn bộ Google Web với tốc độ cao nhất, bạn có thể nhập Serper.dev Key miễn phí (2.500 lượt) trong Cài đặt AI (⚙️) hoặc dùng chế độ "So sánh Nguồn Trực Tiếp".`
       );
     }
   }

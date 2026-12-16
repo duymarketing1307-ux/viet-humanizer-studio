@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -35,6 +35,7 @@ interface LocalCompareSource {
 
 interface PlagiarismCheckerProps {
   initialText?: string;
+  seedVersion?: number;
   customGeminiKey?: string;
   serperApiKey?: string;
   onSendToHumanizer: (text: string) => void;
@@ -47,6 +48,7 @@ Trong khảo sát thực địa sáng thứ Hai tại đoạn đường 3 Tháng
 
 export default function PlagiarismChecker({
   initialText = '',
+  seedVersion = 0,
   customGeminiKey = '',
   serperApiKey = '',
   onSendToHumanizer,
@@ -55,6 +57,16 @@ export default function PlagiarismChecker({
   const [scanMode, setScanMode] = useState<'web' | 'compare'>('web');
   const [text, setText] = useState<string>(initialText);
   const [urlInput, setUrlInput] = useState<string>('');
+
+  useEffect(() => {
+    if (seedVersion > 0) {
+      setText(initialText);
+      setReport(null);
+      setSelectedSentIdx(null);
+      setSelectedSourceId(null);
+      setErrorMsg(null);
+    }
+  }, [seedVersion, initialText]);
   const [skipBoilerplate, setSkipBoilerplate] = useState<boolean>(true);
   const [excludeUrlsInput, setExcludeUrlsInput] = useState<string>('');
   const [sensitivity, setSensitivity] = useState<PlagiarismSensitivity>('standard');
@@ -112,7 +124,14 @@ export default function PlagiarismChecker({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: urlInput.trim(), skipBoilerplate }),
       });
-      const data = (await res.json()) as { text?: string; title?: string; finalUrl?: string; wordCount?: number; error?: string };
+      const data = (await res.json()) as {
+        text?: string;
+        title?: string;
+        finalUrl?: string;
+        wordCount?: number;
+        truncated?: boolean;
+        error?: string;
+      };
       if (!res.ok || !data.text) {
         throw new Error(data.error || `Không thể tải URL (HTTP ${res.status})`);
       }
@@ -122,7 +141,9 @@ export default function PlagiarismChecker({
       if (data.finalUrl && !excludeList.some((u) => data.finalUrl!.includes(u))) {
         setExcludeUrlsInput((prev) => (prev.trim() ? `${prev.trim()}\n${data.finalUrl}` : data.finalUrl!));
       }
-      onToast(`Đã lấy sạch nội dung (${data.wordCount || normTokens(data.text).length} từ) và tự động thêm URL vào danh sách loại trừ!`);
+      const exactWords = normTokens(data.text).length;
+      const truncNote = data.truncated ? ' (đã lấy gọn 34.000 ký tự đầu để quét nhanh)' : '';
+      onToast(`Đã lấy sạch nội dung (${exactWords} từ)${truncNote} và tự động thêm URL vào danh sách loại trừ!`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi khi tải nội dung từ URL.');
     } finally {
@@ -181,6 +202,10 @@ export default function PlagiarismChecker({
   const handleRunScan = async () => {
     if (wordCount < 8) {
       setErrorMsg('Nội dung quá ngắn (cần tối thiểu 8 từ để quét đạo văn chính xác).');
+      return;
+    }
+    if (scanMode === 'web' && text.length > 50000) {
+      setErrorMsg('Văn bản vượt quá giới hạn 50.000 ký tự cho chế độ Quét Web. Hãy cắt gọn dưới ~7.000 từ hoặc chuyển sang So sánh Nguồn Trực Tiếp.');
       return;
     }
     setErrorMsg(null);
@@ -378,6 +403,8 @@ export default function PlagiarismChecker({
 
           {!report ? (
             <textarea
+              id="plag-main-textarea"
+              aria-label="Văn bản cần kiểm tra đạo văn"
               className="editor-textarea"
               placeholder="Dán bài viết cần kiểm tra đạo văn vào đây (hoặc nhập URL phía trên rồi bấm 'Lấy bài')...&#10;&#10;Hệ thống DeepSearch™ phát hiện cả sao chép nguyên văn (Exact Match) lẫn viết lại gần giống (Fuzzy Paraphrase)."
               value={text}
@@ -413,6 +440,12 @@ export default function PlagiarismChecker({
                       key={s.sentenceIndex}
                       role={isMatch ? 'button' : undefined}
                       tabIndex={isMatch ? 0 : undefined}
+                      aria-pressed={isMatch ? isSelected : undefined}
+                      aria-label={
+                        isMatch
+                          ? `Câu ${s.sentenceIndex}: ${s.kind === 'EXACT' ? 'Trùng nguyên văn' : 'Paraphrase gần'} ${s.similarityPct}% từ ${s.sourceDomain}`
+                          : undefined
+                      }
                       className={`${cls} ${isSelected ? 'cg-selected' : ''} ${isSourceHighlighted ? 'cg-src-focus' : ''}`}
                       onClick={() => {
                         if (isMatch) {
@@ -520,6 +553,8 @@ export default function PlagiarismChecker({
                   <div key={src.id} className="compare-src-card">
                     <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                       <input
+                        id={`plag-src-url-${idx + 1}`}
+                        aria-label={`URL bài nguồn đối chiếu số ${idx + 1}`}
                         className="text-input"
                         style={{ padding: '7px 10px', fontSize: 12.5 }}
                         placeholder={`URL đối thủ #${idx + 1} (tùy chọn — bấm Lấy bài)`}
@@ -542,6 +577,7 @@ export default function PlagiarismChecker({
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
+                          title={`Xóa nguồn đối chiếu #${idx + 1}`}
                           aria-label={`Xóa nguồn #${idx + 1}`}
                           onClick={() => setCompareSources((prev) => prev.filter((s) => s.id !== src.id))}
                         >
@@ -550,6 +586,8 @@ export default function PlagiarismChecker({
                       )}
                     </div>
                     <textarea
+                      id={`plag-src-text-${idx + 1}`}
+                      aria-label={`Nội dung bài nguồn đối chiếu số ${idx + 1}`}
                       className="editor-textarea"
                       style={{ minHeight: 165 }}
                       placeholder={`Dán nội dung bài gốc / bài đối thủ #${idx + 1} vào đây để so khớp chính xác 100%...`}
@@ -766,7 +804,7 @@ export default function PlagiarismChecker({
                   <strong>Tầng 2 — Quét Web thật + Đối chiếu toàn văn:</strong> Truy xuất nguồn qua Google Search Grounding / Serper + Wikipedia, tự giải mã URL gốc và tải toàn văn trang web để đối chiếu (có hỗ trợ <em>Exclude URLs</em>).
                 </li>
                 <li>
-                  <strong>Tầng 3 — ColorGrade™ 2 lớp (0% đoán mò):</strong> Đo chính xác cụm nguyên văn (<em>Exact Match ≥ 6 từ liên tiếp</em> — bôi đỏ) và diễn đạt gần giống (<em>Fuzzy Paraphrase</em> — bôi cam), kèm trích dẫn nguồn APA/MLA và nút chuyển 1 chạm sang viết lại 0% Đạo văn + 0% AI.
+                  <strong>Tầng 3 — ColorGrade™ 2 lớp (0% đoán mò):</strong> Đo chính xác cụm nguyên văn (<em>Exact Match chuẩn tiếng Việt ≥ 8–10 âm tiết liên tiếp</em> — bôi đỏ) và diễn đạt gần giống (<em>Fuzzy Paraphrase</em> — bôi cam), kèm trích dẫn nguồn APA/MLA và nút chuyển 1 chạm sang viết lại 0% Đạo văn + 0% AI.
                 </li>
               </ul>
             </div>

@@ -183,8 +183,14 @@ def extract_article_from_html(raw_html: str, skip_boilerplate: bool = True) -> T
             if m and len(re.sub(r"<[^>]+>", " ", m.group(1)).strip()) >= 280:
                 chunk = m.group(1)
                 break
-        for tag in ("header", "footer", "nav", "aside", "form", "menu"):
+        for tag in ("header", "footer", "nav", "aside", "form", "menu", "button", "select"):
             chunk = re.sub(rf"<{tag}\b[^>]*>[\s\S]*?</{tag}>", " ", chunk, flags=re.IGNORECASE)
+        chunk = re.sub(
+            r"<(?:table|div)\b[^>]*class\s*=\s*['\"][^'\"]*(?:ambox|infobox|navbox|hatnote|mw-editsection|toc)[^'\"]*['\"][^>]*>[\s\S]*?</(?:table|div)>",
+            " ",
+            chunk,
+            flags=re.IGNORECASE,
+        )
         chunk = re.sub(
             r"<(?:div|section|ul)\b[^>]*(?:class|id)\s*=\s*['\"][^'\"]*(?:header|footer|navbar|nav-|menu|sidebar|breadcrumb|comment|related|cookie|popup|modal|share|social)[^'\"]*['\"][^>]*>[\s\S]*?</(?:div|section|ul)>",
             " ",
@@ -198,8 +204,17 @@ def extract_article_from_html(raw_html: str, skip_boilerplate: bool = True) -> T
     text = html_lib.unescape(text)
     lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.split("\n")]
     lines = [ln for ln in lines if len(ln) >= 20 or len(ln.split()) >= 4]
-    clean_text = "\n\n".join(lines)[:45000]
+    clean_text = "\n\n".join(lines)[:34000]
     return title, clean_text
+
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validates every redirect hop against SSRF policy BEFORE sending the request."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_safe_public_url(newurl):
+            raise urllib.error.URLError("Chuyển hướng tới địa chỉ không thuộc mạng công khai (chặn SSRF)")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def fetch_clean_page(url: str, skip_boilerplate: bool = True, timeout: float = 8.0) -> Dict[str, Any]:
@@ -209,20 +224,28 @@ def fetch_clean_page(url: str, skip_boilerplate: bool = True, timeout: float = 8
         url,
         headers={
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
+            "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
             "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
         },
     )
+    opener = urllib.request.build_opener(SafeRedirectHandler())
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             final_url = resp.geturl()
             if not is_safe_public_url(final_url):
-                return {"ok": False, "error": "URL chuyển hướng không hợp lệ"}
+                return {"ok": False, "error": "URL chuyển hướng không hợp lệ (chặn SSRF)"}
             ctype = (resp.headers.get("Content-Type") or "").lower()
+            is_allowed_mime = (
+                "text/html" in ctype
+                or "application/xhtml+xml" in ctype
+                or "text/plain" in ctype
+            )
+            if not is_allowed_mime:
+                return {"ok": False, "error": f"Không hỗ trợ định dạng nội dung ({ctype or 'binary'})"}
             raw_bytes = resp.read(1_800_000)
             text_raw = raw_bytes.decode("utf-8", errors="replace")
             if "text/plain" in ctype:
-                clean_text = text_raw.strip()[:45000]
+                clean_text = text_raw.strip()[:34000]
                 title = extract_domain(final_url)
             else:
                 title, clean_text = extract_article_from_html(text_raw, skip_boilerplate=skip_boilerplate)
@@ -535,10 +558,13 @@ def run_plagiarism_comparison(
             cur["indices"].append(sr["sentenceIndex"])
 
     denom = max(total_words, 1)
-    exact_pct = round((exact_words / denom) * 100, 1)
-    para_pct = round((para_words / denom) * 100, 1)
-    overall_pct = min(100, round(((exact_words + para_words * 0.75) / denom) * 100))
-    unique_pct = max(0, 100 - overall_pct)
+    no_prose = total_words == 0 or checked_sentences == 0
+    weighted_para_words = para_words * 0.75
+    exact_pct = 0.0 if no_prose else round((exact_words / denom) * 100, 1)
+    para_pct = 0.0 if no_prose else round((weighted_para_words / denom) * 100, 1)
+    overall_pct = 0 if no_prose else min(100, round(exact_pct + para_pct))
+    unique_pct = 0 if no_prose else max(0, 100 - overall_pct)
+    final_warning = warning_note or ("Không tìm thấy câu văn xuôi đủ dài (>= 5 từ) để đối chiếu đạo văn." if no_prose else None)
 
     sources_out = []
     for entry in source_agg.values():
@@ -576,7 +602,7 @@ def run_plagiarism_comparison(
         "sourcesScannedCount": len(filtered_docs),
         "webSearchProvider": web_search_provider,
         "excludedUrls": excluded,
-        "warningNote": warning_note,
+        "warningNote": final_warning,
         "sources": sources_out,
         "sentences": sentence_results,
     }
@@ -717,6 +743,7 @@ def search_gemini_grounding(fingerprints: List[Dict[str, Any]], gemini_key: str)
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Viet Humanizer Studio v4.2 — Check Đạo Văn (Exact + Fuzzy Paraphrase)")
+    parser.add_argument("--version", action="version", version="Viet Humanizer Studio check_plagiarism 4.2.0")
     parser.add_argument("--input", required=True, help="Đường dẫn file văn bản cần kiểm tra (UTF-8 / UTF-8 BOM)")
     parser.add_argument("--compare", action="append", default=[], help="File cục bộ hoặc URL nguồn đối chiếu (có thể lặp nhiều lần)")
     parser.add_argument("--web", action="store_true", help="Bật chế độ Quét Web Trực Tuyến (Wikipedia VI/EN + Serper/Gemini nếu có khóa)")
@@ -738,6 +765,14 @@ def main() -> int:
 
     if not input_text:
         print("LỖI: File đầu vào trống.", file=sys.stderr)
+        return 2
+
+    prose_tokens = norm_tokens(strip_markdown_for_scan(input_text))
+    if len(prose_tokens) < 5:
+        print(
+            f"LỖI: Văn bản đầu vào không đủ từ văn xuôi để đối chiếu đạo văn (chỉ có {len(prose_tokens)} từ, cần tối thiểu 5 từ).",
+            file=sys.stderr,
+        )
         return 2
 
     excluded_urls = [u.strip() for u in re.split(r"[\n,]+", args.exclude_urls) if u.strip()]
@@ -841,7 +876,12 @@ def main() -> int:
                 })
 
     if not candidate_docs and not args.web:
-        print("LỖI: Cần truyền ít nhất 1 nguồn qua --compare <file_hoac_url> HOẶC bật --web để quét trực tuyến.", file=sys.stderr)
+        if warnings:
+            print("LỖI: Không có nguồn đối chiếu hợp lệ nào tải thành công:", file=sys.stderr)
+            for w in warnings:
+                print(f"  - {w}", file=sys.stderr)
+        else:
+            print("LỖI: Cần truyền ít nhất 1 nguồn qua --compare <file_hoac_url> HOẶC bật --web để quét trực tuyến.", file=sys.stderr)
         return 2
 
     report = run_plagiarism_comparison(

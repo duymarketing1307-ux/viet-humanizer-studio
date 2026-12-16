@@ -58,9 +58,29 @@ function loadSettings(): SavedSettings {
 }
 
 export default function App() {
-  const [activeAppTab, setActiveAppTab] = useState<'humanizer' | 'plagiarism'>('humanizer');
+  const [activeAppTab, setActiveAppTab] = useState<'humanizer' | 'plagiarism'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#plagiarism' ? 'plagiarism' : 'humanizer'
+  );
   const [plagiarismSeedText, setPlagiarismSeedText] = useState<string>('');
   const [plagiarismSeedKey, setPlagiarismSeedKey] = useState<number>(0);
+
+  const switchAppTab = (next: 'humanizer' | 'plagiarism') => {
+    setActiveAppTab(next);
+    if (typeof window !== 'undefined') {
+      const targetHash = next === 'plagiarism' ? '#plagiarism' : '#humanizer';
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', targetHash);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setActiveAppTab(window.location.hash === '#plagiarism' ? 'plagiarism' : 'humanizer');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const [sourceText, setSourceText] = useState<string>('');
   const [keywordsInput, setKeywordsInput] = useState<string>('');
@@ -321,7 +341,7 @@ export default function App() {
             role="tab"
             aria-selected={activeAppTab === 'humanizer'}
             className={`mode-switch-btn ${activeAppTab === 'humanizer' ? 'active' : ''}`}
-            onClick={() => setActiveAppTab('humanizer')}
+            onClick={() => switchAppTab('humanizer')}
           >
             <Wand2 size={15} /> Khử AI &amp; Chuẩn SEO E-E-A-T (5 Trục)
           </button>
@@ -330,17 +350,17 @@ export default function App() {
             role="tab"
             aria-selected={activeAppTab === 'plagiarism'}
             className={`mode-switch-btn ${activeAppTab === 'plagiarism' ? 'active' : ''}`}
-            onClick={() => setActiveAppTab('plagiarism')}
+            onClick={() => switchAppTab('plagiarism')}
           >
             <FileSearch size={15} /> Check Đạo Văn (DeepSearch™)
           </button>
         </div>
       </section>
 
-      {activeAppTab === 'plagiarism' ? (
+      <div style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'plagiarism'}>
         <PlagiarismChecker
-          key={plagiarismSeedKey}
           initialText={plagiarismSeedText}
+          seedVersion={plagiarismSeedKey}
           customGeminiKey={settings.customApiKey}
           serperApiKey={settings.serperApiKey || ''}
           onSendToHumanizer={(txt) => {
@@ -348,13 +368,14 @@ export default function App() {
             setResult(null);
             setManualAudit(null);
             setEditedOutput('');
-            setActiveAppTab('humanizer');
+            switchAppTab('humanizer');
             showToast('Đã chuyển văn bản sang tab Khử AI để viết lại 0% đạo văn & 0% AI!');
           }}
           onToast={showToast}
         />
-      ) : (
-        <>
+      </div>
+
+      <div style={{ display: activeAppTab === 'humanizer' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'humanizer'}>
 
       {/* Controls Bar */}
       <section className="controls-card">
@@ -426,6 +447,8 @@ export default function App() {
           </div>
 
           <textarea
+            id="humanizer-source-textarea"
+            aria-label="Bản nháp AI gốc cần tự nhiên hóa"
             className="editor-textarea"
             placeholder="Dán bài viết từ ChatGPT hoặc Gemini vào đây...&#10;&#10;Hoặc bấm 'Dùng bài mẫu' ở góc dưới để chạy thử ngay quy trình 6 pha."
             value={sourceText}
@@ -433,7 +456,7 @@ export default function App() {
           />
 
           <div className="panel-foot">
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
                 <Sparkles size={14} /> Dùng bài mẫu BĐS
               </button>
@@ -449,6 +472,20 @@ export default function App() {
               >
                 Xóa trắng
               </button>
+              {sourceWordCount >= 8 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setPlagiarismSeedText(sourceText);
+                    setPlagiarismSeedKey((k) => k + 1);
+                    switchAppTab('plagiarism');
+                    showToast('Đã chuyển bản nháp sang tab Check Đạo Văn DeepSearch™!');
+                  }}
+                >
+                  <FileSearch size={14} /> Check Đạo Văn
+                </button>
+              )}
             </div>
             {liveSourceAudit && !result && (
               <span className="meta-pill">
@@ -589,6 +626,8 @@ export default function App() {
               </div>
 
               <textarea
+                id="humanizer-output-textarea"
+                aria-label={activeRightTab === 'output' ? 'Bài viết hoàn chỉnh sau tự nhiên hóa' : 'Fact-Sheet đã khóa'}
                 className="editor-textarea"
                 style={{ minHeight: 270 }}
                 value={activeRightTab === 'output' ? editedOutput : result.factSheet}
@@ -612,7 +651,7 @@ export default function App() {
                     onClick={() => {
                       setPlagiarismSeedText(editedOutput || sourceText);
                       setPlagiarismSeedKey((k) => k + 1);
-                      setActiveAppTab('plagiarism');
+                      switchAppTab('plagiarism');
                       showToast('Đã chuyển bài viết hoàn chỉnh sang tab Check Đạo Văn!');
                     }}
                   >
@@ -887,8 +926,7 @@ export default function App() {
           </div>
         </section>
       )}
-        </>
-      )}
+      </div>
 
       {/* Settings Modal (Hybrid API Key + Live Model Discovery) */}
       {showSettings && (
