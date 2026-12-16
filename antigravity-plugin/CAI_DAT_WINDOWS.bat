@@ -2,9 +2,12 @@
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
+set "SILENT_MODE=0"
+if /i "%~1"=="--silent" set "SILENT_MODE=1"
+
 echo ========================================================================
-echo   VIET HUMANIZER STUDIO v3.0.0 - TRINH CAI DAT 1 CHAM (WINDOWS)
-echo   Plugin Antigravity tu nhien hoa content AI chuan 0%% AI & Google SEO
+echo   VIET HUMANIZER STUDIO v4.0.0 - TRINH CAI DAT 1 CHAM (WINDOWS)
+echo   Plugin Antigravity tu nhien hoa 0%% AI & chuan Google E-E-A-T (5 truc)
 echo ========================================================================
 echo.
 
@@ -19,7 +22,7 @@ if not exist "%SRC_DIR%\plugin.json" (
     echo LUU Y: Hay GIAI NEN ^(Extract All^) toan bo file .zip ra thu muc rieng truoc,
     echo        sau do moi bam dup vao file CAI_DAT_WINDOWS.bat nay.
     echo.
-    pause
+    if "!SILENT_MODE!"=="0" pause
     exit /b 1
 )
 
@@ -28,7 +31,7 @@ echo       "%DEST_DIR%"
 if not exist "%DEST_ROOT%" mkdir "%DEST_ROOT%"
 
 if exist "%DEST_DIR%" (
-    echo       Phat hien ban cu - dang cap nhat de sach se len v3.0.0...
+    echo       Phat hien ban cu - dang cap nhat de sach se len v4.0.0...
     rmdir /s /q "%DEST_DIR%"
 )
 
@@ -36,13 +39,13 @@ echo [2/3] Dang sao chep toan bo Plugin, Skill, Subagent va Script...
 robocopy "%SRC_DIR%" "%DEST_DIR%" /E /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NC /NS >nul
 if %ERRORLEVEL% GEQ 8 (
     echo [LOI] Khong the sao chep file vao "%DEST_DIR%". Hay kiem tra quyen ghi thu muc.
-    pause
+    if "!SILENT_MODE!"=="0" pause
     exit /b 1
 )
 
 echo       Sao chep thanh cong!
 echo.
-echo [3/3] Dang kiem tra Python 3 (dung cho bo do 4 truc & Scorecard)...
+echo [3/3] Dang kiem tra Python 3 ^(dung cho bo do 5 truc E-E-A-T & Scorecard^)...
 set "PY_CMD="
 where python >nul 2>&1 && (
     python -c "import sys; assert sys.version_info >= (3, 9)" >nul 2>&1 && set "PY_CMD=python"
@@ -56,31 +59,33 @@ if not defined PY_CMD (
 if defined PY_CMD (
     for /f "delims=" %%V in ('%PY_CMD% --version 2^>^&1') do set "PY_VER=%%V"
     echo       Da phat hien: !PY_VER! ^(OK^)
-    %PY_CMD% -m py_compile "%DEST_DIR%\skills\viet-humanizer\scripts\analyze_human_score.py" >nul 2>&1
-    %PY_CMD% -m py_compile "%DEST_DIR%\skills\viet-humanizer\scripts\render_scorecard.py" >nul 2>&1
-    %PY_CMD% -m py_compile "%DEST_DIR%\skills\viet-humanizer\scripts\perturb_humanizer.py" >nul 2>&1
-    if !ERRORLEVEL! EQU 0 (
-        echo       Kiem tra 3 script Python: HOP LE 100%%!
+    set "PY_ERR=0"
+    %PY_CMD% -B -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in [r'%DEST_DIR%\skills\viet-humanizer\scripts\analyze_human_score.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\render_scorecard.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\perturb_humanizer.py']]" >nul 2>&1
+    if !ERRORLEVEL! NEQ 0 set "PY_ERR=1"
+    if !PY_ERR! EQU 0 (
+        echo       Kiem tra 3 script Python ^(5 truc + Scorecard^): HOP LE 100%%!
     ) else (
         echo [CANH BAO] Mot so script kiem tra cu phap bi loi, hay bao lai truong nhom.
+        if "!SILENT_MODE!"=="0" pause
+        exit /b 1
     )
 ) else (
     echo [CANH BAO] May cua ban CHUA cai Python 3 ^(hoac chua them vao PATH^).
-    echo       Plugin da cai xong, NHUNG de bo do 4 truc va Scorecard hoat dong,
+    echo       Plugin da cai xong, NHUNG de bo do 5 truc E-E-A-T va Scorecard hoat dong,
     echo       hay cai Python 3 mien phi tai: https://www.python.org/downloads/
     echo       ^(Luu y: Nho tich chon "Add python.exe to PATH" luc cai dat!^)
 )
 
 echo.
 echo ========================================================================
-echo   CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v3.0.0 DA SAN SANG
+echo   CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.0.0 DA SAN SANG
 echo ========================================================================
 echo   Cach dung ngay trong Antigravity:
 echo   1. Mo ^(hoac khoi dong lai^) ung dung Antigravity tren may cua ban.
 echo   2. Vao muc Customizations / Plugins kiem tra "Viet Humanizer Studio" dang BAT.
 echo   3. Dan bai viet tu ChatGPT/Gemini vao khung chat va nhan:
-echo      "Humanize bai nay theo giong bds-thuc-dia, giu tu khoa chinh: [Tu khoa]"
+echo      "Humanize bai nay theo giong bds-thuc-dia v4.0, giu tu khoa chinh: [Tu khoa]"
 echo ========================================================================
 echo.
-pause
+if "!SILENT_MODE!"=="0" pause
 exit /b 0

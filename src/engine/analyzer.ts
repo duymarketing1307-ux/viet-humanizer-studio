@@ -991,12 +991,16 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
 
   const worstWinRisk = windows.length ? Math.max(...windows.map((w) => w.riskPct)) : 0;
   const avgWinRisk = windows.length ? mean(windows.map((w) => w.riskPct)) : 0;
-  const falseFlagRaw =
+  let falseFlagRaw =
     (100 - axisQuetext) * 0.35 +
     (100 - axisGptzero) * 0.30 +
     (100 - axisTurnitin) * 0.35 +
     0.2 * worstWinRisk +
-    0.15 * avgWinRisk;
+    0.15 * avgWinRisk +
+    vagueAttributionCount * 10 +
+    ymylHypeCount * 12 +
+    (stuffedKeywords.length > 0 ? 14 : 0);
+  if (!seoHygiene.passed) falseFlagRaw = Math.max(falseFlagRaw, 78);
   const falseFlagRiskPct = Math.round(Math.max(0, Math.min(99, falseFlagRaw)));
 
   const highRiskSentences = sentences.filter((s) => s.riskLevel === 'HIGH').length;

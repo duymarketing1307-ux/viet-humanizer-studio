@@ -133,10 +133,19 @@ def render_html(
             f"</div>"
         )
 
+    def safe_js_json(val: str) -> str:
+        return (
+            json.dumps(val, ensure_ascii=False)
+            .replace("</", "<\\/")
+            .replace("<!--", "<\\!--")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
+        )
+
     fact_ret = comp.get("fact_retention_pct", 100.0)
     tri_ov = comp.get("trigram_overlap_pct", 0.0)
     escaped_final = html.escape(final_text)
-    js_final = json.dumps(final_text, ensure_ascii=False)
+    js_final = safe_js_json(final_text)
 
     # Clean plain-text version (strip markdown symbols while preserving clean headings and paragraph breaks)
     plain_lines = []
@@ -149,7 +158,7 @@ def render_html(
     plain_text = "\n".join(plain_lines).strip()
     while "\n\n\n" in plain_text:
         plain_text = plain_text.replace("\n\n\n", "\n\n")
-    js_plain = json.dumps(plain_text, ensure_ascii=False)
+    js_plain = safe_js_json(plain_text)
 
     before_card_block = ""
     if before:
@@ -496,7 +505,7 @@ def main() -> int:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html_doc, encoding="utf-8")
-    print(f"Scorecard v3.0 written to: {out_path}")
+    print(f"Scorecard v4.0 written to: {out_path}")
     return 0
 
 

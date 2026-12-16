@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
@@ -60,9 +60,11 @@ export default function App() {
 
   const [settings, setSettings] = useState<SavedSettings>(loadSettings);
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState<boolean>(true);
   const [geminiModels, setGeminiModels] = useState<DiscoveredModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState<PipelineProgress | null>(null);
@@ -115,6 +117,9 @@ export default function App() {
       })
       .catch(() => {
         // Ignore when running pure vite dev without wrangler pages dev
+      })
+      .finally(() => {
+        setStatusLoading(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -147,21 +152,27 @@ export default function App() {
       (serverStatus?.serverKeyConfigured && serverStatus.providers[settings.provider])
   );
 
+  const closeSettingsModal = () => {
+    setShowSettings(false);
+    window.setTimeout(() => settingsBtnRef.current?.focus(), 0);
+  };
+
   const handleSaveSettings = (next: SavedSettings) => {
     setSettings(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setShowSettings(false);
+    closeSettingsModal();
     showToast('Đã lưu cấu hình AI!');
   };
 
   const handleLoadSample = () => {
+    const wc = tokenizeWords(SAMPLE_DEMO_TEXT).length;
     setSourceText(SAMPLE_DEMO_TEXT);
     setKeywordsInput('Vinhomes Kỳ Hòa');
     setResult(null);
     setManualAudit(null);
     setEditedOutput('');
     setErrorMsg(null);
-    showToast('Đã nạp bài mẫu BĐS (~390 từ) để thử nghiệm!');
+    showToast(`Đã nạp bài mẫu BĐS (${wc} từ) để thử nghiệm!`);
   };
 
   const handleAuditOnly = () => {
@@ -258,14 +269,20 @@ export default function App() {
 
         <div className="topbar-actions">
           <div className="status-chip" title="Trạng thái kết nối AI API & định tuyến vùng Mỹ">
-            <span className={`status-dot ${hasValidKeyReady ? 'dot-green' : 'dot-amber'}`} />
+            <span
+              className={`status-dot ${
+                hasValidKeyReady ? 'dot-green' : statusLoading ? 'dot-slate' : 'dot-amber'
+              }`}
+            />
             {settings.customApiKey.trim()
               ? `Key cá nhân · ${settings.model}`
               : serverStatus?.serverKeyConfigured
                 ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model}`
-                : 'Chưa cấu hình API Key'}
+                : statusLoading
+                  ? 'Đang kiểm tra kết nối...'
+                  : 'Chưa cấu hình API Key'}
           </div>
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
+          <button ref={settingsBtnRef} className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
             <Settings size={15} /> Cài đặt AI
           </button>
         </div>
@@ -802,7 +819,7 @@ export default function App() {
           geminiModels={geminiModels}
           modelsLoading={modelsLoading}
           onRefreshModels={(key) => void fetchLiveGeminiModels(key, false)}
-          onClose={() => setShowSettings(false)}
+          onClose={closeSettingsModal}
           onSave={handleSaveSettings}
         />
       )}
@@ -833,6 +850,19 @@ function SettingsModal({
   const [customModelMode, setCustomModelMode] = useState<boolean>(
     draft.provider !== 'gemini' || (geminiModels.length > 0 && !geminiModels.some((m) => m.id === draft.model))
   );
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    dialogRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const handleProviderChange = (provider: AiProvider) => {
     const fallbackModel =
@@ -855,10 +885,23 @@ function SettingsModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-head">
-          <h3>Cài đặt Nguồn AI (Hybrid · US Relay)</h3>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+          <h3 id="settings-modal-title">Cài đặt Nguồn AI (Hybrid · US Relay)</h3>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-label="Đóng cài đặt AI"
+            onClick={onClose}
+          >
             <X size={15} />
           </button>
         </div>

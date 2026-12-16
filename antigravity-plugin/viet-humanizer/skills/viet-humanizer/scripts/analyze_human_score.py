@@ -984,7 +984,12 @@ def analyze_text(
         + (100 - axis_turnitin) * 0.35
         + (0.20 * worst_win_risk)
         + (0.15 * avg_win_risk)
+        + len(vague_attribution_hits) * 10.0
+        + len(ymyl_hype_hits) * 12.0
+        + (14.0 if stuffed_keywords else 0.0)
     )
+    if not seo_hygiene["passed"]:
+        false_flag_raw = max(false_flag_raw, 78.0)
     false_flag_risk_pct = int(round(max(0.0, min(99.0, false_flag_raw))))
     estimated_ai_risk = 100 - human_score
 
@@ -1233,8 +1238,8 @@ def main() -> int:
         print(f"ERROR: Input file not found: {input_path}", file=sys.stderr)
         return 2
 
-    raw_text = input_path.read_text(encoding="utf-8")
-    source_text = Path(args.source).read_text(encoding="utf-8") if args.source else None
+    raw_text = input_path.read_text(encoding="utf-8-sig")
+    source_text = Path(args.source).read_text(encoding="utf-8-sig") if args.source else None
     keywords = [k.strip() for k in args.keywords.split(",") if k.strip()] if args.keywords else []
     result = analyze_text(raw_text, source_text=source_text, keywords=keywords)
 
