@@ -2,5 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "viet-humanizer-studio",
   "compatibility_date": "2026-12-16",
-  "pages_build_output_dir": "dist"
+  "pages_build_output_dir": "dist",
+  "services": [
+    {
+      "binding": "GEMINI_RELAY",
+      "service": "viet-humanizer-relay"
+    }
+  ]
 }

@@ -1,0 +1,15 @@
+{
+  "name": "viet-humanizer-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "placement": {
+    "region": "gcp:us-central1"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

@@ -4,6 +4,7 @@ import {
   Copy,
   FileText,
   Gauge,
+  RefreshCw,
   ScanSearch,
   Settings,
   ShieldCheck,
@@ -16,37 +17,37 @@ import { VOICE_PROFILES, type VoiceProfileId } from './engine/dictionaries';
 import {
   runHumanizerPipeline,
   type AiProvider,
+  type DiscoveredModel,
+  type ModelsResponse,
   type PipelineProgress,
   type PipelineResult,
   type ServerStatus,
 } from './engine/humanizerClient';
 import { SAMPLE_DEMO_TEXT } from './data/sampleText';
 
-const STORAGE_KEY = 'viet_humanizer_settings_v3';
+const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
 interface SavedSettings {
   provider: AiProvider;
   model: string;
   customApiKey: string;
   runCriticPass: boolean;
+  userSelectedModel?: boolean;
 }
 
 const DEFAULT_SETTINGS: SavedSettings = {
   provider: 'gemini',
-  model: 'gemini-3.5-flash-lite',
+  model: 'gemini-4-hydrogen',
   customApiKey: '',
   runCriticPass: true,
+  userSelectedModel: false,
 };
 
 function loadSettings(): SavedSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<SavedSettings>) };
-    if (parsed.provider === 'gemini' && parsed.model === 'gemini-2.5-flash') {
-      parsed.model = 'gemini-3.5-flash-lite';
-    }
-    return parsed;
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<SavedSettings>) };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -59,6 +60,8 @@ export default function App() {
 
   const [settings, setSettings] = useState<SavedSettings>(loadSettings);
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
+  const [geminiModels, setGeminiModels] = useState<DiscoveredModel[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
   const [isRunning, setIsRunning] = useState(false);
@@ -71,25 +74,49 @@ export default function App() {
   const [activeRightTab, setActiveRightTab] = useState<'output' | 'factsheet'>('output');
   const [toast, setToast] = useState<string | null>(null);
 
+  const fetchLiveGeminiModels = async (customKey?: string, autoSelectBest = false) => {
+    setModelsLoading(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (customKey && customKey.trim()) headers['X-Custom-Api-Key'] = customKey.trim();
+      const res = await fetch('/api/models', { headers });
+      if (!res.ok) return;
+      const data = (await res.json()) as ModelsResponse;
+      if (data.models?.length) {
+        setGeminiModels(data.models);
+        if (autoSelectBest && data.recommendedModel) {
+          setSettings((prev) => {
+            if (prev.provider !== 'gemini') return prev;
+            if (prev.userSelectedModel && data.models.some((m) => m.id === prev.model)) return prev;
+            return { ...prev, model: data.recommendedModel };
+          });
+        } else if (!autoSelectBest) {
+          showToast(`Đã quét được ${data.models.length} model Gemini từ API Key!`);
+        }
+      } else if (!autoSelectBest && data.error) {
+        showToast(`Không quét được model: ${data.error}`);
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      setModelsLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetch('/api/status')
       .then((r) => (r.ok ? (r.json() as Promise<ServerStatus>) : null))
       .then((data) => {
         if (!data) return;
         setServerStatus(data);
-        // Sync default provider & model if user hasn't customized a personal key
-        setSettings((prev) => {
-          if (prev.customApiKey.trim()) return prev;
-          return {
-            ...prev,
-            provider: data.defaultProvider,
-            model: data.defaultModels[data.defaultProvider],
-          };
-        });
+        if (data.providers.gemini || settings.customApiKey.trim()) {
+          void fetchLiveGeminiModels(settings.customApiKey, true);
+        }
       })
       .catch(() => {
         // Ignore when running pure vite dev without wrangler pages dev
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const showToast = (msg: string) => {
@@ -219,7 +246,7 @@ export default function App() {
           <img src="/favicon.svg" alt="Viet Humanizer Studio" />
           <div>
             <div className="brand-title">
-              Viet Humanizer Studio <span className="ver-pill">v3.0 · 4-Axis Closed Loop</span>
+              Viet Humanizer Studio <span className="ver-pill">v3.1 · 4-Axis Closed Loop</span>
             </div>
             <div className="brand-sub">
               Khử mùi AI ChatGPT/Gemini chuẩn người thật · Bảo toàn 100% số liệu &amp; Google SEO
@@ -228,12 +255,12 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
-          <div className="status-chip" title="Trạng thái kết nối AI API">
+          <div className="status-chip" title="Trạng thái kết nối AI API & định tuyến vùng Mỹ">
             <span className={`status-dot ${hasValidKeyReady ? 'dot-green' : 'dot-amber'}`} />
             {settings.customApiKey.trim()
-              ? `Key cá nhân (${settings.provider})`
+              ? `Key cá nhân · ${settings.model}`
               : serverStatus?.serverKeyConfigured
-                ? `Cloudflare Server Key (${settings.provider})`
+                ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model}`
                 : 'Chưa cấu hình API Key'}
           </div>
           <button className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
@@ -641,11 +668,14 @@ export default function App() {
         </section>
       )}
 
-      {/* Settings Modal (Hybrid API Key) */}
+      {/* Settings Modal (Hybrid API Key + Live Model Discovery) */}
       {showSettings && (
         <SettingsModal
           initial={settings}
           serverStatus={serverStatus}
+          geminiModels={geminiModels}
+          modelsLoading={modelsLoading}
+          onRefreshModels={(key) => void fetchLiveGeminiModels(key, false)}
           onClose={() => setShowSettings(false)}
           onSave={handleSaveSettings}
         />
@@ -659,32 +689,49 @@ export default function App() {
 function SettingsModal({
   initial,
   serverStatus,
+  geminiModels,
+  modelsLoading,
+  onRefreshModels,
   onClose,
   onSave,
 }: {
   initial: SavedSettings;
   serverStatus: ServerStatus | null;
+  geminiModels: DiscoveredModel[];
+  modelsLoading: boolean;
+  onRefreshModels: (customKey?: string) => void;
   onClose: () => void;
   onSave: (next: SavedSettings) => void;
 }) {
   const [draft, setDraft] = useState<SavedSettings>(initial);
+  const [customModelMode, setCustomModelMode] = useState<boolean>(
+    draft.provider !== 'gemini' || (geminiModels.length > 0 && !geminiModels.some((m) => m.id === draft.model))
+  );
 
   const handleProviderChange = (provider: AiProvider) => {
     const fallbackModel =
-      serverStatus?.defaultModels?.[provider] ||
-      (provider === 'gemini'
-        ? 'gemini-3.5-flash-lite'
-        : provider === 'openai'
-          ? 'gpt-4o-mini'
-          : 'google/gemini-3.5-flash-lite');
-    setDraft((d) => ({ ...d, provider, model: fallbackModel }));
+      provider === 'gemini'
+        ? geminiModels[0]?.id || serverStatus?.defaultModels?.gemini || 'gemini-3.5-flash-lite'
+        : serverStatus?.defaultModels?.[provider] ||
+          (provider === 'openai' ? 'gpt-4o-mini' : 'google/gemini-3.5-flash-lite');
+    setCustomModelMode(provider !== 'gemini' || geminiModels.length === 0);
+    setDraft((d) => ({ ...d, provider, model: fallbackModel, userSelectedModel: true }));
   };
+
+  const tierLabel = (t: DiscoveredModel['tierHint']) =>
+    t === 'recommended'
+      ? '★ Khuyên dùng (Free tier)'
+      : t === 'pro'
+        ? 'Flagship / Pro (Cần Billing AI Studio)'
+        : t === 'fast'
+          ? 'Nhanh / Nhẹ (Free tier)'
+          : '';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>Cài đặt Nguồn AI (Hybrid Mode)</h3>
+          <h3>Cài đặt Nguồn AI (Hybrid · US Relay)</h3>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             <X size={15} />
           </button>
@@ -699,7 +746,7 @@ function SettingsModal({
               onChange={(e) => handleProviderChange(e.target.value as AiProvider)}
             >
               <option value="gemini">
-                Google Gemini {serverStatus?.providers.gemini ? '(Đã có Server Key)' : '(Cần nhập Key hoặc cài trên Cloudflare)'}
+                Google Gemini {serverStatus?.providers.gemini ? '(Đã có Server Key · US Relay)' : '(Cần nhập Key)'}
               </option>
               <option value="openrouter">
                 OpenRouter {serverStatus?.providers.openrouter ? '(Đã có Server Key)' : ''}
@@ -711,13 +758,68 @@ function SettingsModal({
           </div>
 
           <div>
-            <label className="field-label">Model AI</label>
-            <input
-              className="text-input"
-              value={draft.model}
-              onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-              placeholder="gemini-3.5-flash-lite"
-            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <label className="field-label" style={{ marginBottom: 0 }}>
+                Model AI {draft.provider === 'gemini' && geminiModels.length > 0 ? `(${geminiModels.length} model từ API Key)` : ''}
+              </label>
+              {draft.provider === 'gemini' && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ padding: '3px 9px', fontSize: 11.5 }}
+                  onClick={() => onRefreshModels(draft.customApiKey)}
+                  disabled={modelsLoading}
+                >
+                  <RefreshCw size={12} /> {modelsLoading ? 'Đang quét...' : 'Quét model mới'}
+                </button>
+              )}
+            </div>
+
+            {draft.provider === 'gemini' && geminiModels.length > 0 && !customModelMode ? (
+              <select
+                className="text-input"
+                value={draft.model}
+                onChange={(e) => {
+                  if (e.target.value === '__CUSTOM__') {
+                    setCustomModelMode(true);
+                  } else {
+                    setDraft({ ...draft, model: e.target.value, userSelectedModel: true });
+                  }
+                }}
+              >
+                {!geminiModels.some((m) => m.id === draft.model) && (
+                  <option value={draft.model}>{draft.model} (Đang chọn)</option>
+                )}
+                {geminiModels.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.displayName} ({m.id}) {tierLabel(m.tierHint) ? `— ${tierLabel(m.tierHint)}` : ''}
+                  </option>
+                ))}
+                <option value="__CUSTOM__">✎ Tự nhập tên model khác...</option>
+              </select>
+            ) : (
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  className="text-input"
+                  value={draft.model}
+                  onChange={(e) => setDraft({ ...draft, model: e.target.value, userSelectedModel: true })}
+                  placeholder="Ví dụ: gemini-4-hydrogen, gemini-3.8-flash..."
+                />
+                {draft.provider === 'gemini' && geminiModels.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setCustomModelMode(false)}
+                  >
+                    Danh sách
+                  </button>
+                )}
+              </div>
+            )}
+            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 5 }}>
+              Lưu ý: Gói thuê bao Gemini Pro trên web khác với Billing API Key trên Google AI Studio. Các model gắn
+              nhãn Pro/Carbon/Neon cần bật Billing trả phí; các dòng Flash/Hydrogen dùng được trên Free tier.
+            </div>
           </div>
 
           <div>

@@ -1,4 +1,5 @@
 interface Env {
+  GEMINI_RELAY?: Fetcher;
   DEFAULT_PROVIDER?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -21,14 +22,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
 
   return new Response(
     JSON.stringify({
-      version: '3.0.0',
+      version: '3.1.0',
       serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
+      usRelayActive: Boolean(env.GEMINI_RELAY),
       providers,
       defaultProvider,
       defaultModels: {
-        gemini: env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+        gemini: env.GEMINI_MODEL || 'gemini-4-hydrogen',
         openai: env.OPENAI_MODEL || 'gpt-4o-mini',
-        openrouter: env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite',
+        openrouter: env.OPENROUTER_MODEL || 'google/gemini-3.8-flash',
       },
     }),
     {

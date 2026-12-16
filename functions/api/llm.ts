@@ -1,4 +1,5 @@
 interface Env {
+  GEMINI_RELAY?: Fetcher;
   DEFAULT_PROVIDER?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -24,6 +25,22 @@ function jsonError(message: string, status = 400): Response {
   });
 }
 
+async function relayedPost(
+  env: Env,
+  url: string,
+  headers: Record<string, string>,
+  body: string
+): Promise<Response> {
+  if (env.GEMINI_RELAY) {
+    return env.GEMINI_RELAY.fetch('https://relay.internal/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, method: 'POST', headers, body }),
+    });
+  }
+  return fetch(url, { method: 'POST', headers, body });
+}
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let body: LlmRequestBody;
   try {
@@ -47,48 +64,64 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     (env.DEFAULT_PROVIDER as 'gemini' | 'openai' | 'openrouter' | undefined) ||
     'gemini';
   const temperature = typeof body.temperature === 'number' ? Math.min(1.2, Math.max(0.1, body.temperature)) : 0.75;
-  const maxTokens = typeof body.maxTokens === 'number' ? Math.min(8192, Math.max(512, body.maxTokens)) : 4096;
+  const maxTokens = typeof body.maxTokens === 'number' ? Math.min(16384, Math.max(512, body.maxTokens)) : 6144;
 
   try {
     if (provider === 'gemini') {
       const apiKey = customKey || (env.GEMINI_API_KEY || '').trim();
       if (!apiKey) {
         return jsonError(
-          'Chưa cấu hình GEMINI_API_KEY trên server Cloudflare. Bạn có thể tự nhập Gemini API Key miễn phí trong mục Cài đặt (⚙️).',
+          'Chưa cấu hình GEMINI_API_KEY trên server Cloudflare. Bạn có thể tự nhập Gemini API Key miễn phí trong mục Cài đặt AI (⚙️).',
           401
         );
       }
-      const model = (body.model || env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+      const model = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      const upstream = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const upstream = await relayedPost(
+        env,
+        url,
+        { 'Content-Type': 'application/json' },
+        JSON.stringify({
           systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: {
             temperature,
             maxOutputTokens: maxTokens,
           },
-        }),
-      });
+        })
+      );
 
       const data = (await upstream.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
         error?: { message?: string };
       };
       if (!upstream.ok) {
-        return jsonError(`Lỗi Gemini API (${upstream.status}): ${data?.error?.message || 'Không thể xử lý yêu cầu'}`, upstream.status);
+        const rawErr = data?.error?.message || 'Không thể xử lý yêu cầu';
+        if (upstream.status === 429) {
+          return jsonError(
+            `Model "${model}" đang chạm giới hạn tốc độ hoặc chỉ dành cho gói trả phí (Billing) trên Google AI Studio. Hãy mở Cài đặt AI (⚙️) và chọn Gemini 4 Hydrogen hoặc Gemini 3.8 Flash trong danh sách Free tier. (Chi tiết: ${rawErr})`,
+            429
+          );
+        }
+        return jsonError(`Lỗi Gemini API (${upstream.status}): ${rawErr}`, upstream.status);
       }
-      const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const visibleParts = parts.filter((p) => !p.thought && typeof p.text === 'string');
+      const text = (visibleParts.length ? visibleParts : parts).map((p) => p.text || '').join('').trim();
       if (!text) {
         return jsonError('Gemini API trả về nội dung trống.', 502);
       }
-      return new Response(JSON.stringify({ text, provider: 'gemini', model, usedServerKey: !customKey }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      });
+      return new Response(
+        JSON.stringify({
+          text,
+          provider: 'gemini',
+          model,
+          usedServerKey: !customKey,
+          usRelay: Boolean(env.GEMINI_RELAY),
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+      );
     }
 
     if (provider === 'openai' || provider === 'openrouter') {
@@ -96,13 +129,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const apiKey = customKey || (isOpenRouter ? env.OPENROUTER_API_KEY || '' : env.OPENAI_API_KEY || '').trim();
       if (!apiKey) {
         return jsonError(
-          `Chưa cấu hình ${isOpenRouter ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY'} trên server. Vui lòng nhập key của bạn trong mục Cài đặt (⚙️).`,
+          `Chưa cấu hình ${isOpenRouter ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY'} trên server. Vui lòng nhập key của bạn trong mục Cài đặt AI (⚙️).`,
           401
         );
       }
       const model = (
         body.model ||
-        (isOpenRouter ? env.OPENROUTER_MODEL || 'google/gemini-2.5-flash' : env.OPENAI_MODEL || 'gpt-4o-mini')
+        (isOpenRouter ? env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite' : env.OPENAI_MODEL || 'gpt-4o-mini')
       ).trim();
       const endpoint = isOpenRouter
         ? 'https://openrouter.ai/api/v1/chat/completions'
@@ -114,13 +147,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       };
       if (isOpenRouter) {
         headers['HTTP-Referer'] = request.headers.get('Origin') || 'https://viet-humanizer-studio.pages.dev';
-        headers['X-Title'] = 'Viet Humanizer Studio v3.0';
+        headers['X-Title'] = 'Viet Humanizer Studio v3.1';
       }
 
-      const upstream = await fetch(endpoint, {
-        method: 'POST',
+      const upstream = await relayedPost(
+        env,
+        endpoint,
         headers,
-        body: JSON.stringify({
+        JSON.stringify({
           model,
           temperature,
           max_tokens: maxTokens,
@@ -128,8 +162,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
             ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
             { role: 'user', content: userPrompt },
           ],
-        }),
-      });
+        })
+      );
 
       const data = (await upstream.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
@@ -145,10 +179,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (!text) {
         return jsonError('API trả về nội dung trống.', 502);
       }
-      return new Response(JSON.stringify({ text, provider, model, usedServerKey: !customKey }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      });
+      return new Response(
+        JSON.stringify({ text, provider, model, usedServerKey: !customKey, usRelay: Boolean(env.GEMINI_RELAY) }),
+        { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+      );
     }
 
     return jsonError(`Nhà cung cấp AI không hợp lệ: ${provider}`, 400);

@@ -6,9 +6,24 @@ export type AiProvider = 'gemini' | 'openai' | 'openrouter';
 export interface ServerStatus {
   version: string;
   serverKeyConfigured: boolean;
+  usRelayActive?: boolean;
   providers: Record<AiProvider, boolean>;
   defaultProvider: AiProvider;
   defaultModels: Record<AiProvider, string>;
+}
+
+export interface DiscoveredModel {
+  id: string;
+  displayName: string;
+  tierHint: 'recommended' | 'pro' | 'fast' | 'other';
+  description: string;
+}
+
+export interface ModelsResponse {
+  models: DiscoveredModel[];
+  recommendedModel: string;
+  usRelayActive?: boolean;
+  error?: string;
 }
 
 export interface LlmConfig {
@@ -53,7 +68,7 @@ async function callLlm(
       systemPrompt,
       userPrompt,
       temperature,
-      maxTokens: 6144,
+      maxTokens: 8192,
     }),
   });
 
