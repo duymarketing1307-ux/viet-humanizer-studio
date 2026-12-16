@@ -7,6 +7,7 @@ export interface ServerStatus {
   version: string;
   serverKeyConfigured: boolean;
   usRelayActive?: boolean;
+  serperConfigured?: boolean;
   providers: Record<AiProvider, boolean>;
   defaultProvider: AiProvider;
   defaultModels: Record<AiProvider, string>;

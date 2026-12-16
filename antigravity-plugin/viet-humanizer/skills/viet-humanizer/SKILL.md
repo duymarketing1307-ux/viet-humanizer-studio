@@ -1,22 +1,24 @@
 ---
 name: viet-humanizer
 description: >-
-  Hệ thống khép kín v4.0 viết lại và tự nhiên hóa nội dung AI (ChatGPT, Gemini) sang tiếng Việt
-  chuẩn 0% AI & 100% người viết đạt chuẩn Google E-E-A-T / AI Overviews cho SEO, Blog và BĐS —
-  tự kiểm định nội tại 5 trục (Quetext · GPTZero · Turnitin · Google E-E-A-T · SEO & AI Search),
-  phân rã 4 trụ E-E-A-T, máy quét Weak-Spot trượt và vòng phản biện độc lập qua ai-critic.
+  Hệ thống khép kín v4.2 viết lại và tự nhiên hóa nội dung AI (ChatGPT, Gemini) sang tiếng Việt
+  chuẩn 0% AI & 100% người viết đạt chuẩn Google E-E-A-T / AI Overviews kèm Check Đạo Văn DeepSearch™
+  (Exact + Fuzzy Paraphrase) cho SEO, Blog và BĐS — tự kiểm định nội tại 5 trục (Quetext · GPTZero ·
+  Turnitin · Google E-E-A-T · SEO & AI Search), đối chiếu đạo văn đa nguồn và vòng phản biện ai-critic.
 ---
 
-# Viet Humanizer Studio v4.0 (`viet-humanizer`) — Hệ Thống Khép Kín 5 Trục (0% AI + Google E-E-A-T)
+# Viet Humanizer Studio v4.2 (`viet-humanizer`) — Hệ Thống Khép Kín 5 Trục + Check Đạo Văn DeepSearch™
 
-Skill tự chủ toàn diện để kiểm tra độ tự nhiên, phát hiện lỗi AI/SEO và viết lại bản nháp ChatGPT/Gemini thành bài tiếng Việt đạt đồng thời **0% mùi AI (`False-Flag Risk <= 12%`)** và **100% người viết chuẩn Google E-E-A-T, People-First & AI Overviews**.
+Skill tự chủ toàn diện để kiểm tra độ tự nhiên, check đạo văn (Exact + Fuzzy Paraphrase chuẩn Quetext DeepSearch™) và viết lại bản nháp ChatGPT/Gemini thành bài tiếng Việt đạt đồng thời **0% mùi AI (`False-Flag Risk <= 12%`)**, **0% đạo văn** và **100% người viết chuẩn Google E-E-A-T, People-First & AI Overviews**.
 
-## Hệ sinh thái nội tại v4.0
+## Hệ sinh thái nội tại v4.2
 
 Thư mục cài đặt chuẩn của plugin trên mọi máy: `~/.gemini/config/plugins/viet-humanizer/` *(Windows: `%USERPROFILE%\.gemini\config\plugins\viet-humanizer\`)*.
 
 - **Bộ đo 5 trục, E-E-A-T Breakdown & Weak-Spot Engine (Python thuần, chạy offline):**
   [analyze_human_score.py](./scripts/analyze_human_score.py)
+- **Động cơ Check Đạo Văn DeepSearch™ 2 lớp (Exact + Fuzzy Paraphrase, hỗ trợ `--compare` file/URL và `--web`):**
+  [check_plagiarism.py](./scripts/check_plagiarism.py)
 - **Tầng dịch chuyển từ vựng tự nhiên (tùy chọn):**
   [perturb_humanizer.py](./scripts/perturb_humanizer.py)
 - **Dashboard Scorecard 5 trục v4.0 (HTML offline):**
@@ -79,3 +81,19 @@ python "$env:USERPROFILE\.gemini\config\plugins\viet-humanizer\skills\viet-human
 Bàn giao cho người dùng:
 - Bảng đối chiếu **Trước vs. Sau** đủ **5 trục** + **4 trụ E-E-A-T** + `False-Flag Risk %` + checklist xuất bản **Who–How–Why & Provenance**.
 - Link mở [scorecard.html] và **toàn văn bài viết hoàn chỉnh** để copy đăng web ngay.
+
+---
+
+## Chế độ Check Đạo Văn DeepSearch™ (`check_plagiarism.py` v4.2)
+
+Khi người dùng yêu cầu **check đạo văn / đối chiếu trùng lặp** với nguồn web hoặc bài đối thủ (file/URL):
+
+- **So sánh 100% xác định với 1 hoặc nhiều nguồn (file cục bộ hoặc URL công khai, tự bỏ header/menu/footer):**
+  ```powershell
+  python -B "$env:USERPROFILE\.gemini\config\plugins\viet-humanizer\skills\viet-humanizer\scripts\check_plagiarism.py" --input "<scratch>/draft.txt" --compare "<nguon_1_hoac_url>" --sensitivity standard --json-out "<scratch>/plagiarism.json"
+  ```
+- **Quét Web Trực Tuyến (Wikipedia VI/EN miễn phí + tự động dùng `SERPER_API_KEY` / `GEMINI_API_KEY` nếu có) kèm lọc domain loại trừ:**
+  ```powershell
+  python -B "$env:USERPROFILE\.gemini\config\plugins\viet-humanizer\skills\viet-humanizer\scripts\check_plagiarism.py" --input "<scratch>/draft.txt" --web --exclude-urls "domaincuaban.com" --json-out "<scratch>/plagiarism.json"
+  ```
+- **Nguyên tắc trung thực 100%:** KHÔNG bao giờ tự đoán `%` đạo văn bằng cảm tính LLM — luôn báo cáo chính xác từng câu `EXACT` (copy nguyên văn) / `PARAPHRASE` (diễn đạt lại), nguồn URL khớp và tỷ lệ độc bản từ đầu ra `check_plagiarism.py`. Nếu phát hiện câu trùng lặp, đề xuất đưa bài qua **Pha 1 → Pha 5** để viết mới hoàn toàn sạch cả AI lẫn Đạo văn.

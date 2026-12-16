@@ -6,8 +6,8 @@ set "SILENT_MODE=0"
 if /i "%~1"=="--silent" set "SILENT_MODE=1"
 
 echo ========================================================================
-echo   VIET HUMANIZER STUDIO v4.0.0 - TRINH CAI DAT 1 CHAM (WINDOWS)
-echo   Plugin Antigravity tu nhien hoa 0%% AI & chuan Google E-E-A-T (5 truc)
+echo   VIET HUMANIZER STUDIO v4.2.0 - TRINH CAI DAT 1 CHAM (WINDOWS)
+echo   Plugin Antigravity 0%% AI + Google E-E-A-T (5 truc) + Check Dao Van
 echo ========================================================================
 echo.
 
@@ -31,7 +31,7 @@ echo       "%DEST_DIR%"
 if not exist "%DEST_ROOT%" mkdir "%DEST_ROOT%"
 
 if exist "%DEST_DIR%" (
-    echo       Phat hien ban cu - dang cap nhat de sach se len v4.0.0...
+    echo       Phat hien ban cu - dang cap nhat de sach se len v4.2.0...
     rmdir /s /q "%DEST_DIR%"
 )
 
@@ -60,10 +60,10 @@ if defined PY_CMD (
     for /f "delims=" %%V in ('%PY_CMD% --version 2^>^&1') do set "PY_VER=%%V"
     echo       Da phat hien: !PY_VER! ^(OK^)
     set "PY_ERR=0"
-    %PY_CMD% -B -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in [r'%DEST_DIR%\skills\viet-humanizer\scripts\analyze_human_score.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\render_scorecard.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\perturb_humanizer.py']]" >nul 2>&1
+    %PY_CMD% -B -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in [r'%DEST_DIR%\skills\viet-humanizer\scripts\analyze_human_score.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\check_plagiarism.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\render_scorecard.py', r'%DEST_DIR%\skills\viet-humanizer\scripts\perturb_humanizer.py']]" >nul 2>&1
     if !ERRORLEVEL! NEQ 0 set "PY_ERR=1"
     if !PY_ERR! EQU 0 (
-        echo       Kiem tra 3 script Python ^(5 truc + Scorecard^): HOP LE 100%%!
+        echo       Kiem tra 4 script Python ^(5 truc + Check Dao Van + Scorecard^): HOP LE 100%%!
     ) else (
         echo [CANH BAO] Mot so script kiem tra cu phap bi loi, hay bao lai truong nhom.
         if "!SILENT_MODE!"=="0" pause
@@ -78,13 +78,14 @@ if defined PY_CMD (
 
 echo.
 echo ========================================================================
-echo   CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.0.0 DA SAN SANG
+echo   CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.2.0 DA SAN SANG
 echo ========================================================================
 echo   Cach dung ngay trong Antigravity:
 echo   1. Mo ^(hoac khoi dong lai^) ung dung Antigravity tren may cua ban.
 echo   2. Vao muc Customizations / Plugins kiem tra "Viet Humanizer Studio" dang BAT.
 echo   3. Dan bai viet tu ChatGPT/Gemini vao khung chat va nhan:
-echo      "Humanize bai nay theo giong bds-thuc-dia v4.0, giu tu khoa chinh: [Tu khoa]"
+echo      "Humanize bai nay theo giong bds-thuc-dia v4.2, giu tu khoa chinh: [Tu khoa]"
+echo      hoac: "Check dao van bai nay (DeepSearch Web / so sanh nguon)"
 echo ========================================================================
 echo.
 if "!SILENT_MODE!"=="0" pause

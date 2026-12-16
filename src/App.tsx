@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
+  FileSearch,
   FileText,
   Gauge,
   RefreshCw,
@@ -24,6 +25,7 @@ import {
   type ServerStatus,
 } from './engine/humanizerClient';
 import { SAMPLE_DEMO_TEXT } from './data/sampleText';
+import PlagiarismChecker from './components/PlagiarismChecker';
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
@@ -31,6 +33,7 @@ interface SavedSettings {
   provider: AiProvider;
   model: string;
   customApiKey: string;
+  serperApiKey?: string;
   runCriticPass: boolean;
   userSelectedModel?: boolean;
 }
@@ -39,6 +42,7 @@ const DEFAULT_SETTINGS: SavedSettings = {
   provider: 'gemini',
   model: 'gemini-4-hydrogen',
   customApiKey: '',
+  serperApiKey: '',
   runCriticPass: true,
   userSelectedModel: false,
 };
@@ -54,6 +58,10 @@ function loadSettings(): SavedSettings {
 }
 
 export default function App() {
+  const [activeAppTab, setActiveAppTab] = useState<'humanizer' | 'plagiarism'>('humanizer');
+  const [plagiarismSeedText, setPlagiarismSeedText] = useState<string>('');
+  const [plagiarismSeedKey, setPlagiarismSeedKey] = useState<number>(0);
+
   const [sourceText, setSourceText] = useState<string>('');
   const [keywordsInput, setKeywordsInput] = useState<string>('');
   const [voiceId, setVoiceId] = useState<VoiceProfileId>('bds-thuc-dia');
@@ -259,10 +267,10 @@ export default function App() {
           <img src="/favicon.svg" alt="Viet Humanizer Studio" />
           <div>
             <div className="brand-title">
-              Viet Humanizer Studio <span className="ver-pill">v4.0 · 5-Axis Zero-AI &amp; E-E-A-T</span>
+              Viet Humanizer Studio <span className="ver-pill">v4.2 · 0% AI · E-E-A-T · Đạo Văn</span>
             </div>
             <div className="brand-sub">
-              Khử mùi AI 100% người viết · Chuẩn Google E-E-A-T, People-First &amp; AI Overviews
+              Khử mùi AI 5 trục chuẩn Google E-E-A-T + Kiểm tra Đạo văn DeepSearch™ &amp; ColorGrade™
             </div>
           </div>
         </div>
@@ -288,16 +296,65 @@ export default function App() {
         </div>
       </header>
 
-      {/* Hero */}
+      {/* Hero + Primary Mode Switcher */}
       <section className="hero">
         <h1>
-          Tự nhiên hóa <span className="hero-highlight">0% AI &amp; Chuẩn SEO Google E-E-A-T</span>
+          {activeAppTab === 'humanizer' ? (
+            <>
+              Tự nhiên hóa <span className="hero-highlight">0% AI &amp; Chuẩn SEO Google E-E-A-T</span>
+            </>
+          ) : (
+            <>
+              Kiểm tra Đạo văn <span className="hero-highlight">DeepSearch™ &amp; ColorGrade™</span>
+            </>
+          )}
         </h1>
         <p>
-          Bóc tách Fact-Sheet &amp; Query Fan-Out → Viết mới cách ly Answer-First → Tự kiểm định 5 trục cục bộ (Quetext ·
-          GPTZero · Turnitin · Google E-E-A-T · AI Overviews) → Phản biện độc lập bằng AI Critic ngay trên trình duyệt.
+          {activeAppTab === 'humanizer'
+            ? 'Bóc tách Fact-Sheet & Query Fan-Out → Viết mới cách ly Answer-First → Tự kiểm định 5 trục cục bộ (Quetext · GPTZero · Turnitin · Google E-E-A-T · AI Overviews) → Phản biện độc lập bằng AI Critic.'
+            : 'Phát hiện chính xác cả sao chép nguyên văn (Exact Match) lẫn viết lại gần giống (Fuzzy Paraphrase) trên Web & nguồn đối thủ — hỗ trợ Fetch URL, loại trừ URL miễn phí và trích dẫn APA.'}
         </p>
+
+        <div className="main-mode-switcher" role="tablist" aria-label="Chế độ công cụ">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeAppTab === 'humanizer'}
+            className={`mode-switch-btn ${activeAppTab === 'humanizer' ? 'active' : ''}`}
+            onClick={() => setActiveAppTab('humanizer')}
+          >
+            <Wand2 size={15} /> Khử AI &amp; Chuẩn SEO E-E-A-T (5 Trục)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeAppTab === 'plagiarism'}
+            className={`mode-switch-btn ${activeAppTab === 'plagiarism' ? 'active' : ''}`}
+            onClick={() => setActiveAppTab('plagiarism')}
+          >
+            <FileSearch size={15} /> Check Đạo Văn (DeepSearch™)
+          </button>
+        </div>
       </section>
+
+      {activeAppTab === 'plagiarism' ? (
+        <PlagiarismChecker
+          key={plagiarismSeedKey}
+          initialText={plagiarismSeedText}
+          customGeminiKey={settings.customApiKey}
+          serperApiKey={settings.serperApiKey || ''}
+          onSendToHumanizer={(txt) => {
+            setSourceText(txt);
+            setResult(null);
+            setManualAudit(null);
+            setEditedOutput('');
+            setActiveAppTab('humanizer');
+            showToast('Đã chuyển văn bản sang tab Khử AI để viết lại 0% đạo văn & 0% AI!');
+          }}
+          onToast={showToast}
+        />
+      ) : (
+        <>
 
       {/* Controls Bar */}
       <section className="controls-card">
@@ -548,6 +605,18 @@ export default function App() {
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => copyText(false)}>
                     <CheckCircle2 size={14} /> Copy văn bản thuần (Plain Text)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setPlagiarismSeedText(editedOutput || sourceText);
+                      setPlagiarismSeedKey((k) => k + 1);
+                      setActiveAppTab('plagiarism');
+                      showToast('Đã chuyển bài viết hoàn chỉnh sang tab Check Đạo Văn!');
+                    }}
+                  >
+                    <FileSearch size={14} /> Check Đạo Văn bài này
                   </button>
                 </div>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleAuditOnly}>
@@ -818,6 +887,8 @@ export default function App() {
           </div>
         </section>
       )}
+        </>
+      )}
 
       {/* Settings Modal (Hybrid API Key + Live Model Discovery) */}
       {showSettings && (
@@ -1036,6 +1107,20 @@ function SettingsModal({
               value={draft.customApiKey}
               onChange={(e) => setDraft({ ...draft, customApiKey: e.target.value })}
               placeholder="AIza... hoặc sk-... (chỉ lưu trong trình duyệt của bạn)"
+            />
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor="serper-key-input">
+              Serper.dev Google Search Key (tùy chọn cho Check Đạo Văn — 2.500 lượt Google miễn phí)
+            </label>
+            <input
+              id="serper-key-input"
+              type="password"
+              className="text-input"
+              value={draft.serperApiKey || ''}
+              onChange={(e) => setDraft({ ...draft, serperApiKey: e.target.value })}
+              placeholder="Để trống sẽ tự dùng Google Search Grounding + Wikipedia (chỉ lưu trong trình duyệt)"
             />
           </div>
 

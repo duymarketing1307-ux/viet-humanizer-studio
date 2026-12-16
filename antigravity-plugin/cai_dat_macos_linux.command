@@ -2,8 +2,8 @@
 set -euo pipefail
 
 echo "========================================================================"
-echo "  VIET HUMANIZER STUDIO v4.0.0 - CAI DAT 1 CHAM (macOS / Linux)"
-echo "  Plugin Antigravity tu nhien hoa 0% AI & chuan Google E-E-A-T (5 truc)"
+echo "  VIET HUMANIZER STUDIO v4.2.0 - CAI DAT 1 CHAM (macOS / Linux)"
+echo "  Plugin Antigravity 0% AI + Google E-E-A-T (5 truc) + Check Dao Van"
 echo "========================================================================"
 echo ""
 
@@ -33,8 +33,8 @@ echo "[3/3] Kiem tra Python 3 (bo do 5 truc E-E-A-T & Scorecard)..."
 if command -v python3 >/dev/null 2>&1; then
   PY_VER="$(python3 --version 2>&1)"
   echo "      Da phat hien: ${PY_VER} (OK)"
-  python3 -B -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in ['${DEST_DIR}/skills/viet-humanizer/scripts/analyze_human_score.py', '${DEST_DIR}/skills/viet-humanizer/scripts/render_scorecard.py', '${DEST_DIR}/skills/viet-humanizer/scripts/perturb_humanizer.py']]"
-  echo "      Kiem tra 3 script Python (5 truc + Scorecard): HOP LE 100%!"
+  python3 -B -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in ['${DEST_DIR}/skills/viet-humanizer/scripts/analyze_human_score.py', '${DEST_DIR}/skills/viet-humanizer/scripts/check_plagiarism.py', '${DEST_DIR}/skills/viet-humanizer/scripts/render_scorecard.py', '${DEST_DIR}/skills/viet-humanizer/scripts/perturb_humanizer.py']]"
+  echo "      Kiem tra 4 script Python (5 truc + Check Dao Van + Scorecard): HOP LE 100%!"
 else
   echo "[CANH BAO] Chua tim thay python3 tren may."
   echo "      Hay cai Python 3 (macOS: 'brew install python3' hoac https://www.python.org/downloads/)"
@@ -42,6 +42,6 @@ fi
 
 echo ""
 echo "========================================================================"
-echo "  CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.0.0 DA SAN SANG"
+echo "  CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.2.0 DA SAN SANG"
 echo "  Hay khoi dong lai Antigravity va bat dau dung ngay trong khung chat."
 echo "========================================================================"

@@ -1,0 +1,778 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardPaste,
+  Copy,
+  ExternalLink,
+  FileSearch,
+  Globe,
+  Link2,
+  Plus,
+  Quote,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import {
+  extractDomain,
+  formatCitation,
+  normTokens,
+  runPlagiarismComparison,
+  type CandidateSourceDoc,
+  type PlagiarismReport,
+  type PlagiarismSensitivity,
+  type SentencePlagiarismMatch,
+} from '../engine/plagiarism';
+
+interface LocalCompareSource {
+  id: string;
+  title: string;
+  url: string;
+  text: string;
+}
+
+interface PlagiarismCheckerProps {
+  initialText?: string;
+  customGeminiKey?: string;
+  serperApiKey?: string;
+  onSendToHumanizer: (text: string) => void;
+  onToast: (msg: string) => void;
+}
+
+const SAMPLE_PLAGIARISM_TEXT = `Thành phố Hồ Chí Minh là thành phố lớn nhất Việt Nam về dân số và quy mô kinh tế, đồng thời là một trong những trung tâm kinh tế, văn hóa và giáo dục quan trọng nhất cả nước. Nằm ở khu vực miền Nam, thành phố đóng vai trò là đầu tàu giao thương kết nối vùng Đông Nam Bộ với đồng bằng sông Cửu Long.
+
+Trong khảo sát thực địa sáng thứ Hai tại đoạn đường 3 Tháng 2 gần nút giao Lê Hồng Phong, lượng xe máy dồn cục bộ từ 7h30 đến 8h15 nhưng thoát nhanh về hướng Lý Thường Kiệt nhờ mặt cắt đường rộng.`;
+
+export default function PlagiarismChecker({
+  initialText = '',
+  customGeminiKey = '',
+  serperApiKey = '',
+  onSendToHumanizer,
+  onToast,
+}: PlagiarismCheckerProps) {
+  const [scanMode, setScanMode] = useState<'web' | 'compare'>('web');
+  const [text, setText] = useState<string>(initialText);
+  const [urlInput, setUrlInput] = useState<string>('');
+  const [skipBoilerplate, setSkipBoilerplate] = useState<boolean>(true);
+  const [excludeUrlsInput, setExcludeUrlsInput] = useState<string>('');
+  const [sensitivity, setSensitivity] = useState<PlagiarismSensitivity>('standard');
+
+  // Local comparison mode sources (100% deterministic, zero quota)
+  const [compareSources, setCompareSources] = useState<LocalCompareSource[]>([
+    { id: 'ref-1', title: 'Bài nguồn đối chiếu #1', url: '', text: '' },
+  ]);
+  const [fetchingSourceId, setFetchingSourceId] = useState<string | null>(null);
+
+  const [isFetchingUrl, setIsFetchingUrl] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [report, setReport] = useState<PlagiarismReport | null>(null);
+  const [selectedSentIdx, setSelectedSentIdx] = useState<number | null>(null);
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+
+  const wordCount = useMemo(() => normTokens(text).length, [text]);
+
+  const excludeList = useMemo(
+    () =>
+      excludeUrlsInput
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [excludeUrlsInput]
+  );
+
+  const handlePasteClipboard = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (clip.trim()) {
+        setText(clip);
+        setReport(null);
+        setErrorMsg(null);
+        onToast('Đã dán văn bản từ clipboard!');
+      } else {
+        onToast('Clipboard hiện đang trống.');
+      }
+    } catch {
+      setErrorMsg('Trình duyệt chặn đọc clipboard tự động — bạn hãy bấm Ctrl+V trực tiếp vào ô văn bản.');
+    }
+  };
+
+  const handleFetchMainUrl = async () => {
+    if (!urlInput.trim()) {
+      setErrorMsg('Vui lòng nhập đường dẫn URL (ví dụ https://...) trước khi bấm Lấy bài.');
+      return;
+    }
+    setErrorMsg(null);
+    setIsFetchingUrl(true);
+    try {
+      const res = await fetch('/api/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: urlInput.trim(), skipBoilerplate }),
+      });
+      const data = (await res.json()) as { text?: string; title?: string; finalUrl?: string; wordCount?: number; error?: string };
+      if (!res.ok || !data.text) {
+        throw new Error(data.error || `Không thể tải URL (HTTP ${res.status})`);
+      }
+      setText(data.text);
+      setReport(null);
+      // Auto-suggest excluding the fetched URL itself so checking an already-published URL doesn't self-flag!
+      if (data.finalUrl && !excludeList.some((u) => data.finalUrl!.includes(u))) {
+        setExcludeUrlsInput((prev) => (prev.trim() ? `${prev.trim()}\n${data.finalUrl}` : data.finalUrl!));
+      }
+      onToast(`Đã lấy sạch nội dung (${data.wordCount || normTokens(data.text).length} từ) và tự động thêm URL vào danh sách loại trừ!`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi khi tải nội dung từ URL.');
+    } finally {
+      setIsFetchingUrl(false);
+    }
+  };
+
+  const handleFetchCompareSourceUrl = async (srcId: string, rawUrl: string) => {
+    if (!rawUrl.trim()) return;
+    setFetchingSourceId(srcId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: rawUrl.trim(), skipBoilerplate: true }),
+      });
+      const data = (await res.json()) as { text?: string; title?: string; finalUrl?: string; error?: string };
+      if (!res.ok || !data.text) {
+        throw new Error(data.error || `Không tải được nguồn đối chiếu (HTTP ${res.status})`);
+      }
+      setCompareSources((prev) =>
+        prev.map((s) =>
+          s.id === srcId
+            ? { ...s, title: data.title || extractDomain(rawUrl), url: data.finalUrl || rawUrl, text: data.text! }
+            : s
+        )
+      );
+      onToast('Đã tải xong bài nguồn đối chiếu!');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không tải được URL nguồn đối chiếu.');
+    } finally {
+      setFetchingSourceId(null);
+    }
+  };
+
+  const handleLoadSample = () => {
+    setText(SAMPLE_PLAGIARISM_TEXT);
+    setReport(null);
+    setSelectedSentIdx(null);
+    setSelectedSourceId(null);
+    setErrorMsg(null);
+    if (scanMode === 'compare') {
+      setCompareSources([
+        {
+          id: 'ref-1',
+          title: 'Wikipedia — Thành phố Hồ Chí Minh (Mẫu đối chiếu)',
+          url: 'https://vi.wikipedia.org/wiki/Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh',
+          text: 'Thành phố Hồ Chí Minh là thành phố lớn nhất Việt Nam về dân số và quy mô kinh tế, đồng thời là một trong những trung tâm kinh tế, văn hóa và giáo dục quan trọng nhất cả nước. Tọa lạc tại miền Nam, đô thị này đóng vai trò đầu tàu thương mại nối vùng Đông Nam Bộ tới đồng bằng sông Cửu Long.',
+        },
+      ]);
+    }
+    onToast('Đã nạp bài mẫu kiểm tra đạo văn (gồm 1 câu copy nguyên văn, 1 câu paraphrase và 1 câu độc bản)!');
+  };
+
+  const handleRunScan = async () => {
+    if (wordCount < 8) {
+      setErrorMsg('Nội dung quá ngắn (cần tối thiểu 8 từ để quét đạo văn chính xác).');
+      return;
+    }
+    setErrorMsg(null);
+    setSelectedSentIdx(null);
+    setSelectedSourceId(null);
+
+    if (scanMode === 'compare') {
+      const validDocs: CandidateSourceDoc[] = compareSources
+        .filter((s) => s.text.trim().length >= 25)
+        .map((s, idx) => ({
+          id: s.id,
+          url: s.url.trim() || `local://source-${idx + 1}`,
+          domain: s.url.trim() ? extractDomain(s.url) : `Nguồn nội bộ #${idx + 1}`,
+          title: s.title.trim() || `Bài nguồn đối chiếu #${idx + 1}`,
+          text: s.text,
+          verification: 'LOCAL_SOURCE',
+        }));
+      if (validDocs.length === 0) {
+        setErrorMsg('Vui lòng dán nội dung (hoặc lấy từ URL) cho ít nhất 1 bài nguồn đối chiếu bên phải.');
+        return;
+      }
+      const localRep = runPlagiarismComparison({
+        inputText: text,
+        candidateDocs: validDocs,
+        mode: 'compare',
+        sensitivity,
+        excludedUrls: excludeList,
+        webSearchProvider: `Đối chiếu trực tiếp ${validDocs.length} nguồn cục bộ (100% chính xác)`,
+      });
+      setReport(localRep);
+      onToast(`Hoàn tất đối chiếu: ${localRep.overallPlagiarismPct}% trùng lặp · ${localRep.uniquePct}% độc bản!`);
+      return;
+    }
+
+    setIsScanning(true);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (customGeminiKey.trim()) headers['X-Custom-Api-Key'] = customGeminiKey.trim();
+      if (serperApiKey.trim()) headers['X-Serper-Api-Key'] = serperApiKey.trim();
+
+      const res = await fetch('/api/plagiarism', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          text,
+          sensitivity,
+          excludeUrls: excludeList,
+          maxQueries: 8,
+        }),
+      });
+      const data = (await res.json()) as PlagiarismReport & { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || `Lỗi máy chủ quét đạo văn (HTTP ${res.status})`);
+      }
+      setReport(data);
+      onToast(
+        `Đã quét ${data.sourcesScannedCount} nguồn web: ${data.overallPlagiarismPct}% trùng lặp · ${data.uniquePct}% độc bản!`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi kết nối máy chủ kiểm tra đạo văn.');
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const activeSentence: SentencePlagiarismMatch | null = useMemo(() => {
+    if (!report || selectedSentIdx === null) return null;
+    return report.sentences.find((s) => s.sentenceIndex === selectedSentIdx) || null;
+  }, [report, selectedSentIdx]);
+
+  const plagColor =
+    !report
+      ? '#64748b'
+      : report.overallPlagiarismPct <= 10
+        ? '#10B981'
+        : report.overallPlagiarismPct <= 25
+          ? '#F59E0B'
+          : '#EF4444';
+
+  const plagArcTotal = 282.74;
+  const plagArcFill = report ? Number(((plagArcTotal * report.overallPlagiarismPct) / 100).toFixed(2)) : 0;
+
+  return (
+    <div className="plag-shell">
+      {/* Mode & Controls Card (Quetext-inspired DeepSearch Bar) */}
+      <section className="panel" style={{ marginBottom: 18 }}>
+        <div className="plag-mode-row">
+          <div className="tabs" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`tab-btn ${scanMode === 'web' ? 'active' : ''}`}
+              onClick={() => {
+                setScanMode('web');
+                setReport(null);
+              }}
+            >
+              <Globe size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+              Quét Web Trực Tuyến (DeepSearch™)
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${scanMode === 'compare' ? 'active' : ''}`}
+              onClick={() => {
+                setScanMode('compare');
+                setReport(null);
+              }}
+            >
+              <FileSearch size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+              So sánh Nguồn Trực Tiếp (Đối thủ / Bài gốc)
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <label htmlFor="plag-sensitivity" className="field-label" style={{ marginBottom: 0 }}>
+              Độ nhạy:
+            </label>
+            <select
+              id="plag-sensitivity"
+              className="text-input"
+              style={{ width: 'auto', padding: '6px 10px', fontSize: 12.5 }}
+              value={sensitivity}
+              onChange={(e) => setSensitivity(e.target.value as PlagiarismSensitivity)}
+            >
+              <option value="standard">Tiêu chuẩn (Quetext Balanced)</option>
+              <option value="strict">Nghiêm ngặt (Học thuật / Báo chí)</option>
+              <option value="relaxed">Nới lỏng (BĐS nhiều tên riêng)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Fetch via URL Bar (like Quetext bottom bar) */}
+        <div className="plag-url-bar">
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <label className="field-label" htmlFor="plag-fetch-url">
+              Kiểm tra đạo văn trực tiếp từ URL (tùy chọn)
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                id="plag-fetch-url"
+                className="text-input"
+                placeholder="https://example.com/bai-viet-can-kiem-tra"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void handleFetchMainUrl()}
+                disabled={isFetchingUrl || isScanning}
+              >
+                <Link2 size={14} /> {isFetchingUrl ? 'Đang lấy...' : 'Lấy bài'}
+              </button>
+            </div>
+            <label className="plag-check-line">
+              <input
+                type="checkbox"
+                checked={skipBoilerplate}
+                onChange={(e) => setSkipBoilerplate(e.target.checked)}
+              />
+              <span>Khi lấy bài từ URL, tự động bỏ qua header, menu điều hướng và footer</span>
+            </label>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <label className="field-label" htmlFor="plag-exclude-urls">
+              Loại trừ URL / Tên miền (Exclude URLs — miễn phí)
+            </label>
+            <input
+              id="plag-exclude-urls"
+              className="text-input"
+              placeholder="Ví dụ: webcuaban.com, https://site.vn/bai-goc (cách nhau dấu phẩy)"
+              value={excludeUrlsInput}
+              onChange={(e) => setExcludeUrlsInput(e.target.value)}
+            />
+            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 4 }}>
+              Tự động bỏ qua các trang thuộc tên miền/URL này khỏi điểm % trùng lặp.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {errorMsg && <div className="error-box">{errorMsg}</div>}
+
+      {/* Main 2-Column Plagiarism Workspace */}
+      <div className="workspace-grid">
+        {/* Left Panel: Input Editor OR Interactive ColorGrade Highlighted View */}
+        <div className="panel">
+          <div className="panel-head">
+            <div className="panel-title">
+              <FileSearch size={17} color="#5b46f6" />{' '}
+              {report ? 'Văn bản ColorGrade™ (Bấm vào câu bôi màu để soi nguồn)' : 'Văn bản cần kiểm tra đạo văn'}
+            </div>
+            <span className="meta-pill">{wordCount} từ</span>
+          </div>
+
+          {!report ? (
+            <textarea
+              className="editor-textarea"
+              placeholder="Dán bài viết cần kiểm tra đạo văn vào đây (hoặc nhập URL phía trên rồi bấm 'Lấy bài')...&#10;&#10;Hệ thống DeepSearch™ phát hiện cả sao chép nguyên văn (Exact Match) lẫn viết lại gần giống (Fuzzy Paraphrase)."
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          ) : (
+            <div className="colorgrade-box" aria-label="Kết quả bôi màu ColorGrade">
+              <div className="cg-legend">
+                <span className="cg-dot-lbl">
+                  <span className="cg-swatch cg-exact" /> Trùng nguyên văn ({report.exactSentenceCount} câu)
+                </span>
+                <span className="cg-dot-lbl">
+                  <span className="cg-swatch cg-para" /> Paraphrase gần ({report.paraphraseSentenceCount} câu)
+                </span>
+                <span className="cg-dot-lbl">
+                  <span className="cg-swatch cg-uniq" /> Độc bản ({report.uniqueSentenceCount} câu)
+                </span>
+              </div>
+
+              <div className="cg-prose">
+                {report.sentences.map((s) => {
+                  const isMatch = s.kind !== 'UNIQUE';
+                  const isSelected = selectedSentIdx === s.sentenceIndex;
+                  const isSourceHighlighted = selectedSourceId !== null && s.sourceId === selectedSourceId;
+                  const cls =
+                    s.kind === 'EXACT'
+                      ? 'cg-sent cg-sent-exact'
+                      : s.kind === 'PARAPHRASE'
+                        ? 'cg-sent cg-sent-para'
+                        : 'cg-sent cg-sent-uniq';
+                  return (
+                    <span
+                      key={s.sentenceIndex}
+                      role={isMatch ? 'button' : undefined}
+                      tabIndex={isMatch ? 0 : undefined}
+                      className={`${cls} ${isSelected ? 'cg-selected' : ''} ${isSourceHighlighted ? 'cg-src-focus' : ''}`}
+                      onClick={() => {
+                        if (isMatch) {
+                          setSelectedSentIdx(isSelected ? null : s.sentenceIndex);
+                          setSelectedSourceId(isSelected ? null : s.sourceId);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (isMatch && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          setSelectedSentIdx(isSelected ? null : s.sentenceIndex);
+                          setSelectedSourceId(isSelected ? null : s.sourceId);
+                        }
+                      }}
+                      title={
+                        isMatch
+                          ? `${s.kind === 'EXACT' ? 'Trùng nguyên văn' : 'Paraphrase gần'} ${s.similarityPct}% — ${s.sourceDomain}`
+                          : 'Độc bản'
+                      }
+                    >
+                      {s.text}{' '}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="panel-foot">
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {report ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setReport(null);
+                    setSelectedSentIdx(null);
+                    setSelectedSourceId(null);
+                  }}
+                >
+                  Chỉnh sửa văn bản
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handlePasteClipboard()}>
+                    <ClipboardPaste size={14} /> Dán (Paste)
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
+                    <Sparkles size={14} /> Dùng bài mẫu đạo văn
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setText('');
+                      setReport(null);
+                      setErrorMsg(null);
+                    }}
+                  >
+                    Xóa trắng
+                  </button>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void handleRunScan()}
+              disabled={isScanning}
+            >
+              <FileSearch size={16} />{' '}
+              {isScanning
+                ? 'Đang quét DeepSearch™...'
+                : scanMode === 'web'
+                  ? 'Check Đạo Văn (Quét Web)'
+                  : 'Đối chiếu Nguồn Ngay'}
+            </button>
+          </div>
+        </div>
+
+        {/* Right Panel: Local Reference Sources (in Compare Mode before scan) OR Plagiarism Report */}
+        <div className="panel">
+          {scanMode === 'compare' && !report ? (
+            <>
+              <div className="panel-head">
+                <div className="panel-title">
+                  <Globe size={17} color="#10b981" /> Bài nguồn đối chiếu ({compareSources.length} nguồn)
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    setCompareSources((prev) => [
+                      ...prev,
+                      { id: `ref-${Date.now()}`, title: `Bài nguồn đối chiếu #${prev.length + 1}`, url: '', text: '' },
+                    ])
+                  }
+                >
+                  <Plus size={14} /> Thêm nguồn
+                </button>
+              </div>
+              <div className="compare-src-list">
+                {compareSources.map((src, idx) => (
+                  <div key={src.id} className="compare-src-card">
+                    <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                      <input
+                        className="text-input"
+                        style={{ padding: '7px 10px', fontSize: 12.5 }}
+                        placeholder={`URL đối thủ #${idx + 1} (tùy chọn — bấm Lấy bài)`}
+                        value={src.url}
+                        onChange={(e) =>
+                          setCompareSources((prev) =>
+                            prev.map((s) => (s.id === src.id ? { ...s, url: e.target.value } : s))
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={!src.url.trim() || fetchingSourceId === src.id}
+                        onClick={() => void handleFetchCompareSourceUrl(src.id, src.url)}
+                      >
+                        <Link2 size={13} /> {fetchingSourceId === src.id ? '...' : 'Lấy bài'}
+                      </button>
+                      {compareSources.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          aria-label={`Xóa nguồn #${idx + 1}`}
+                          onClick={() => setCompareSources((prev) => prev.filter((s) => s.id !== src.id))}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      className="editor-textarea"
+                      style={{ minHeight: 165 }}
+                      placeholder={`Dán nội dung bài gốc / bài đối thủ #${idx + 1} vào đây để so khớp chính xác 100%...`}
+                      value={src.text}
+                      onChange={(e) =>
+                        setCompareSources((prev) =>
+                          prev.map((s) => (s.id === src.id ? { ...s, text: e.target.value } : s))
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : report ? (
+            <>
+              <div className="panel-head">
+                <div className="panel-title">
+                  <ShieldAlert size={17} color={plagColor} /> Báo cáo Đạo văn DeepSearch™
+                </div>
+                <span className="meta-pill">
+                  Đã đối chiếu {report.sourcesScannedCount} nguồn · {report.checkedSentences} câu
+                </span>
+              </div>
+
+              {report.warningNote && (
+                <div className="plag-warn-box">
+                  <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>{report.warningNote}</span>
+                </div>
+              )}
+
+              <div className="score-hero">
+                <div className="gauge-box">
+                  <svg className="gauge-svg" viewBox="0 0 220 125">
+                    <path
+                      d="M 20 110 A 90 90 0 0 1 200 110"
+                      fill="none"
+                      stroke="#e2e8f0"
+                      strokeWidth="18"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 20 110 A 90 90 0 0 1 200 110"
+                      fill="none"
+                      stroke={plagColor}
+                      strokeWidth="18"
+                      strokeLinecap="round"
+                      strokeDasharray={`${plagArcFill} ${plagArcTotal}`}
+                    />
+                    <text x="110" y="74" textAnchor="middle" fontSize="12" fontWeight="700" fill="#475569">
+                      Tỷ lệ đạo văn
+                    </text>
+                    <text x="110" y="106" textAnchor="middle" fontSize="30" fontWeight="800" fill="#0f172a">
+                      {report.overallPlagiarismPct}%
+                    </text>
+                  </svg>
+                </div>
+
+                <div className="score-summary">
+                  <div
+                    className={`ff-badge ${
+                      report.overallPlagiarismPct <= 10
+                        ? 'ff-ok'
+                        : report.overallPlagiarismPct <= 25
+                          ? 'ff-warn'
+                          : 'ff-bad'
+                    }`}
+                  >
+                    <CheckCircle2 size={15} /> Độc bản (Unique): {report.uniquePct}%
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#475569' }}>
+                    Nguyên văn: <strong style={{ color: '#dc2626' }}>{report.exactMatchPct}%</strong> ({report.exactSentenceCount}{' '}
+                    câu) · Paraphrase gần: <strong style={{ color: '#d97706' }}>{report.paraphraseMatchPct}%</strong> (
+                    {report.paraphraseSentenceCount} câu)
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                    Động cơ quét: <strong>{report.webSearchProvider}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Active sentence side-by-side comparison */}
+              {activeSentence && activeSentence.kind !== 'UNIQUE' && (
+                <div className="plag-compare-callout">
+                  <div className="plag-callout-head">
+                    <strong>
+                      Câu #{activeSentence.sentenceIndex} —{' '}
+                      {activeSentence.kind === 'EXACT' ? 'Trùng nguyên văn' : 'Paraphrase gần'} ({activeSentence.similarityPct}%)
+                    </strong>
+                    <span className="meta-pill">
+                      {activeSentence.verification === 'FULL_PAGE'
+                        ? '✓ Đối chiếu toàn văn trang gốc'
+                        : activeSentence.verification === 'LOCAL_SOURCE'
+                          ? '✓ Đối chiếu nguồn nội bộ'
+                          : 'Đối chiếu snippet Google'}
+                    </span>
+                  </div>
+                  <div className="plag-side-grid">
+                    <div>
+                      <div className="field-label">Câu của bạn</div>
+                      <div className="plag-snippet-box">{activeSentence.text}</div>
+                    </div>
+                    <div>
+                      <div className="field-label">Đoạn khớp trên nguồn ({activeSentence.sourceDomain})</div>
+                      <div className="plag-snippet-box plag-snippet-src">
+                        {activeSentence.sourceExcerpt || activeSentence.matchedPhrase}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Matched Sources List */}
+              <div style={{ marginTop: 12 }}>
+                <div className="field-label">
+                  Nguồn trùng khớp phát hiện ({report.sources.length} nguồn)
+                </div>
+                {report.sources.length === 0 ? (
+                  <div className="plag-empty-ok">
+                    ✓ Không phát hiện đoạn sao chép nguyên văn hoặc paraphrase trùng khớp trong {report.sourcesScannedCount} nguồn đã đối chiếu!
+                  </div>
+                ) : (
+                  <div className="plag-source-list">
+                    {report.sources.map((src) => {
+                      const isActive = selectedSourceId === src.id;
+                      return (
+                        <div
+                          key={src.id}
+                          className={`plag-src-card ${isActive ? 'active' : ''}`}
+                          onClick={() => {
+                            setSelectedSourceId(isActive ? null : src.id);
+                            setSelectedSentIdx(isActive ? null : src.sentenceIndices[0] ?? null);
+                          }}
+                        >
+                          <div className="plag-src-top">
+                            <div style={{ minWidth: 0 }}>
+                              <div className="plag-src-title">{src.title}</div>
+                              <div className="plag-src-meta">
+                                <span>{src.domain}</span> ·{' '}
+                                <span>
+                                  {src.exactSentences} nguyên văn, {src.paraphraseSentences} paraphrase
+                                </span>{' '}
+                                ·{' '}
+                                <span>
+                                  {src.verification === 'FULL_PAGE'
+                                    ? 'Toàn văn web'
+                                    : src.verification === 'LOCAL_SOURCE'
+                                      ? 'Nguồn cục bộ'
+                                      : 'Snippet'}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="plag-pct-pill">{src.contributionPct}%</span>
+                          </div>
+                          {src.topExcerpt && <div className="plag-src-excerpt">“{src.topExcerpt}”</div>}
+                          <div className="plag-src-actions" onClick={(e) => e.stopPropagation()}>
+                            {src.url.startsWith('http') && (
+                              <a href={src.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+                                <ExternalLink size={12} /> Mở nguồn
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(formatCitation(src, 'apa'));
+                                onToast('Đã sao chép trích dẫn chuẩn APA!');
+                              }}
+                            >
+                              <Quote size={12} /> Trích dẫn APA
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(formatCitation(src, 'web'));
+                                onToast('Đã sao chép link nguồn tham khảo!');
+                              }}
+                            >
+                              <Copy size={12} /> Copy nguồn
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* 1-Click Magic Bridge to Humanizer */}
+              {report.overallPlagiarismPct > 0 && (
+                <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onSendToHumanizer(text)}
+                  >
+                    <Wand2 size={14} /> Đưa sang viết lại 0% Đạo văn &amp; 0% AI
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div style={{ padding: '22px 14px', color: '#475569', fontSize: 13.5, background: '#f8fafc', borderRadius: 12 }}>
+              <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
+                Cách DeepSearch™ Kiểm Tra Đạo Văn Chính Xác:
+              </div>
+              <ul className="rec-list" style={{ marginTop: 0 }}>
+                <li>
+                  <strong>Tầng 1 — Dấu vân tay câu (Shingling):</strong> Tự động chọn các câu đặc trưng trải đều đầu, giữa và cuối bài viết.
+                </li>
+                <li>
+                  <strong>Tầng 2 — Quét Web thật + Đối chiếu toàn văn:</strong> Truy xuất nguồn qua Google Search Grounding / Serper + Wikipedia, tự giải mã URL gốc và tải toàn văn trang web để đối chiếu (có hỗ trợ <em>Exclude URLs</em>).
+                </li>
+                <li>
+                  <strong>Tầng 3 — ColorGrade™ 2 lớp (0% đoán mò):</strong> Đo chính xác cụm nguyên văn (<em>Exact Match ≥ 6 từ liên tiếp</em> — bôi đỏ) và diễn đạt gần giống (<em>Fuzzy Paraphrase</em> — bôi cam), kèm trích dẫn nguồn APA/MLA và nút chuyển 1 chạm sang viết lại 0% Đạo văn + 0% AI.
+                </li>
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

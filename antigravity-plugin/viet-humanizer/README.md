@@ -1,21 +1,18 @@
-# Viet Humanizer Studio v3.0 (`viet-humanizer`)
+# Viet Humanizer Studio v4.2 (`viet-humanizer`)
 
-Hệ thống Antigravity **khép kín 100% (không cần API key rời, không cần check lại trên bất kỳ nền tảng thứ 3 nào)** chuyên viết lại nội dung ChatGPT / Gemini sang tiếng Việt chuẩn người thật cho **SEO, Blog và Phân tích Bất động sản** với mục tiêu **0% AI & Nguy cơ bị báo oan (`False-Flag Risk`) `<= 12%`**.
+Hệ thống Antigravity **khép kín 100%** chuyên viết lại nội dung ChatGPT / Gemini sang tiếng Việt chuẩn người thật cho **SEO, Blog và Phân tích Bất động sản** với 3 mục tiêu song hành: **0% AI (`False-Flag Risk <= 12%`)**, **0% Đạo văn (DeepSearch™)** và **100% chuẩn Google E-E-A-T & AI Overviews**.
 
-## Kiến trúc Khép kín 3 Vai & 4 Trục Kiểm định Cục bộ (v3.0)
+## Kiến trúc 5 Trục Khép kín + Check Đạo Văn v4.2
 
-1. **Agent chính (`viet-humanizer` Director):** Audit bản gốc, bóc **Fact-Sheet** cách ly (khóa cứng 100% số liệu, địa chỉ, pháp lý, từ khóa SEO), nghiệm thu cuối và xuất Dashboard HTML.
-2. **Subagent 1 — `humanizer-editor` (Biên tập viên viết mới cách ly):** Chỉ đọc Fact-Sheet (không nhìn văn bản AI gốc), viết mới theo 8 luật thép v3.0: chủ thể hành động + động từ trực diện, **nhịp đoạn đa tầng (`1` đến `4–5` câu/đoạn)**, `0` câu chốt thắt nơ (bow-tie), `0` lặp ý liền kề (echo), xoay vòng 6 kiểu mở câu, `>= 75%` câu có mỏ neo dữ kiện thật.
-3. **Bộ đo cục bộ 4 trục (`analyze_human_score.py` v3.0):**
-   - **Trục 1 (chuẩn Quetext):** Chủ thể & động từ trực diện, mật độ dữ kiện thật, `0` giọng răn dạy/copywriter, `0` danh từ đệm.
-   - **Trục 2 (chuẩn GPTZero):** Burstiness nhịp câu + biến thiên số câu/đoạn + `0` vùng trượt đều nhịp (`Sliding-Window Weak-Spot`).
-   - **Trục 3 (chuẩn Turnitin/Originality):** Chống câu chốt thắt nơ (`bow-tie`), chống lặp ý liền kề (`echo`), Shannon Entropy loại mở câu, MATTR và trùng 3-gram `<= 20%`.
-   - **Trục 4 (chuẩn Google SEO & E-E-A-T):** `0` ký tự ẩn Zero-Width, `0` homoglyph, `100%` số liệu & từ khóa SEO mật độ an toàn.
-4. **Subagent 2 — `ai-critic` (Kiểm duyệt viên Phản biện độc lập):** Đọc mù bài viết mới + báo cáo 4 trục để săn nốt các điểm yếu tinh vi (cụm dịch cứng từ tiếng Anh, echo ngữ nghĩa, câu chốt đuôi) và gửi danh sách phẫu thuật cho `humanizer-editor` xử lý triệt để trước khi bàn giao.
-5. **Dashboard Scorecard v3.0 (`render_scorecard.py`):** Báo cáo HTML trực quan hiển thị đồng hồ độ tự nhiên, huy hiệu `False-Flag Risk %`, 4 thanh trục kiểm định, bản đồ nhiệt vùng trượt 6 câu, biểu đồ nhịp đoạn/nhịp câu và nút copy 1 chạm (Markdown / Plain Text).
+1. **Agent chính (`viet-humanizer` Director):** Audit bản gốc 5 trục, bóc **Fact-Sheet + Bản đồ Query Fan-Out** cách ly (khóa cứng 100% số liệu, địa chỉ, pháp lý, từ khóa SEO), nghiệm thu cuối và xuất Dashboard HTML.
+2. **Subagent 1 — `humanizer-editor`:** Chỉ đọc Fact-Sheet (không nhìn văn bản AI gốc), viết mới theo 10 luật thép v4.0 (Answer-First, nhịp đoạn đa tầng, 0 bow-tie, 0 echo, 0 nguồn mơ hồ, 0 hype YMYL).
+3. **Bộ đo cục bộ 5 trục (`analyze_human_score.py`):** Quetext (trực diện & dữ kiện) · GPTZero (nhịp câu/đoạn & Weak-Spot) · Turnitin (chống lặp & Entropy) · Google E-E-A-T (phân rã 4 trụ Experience/Expertise/Authoritativeness/Trust) · SEO & AI Overviews Readiness.
+4. **Subagent 2 — `ai-critic`:** Phản biện độc lập 7 hạng mục (5 chống báo oan AI + 2 chuẩn Google E-E-A-T / People-First) trước khi bàn giao.
+5. **Check Đạo Văn DeepSearch™ (`check_plagiarism.py` v4.2):** Đối chiếu 2 lớp **Exact Match** (4-gram + chuỗi liên tiếp `>= 6` từ) và **Fuzzy Paraphrase** (containment từ khóa + Dice + trigram) — hỗ trợ cả **So sánh nguồn trực tiếp (`--compare` file/URL, bỏ header/menu/footer)** lẫn **Quét Web (`--web`: Wikipedia VI/EN + Serper/Gemini Grounding)** và lọc `--exclude-urls`.
+6. **Dashboard Scorecard (`render_scorecard.py`):** Báo cáo HTML trực quan 5 trục + 4 trụ E-E-A-T + nút copy 1 chạm.
 
 ## Cách sử dụng hằng ngày
 
-Chỉ cần dán bài viết (hoặc tải file PDF/ảnh) vào Antigravity và nhắn:
-- `"Humanize bài này theo giọng bds-thuc-dia, giữ từ khóa chính: [từ khóa]"`
-- `"Viết lại bài SEO này chuẩn 0% AI (giọng bao-chi-seo)"`
+- `"Humanize bài này theo giọng bds-thuc-dia v4.2 chuẩn 0% AI & E-E-A-T, giữ từ khóa chính: [từ khóa]"`
+- `"Check đạo văn bài này (DeepSearch Web / so sánh với URL bài đối thủ)"`
+- `"Kiểm tra 5 trục (0% AI + Google E-E-A-T + AI Overviews) cho bài viết này"`
