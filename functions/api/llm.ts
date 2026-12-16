@@ -158,10 +158,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
       let result = await runModelAttempt(requestedModel, 26000);
 
-      // Automatic failover ONLY on transient Google overload/stall (503 / 504 / 524 / empty output),
-      // NEVER silently swallow 429 (quota/paid-tier) or 401/403 (auth) errors.
+      // Automatic failover on transient Google overload/stall (503 / 504 / 524 / empty output)
+      // OR per-minute Free-tier RPM throttling on non-paid models (excludes paid-only limit:0 models).
+      const isPaidOnlyModel = /pro|neon|carbon/i.test(requestedModel);
+      const isFreeTierRpmThrottle = (r: typeof result) =>
+        r.status === 429 &&
+        !isPaidOnlyModel &&
+        !/limit:\s*0\b/i.test(r.parsed?.error?.message || '');
+
       const isTransientFailure = (r: typeof result) =>
-        r.timedOut || r.status === 503 || r.status === 504 || r.status === 524 || (r.ok && !r.text);
+        r.timedOut ||
+        r.status === 503 ||
+        r.status === 504 ||
+        r.status === 524 ||
+        (r.ok && !r.text) ||
+        isFreeTierRpmThrottle(r);
 
       if (isTransientFailure(result)) {
         const fallbackChain = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite'].filter(
