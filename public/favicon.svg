@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="16" y1="14" x2="112" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6347F5"/>
+      <stop offset="55%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="penGrad" x1="42" y1="30" x2="88" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="100" height="100" rx="26" fill="url(#bgGrad)"/>
+  <rect x="15.5" y="15.5" width="97" height="97" rx="24.5" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="3"/>
+  <path d="M28 84 L38 74 L46 88 L56 60 L66 82 L75 68 L84 86 L94 72 L100 78"
+        stroke="#A7F3D0" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.85"/>
+  <path d="M64 27 L83 56 L73 74 H55 L45 56 Z" fill="url(#penGrad)"/>
+  <line x1="64" y1="27" x2="64" y2="55" stroke="#4F46E5" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="64" cy="56" r="4.5" fill="#4F46E5"/>
+  <circle cx="96" cy="34" r="13" fill="#10B981" stroke="#FFFFFF" stroke-width="3"/>
+  <path d="M90.5 34.5 L94.2 38.2 L101.8 30.2" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

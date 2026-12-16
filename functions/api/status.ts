@@ -1,0 +1,42 @@
+interface Env {
+  DEFAULT_PROVIDER?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_MODEL?: string;
+}
+
+export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+  const providers = {
+    gemini: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10),
+    openai: Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 10),
+    openrouter: Boolean(env.OPENROUTER_API_KEY && env.OPENROUTER_API_KEY.trim().length > 10),
+  };
+
+  const defaultProvider =
+    (env.DEFAULT_PROVIDER as 'gemini' | 'openai' | 'openrouter' | undefined) ||
+    (providers.gemini ? 'gemini' : providers.openrouter ? 'openrouter' : providers.openai ? 'openai' : 'gemini');
+
+  return new Response(
+    JSON.stringify({
+      version: '3.0.0',
+      serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
+      providers,
+      defaultProvider,
+      defaultModels: {
+        gemini: env.GEMINI_MODEL || 'gemini-2.5-flash',
+        openai: env.OPENAI_MODEL || 'gpt-4o-mini',
+        openrouter: env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
+      },
+    }),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    }
+  );
+};

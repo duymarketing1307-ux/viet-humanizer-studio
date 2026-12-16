@@ -1,0 +1,750 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Copy,
+  FileText,
+  Gauge,
+  ScanSearch,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Wand2,
+  X,
+} from 'lucide-react';
+import { analyzeText, tokenizeWords, type AuditReport } from './engine/analyzer';
+import { VOICE_PROFILES, type VoiceProfileId } from './engine/dictionaries';
+import {
+  runHumanizerPipeline,
+  type AiProvider,
+  type PipelineProgress,
+  type PipelineResult,
+  type ServerStatus,
+} from './engine/humanizerClient';
+import { SAMPLE_DEMO_TEXT } from './data/sampleText';
+
+const STORAGE_KEY = 'viet_humanizer_settings_v3';
+
+interface SavedSettings {
+  provider: AiProvider;
+  model: string;
+  customApiKey: string;
+  runCriticPass: boolean;
+}
+
+const DEFAULT_SETTINGS: SavedSettings = {
+  provider: 'gemini',
+  model: 'gemini-2.5-flash',
+  customApiKey: '',
+  runCriticPass: true,
+};
+
+function loadSettings(): SavedSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<SavedSettings>) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export default function App() {
+  const [sourceText, setSourceText] = useState<string>('');
+  const [keywordsInput, setKeywordsInput] = useState<string>('');
+  const [voiceId, setVoiceId] = useState<VoiceProfileId>('bds-thuc-dia');
+
+  const [settings, setSettings] = useState<SavedSettings>(loadSettings);
+  const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+
+  const [isRunning, setIsRunning] = useState(false);
+  const [progress, setProgress] = useState<PipelineProgress | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [result, setResult] = useState<PipelineResult | null>(null);
+  const [editedOutput, setEditedOutput] = useState<string>('');
+  const [manualAudit, setManualAudit] = useState<AuditReport | null>(null);
+  const [activeRightTab, setActiveRightTab] = useState<'output' | 'factsheet'>('output');
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/status')
+      .then((r) => (r.ok ? (r.json() as Promise<ServerStatus>) : null))
+      .then((data) => {
+        if (!data) return;
+        setServerStatus(data);
+        // Sync default provider & model if user hasn't customized a personal key
+        setSettings((prev) => {
+          if (prev.customApiKey.trim()) return prev;
+          return {
+            ...prev,
+            provider: data.defaultProvider,
+            model: data.defaultModels[data.defaultProvider],
+          };
+        });
+      })
+      .catch(() => {
+        // Ignore when running pure vite dev without wrangler pages dev
+      });
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2400);
+  };
+
+  const keywordsList = useMemo(
+    () =>
+      keywordsInput
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
+    [keywordsInput]
+  );
+
+  const sourceWordCount = useMemo(() => tokenizeWords(sourceText).length, [sourceText]);
+  const liveSourceAudit = useMemo(
+    () => (sourceWordCount >= 10 ? analyzeText(sourceText, undefined, keywordsList) : null),
+    [sourceText, sourceWordCount, keywordsList]
+  );
+
+  const activeAudit = manualAudit || result?.afterAudit || liveSourceAudit;
+  const activeBefore = result?.beforeAudit || null;
+
+  const hasValidKeyReady = Boolean(
+    settings.customApiKey.trim() ||
+      (serverStatus?.serverKeyConfigured && serverStatus.providers[settings.provider])
+  );
+
+  const handleSaveSettings = (next: SavedSettings) => {
+    setSettings(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setShowSettings(false);
+    showToast('Đã lưu cấu hình AI!');
+  };
+
+  const handleLoadSample = () => {
+    setSourceText(SAMPLE_DEMO_TEXT);
+    setKeywordsInput('Vinhomes Kỳ Hòa');
+    setResult(null);
+    setManualAudit(null);
+    setEditedOutput('');
+    setErrorMsg(null);
+    showToast('Đã nạp bài mẫu BĐS (~390 từ) để thử nghiệm!');
+  };
+
+  const handleAuditOnly = () => {
+    const target = editedOutput.trim() ? editedOutput : sourceText;
+    if (!target.trim()) {
+      setErrorMsg('Vui lòng dán nội dung vào ô bên trái trước khi kiểm tra 4 trục.');
+      return;
+    }
+    setErrorMsg(null);
+    const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList);
+    setManualAudit(report);
+    showToast(`Đã chấm xong 4 trục cục bộ: ${report.humanScore}/100 (Nguy cơ báo oan ${report.falseFlagRiskPct}%)`);
+  };
+
+  const handleHumanize = async () => {
+    if (sourceWordCount < 15) {
+      setErrorMsg('Nội dung đầu vào quá ngắn (cần tối thiểu ~15 từ).');
+      return;
+    }
+    setErrorMsg(null);
+    setIsRunning(true);
+    setManualAudit(null);
+    setActiveRightTab('output');
+
+    try {
+      const res = await runHumanizerPipeline({
+        sourceText,
+        voiceId,
+        keywords: keywordsList,
+        config: {
+          provider: settings.provider,
+          model: settings.model,
+          customApiKey: settings.customApiKey,
+        },
+        runCriticPass: settings.runCriticPass,
+        onProgress: setProgress,
+      });
+      setResult(res);
+      setEditedOutput(res.finalText);
+      showToast(`Hoàn tất! Điểm tự nhiên ${res.afterAudit.humanScore}/100 · Báo oan ${res.afterAudit.falseFlagRiskPct}%`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi xử lý bài viết.';
+      setErrorMsg(msg);
+      if (/API|key|401/i.test(msg)) {
+        setShowSettings(true);
+      }
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
+  const copyText = (markdown: boolean) => {
+    const raw = editedOutput || sourceText;
+    if (!raw.trim()) return;
+    let out = raw;
+    if (!markdown) {
+      out = raw
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((ln) => ln.trim().replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '').replace(/__/g, ''))
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+    navigator.clipboard.writeText(out).then(() => {
+      showToast(markdown ? 'Đã sao chép bài đầy đủ (Markdown)!' : 'Đã sao chép văn bản thuần (Plain Text)!');
+    });
+  };
+
+  const displayScore = activeAudit?.humanScore ?? 0;
+  const displayFf = activeAudit?.falseFlagRiskPct ?? 0;
+  const arcTotal = 282.74;
+  const arcFill = Number(((arcTotal * displayScore) / 100).toFixed(2));
+  const gaugeColor = displayScore >= 95 ? '#10B981' : displayScore >= 80 ? '#F59E0B' : '#EF4444';
+  const ffClass = displayFf <= 12 ? 'ff-ok' : displayFf <= 25 ? 'ff-warn' : 'ff-bad';
+
+  return (
+    <div className="app-shell">
+      {/* Top Navbar */}
+      <header className="topbar">
+        <div className="brand">
+          <img src="/favicon.svg" alt="Viet Humanizer Studio" />
+          <div>
+            <div className="brand-title">
+              Viet Humanizer Studio <span className="ver-pill">v3.0 · 4-Axis Closed Loop</span>
+            </div>
+            <div className="brand-sub">
+              Khử mùi AI ChatGPT/Gemini chuẩn người thật · Bảo toàn 100% số liệu &amp; Google SEO
+            </div>
+          </div>
+        </div>
+
+        <div className="topbar-actions">
+          <div className="status-chip" title="Trạng thái kết nối AI API">
+            <span className={`status-dot ${hasValidKeyReady ? 'dot-green' : 'dot-amber'}`} />
+            {settings.customApiKey.trim()
+              ? `Key cá nhân (${settings.provider})`
+              : serverStatus?.serverKeyConfigured
+                ? `Cloudflare Server Key (${settings.provider})`
+                : 'Chưa cấu hình API Key'}
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
+            <Settings size={15} /> Cài đặt AI
+          </button>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="hero">
+        <h1>
+          Tự nhiên hóa văn bản AI chuẩn <span className="hero-highlight">0% AI &amp; Google E-E-A-T</span>
+        </h1>
+        <p>
+          Bóc tách Fact-Sheet cách ly → Viết mới theo giọng thực địa → Tự kiểm định 4 trục cục bộ (Quetext · GPTZero ·
+          Turnitin · Google SEO) → Phản biện độc lập bằng AI Critic ngay trên trình duyệt.
+        </p>
+      </section>
+
+      {/* Controls Bar */}
+      <section className="controls-card">
+        <div>
+          <span className="field-label">1. Chọn giọng văn người thật (Voice Profile)</span>
+          <div className="voice-pills">
+            {VOICE_PROFILES.map((vp) => (
+              <button
+                key={vp.id}
+                type="button"
+                className={`voice-btn ${voiceId === vp.id ? 'active' : ''}`}
+                onClick={() => setVoiceId(vp.id)}
+                title={vp.description}
+              >
+                <div className="v-name">{vp.name}</div>
+                <div className="v-tag">{vp.tagline}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="field-label" htmlFor="kwInput">
+            2. Từ khóa SEO bắt buộc giữ (phân cách bằng dấu phẩy)
+          </label>
+          <input
+            id="kwInput"
+            className="text-input"
+            placeholder="Ví dụ: Vinhomes Kỳ Hòa, đường 3 Tháng 2"
+            value={keywordsInput}
+            onChange={(e) => setKeywordsInput(e.target.value)}
+          />
+        </div>
+
+        <div className="action-group">
+          <button type="button" className="btn btn-secondary" onClick={handleAuditOnly} disabled={isRunning}>
+            <ScanSearch size={16} /> Chấm điểm 4 trục
+          </button>
+          <button type="button" className="btn btn-primary" onClick={handleHumanize} disabled={isRunning}>
+            <Wand2 size={16} /> {isRunning ? 'Đang xử lý 6 pha...' : 'Humanize 0% AI'}
+          </button>
+        </div>
+      </section>
+
+      {errorMsg && <div className="error-box">{errorMsg}</div>}
+
+      {isRunning && progress && (
+        <div className="progress-banner">
+          <div className="prog-head">
+            <span>{progress.label}</span>
+            <span>{progress.percent}%</span>
+          </div>
+          <div className="prog-detail">{progress.detail}</div>
+          <div className="prog-track">
+            <div className="prog-fill" style={{ width: `${progress.percent}%` }} />
+          </div>
+        </div>
+      )}
+
+      {/* Main 2-Column Workspace */}
+      <div className="workspace-grid">
+        {/* Left: Input Editor */}
+        <div className="panel">
+          <div className="panel-head">
+            <div className="panel-title">
+              <FileText size={17} color="#5b46f6" /> Bản nháp AI gốc (ChatGPT / Gemini)
+            </div>
+            <span className="meta-pill">{sourceWordCount} từ</span>
+          </div>
+
+          <textarea
+            className="editor-textarea"
+            placeholder="Dán bài viết từ ChatGPT hoặc Gemini vào đây...&#10;&#10;Hoặc bấm 'Dùng bài mẫu' ở góc dưới để chạy thử ngay quy trình 6 pha."
+            value={sourceText}
+            onChange={(e) => setSourceText(e.target.value)}
+          />
+
+          <div className="panel-foot">
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
+                <Sparkles size={14} /> Dùng bài mẫu BĐS
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setSourceText('');
+                  setResult(null);
+                  setEditedOutput('');
+                  setManualAudit(null);
+                }}
+              >
+                Xóa trắng
+              </button>
+            </div>
+            {liveSourceAudit && !result && (
+              <span className="meta-pill">
+                Điểm gốc: {liveSourceAudit.humanScore}/100 · {liveSourceAudit.summary.clicheCount} cụm AI
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Output + Live 4-Axis Gauge */}
+        <div className="panel">
+          <div className="panel-head">
+            <div className="panel-title">
+              <ShieldCheck size={17} color="#10b981" /> Kết quả &amp; Kiểm định 4 trục cục bộ
+            </div>
+            {result && (
+              <span className="meta-pill">
+                {result.passesUsed} vòng tinh chỉnh · {result.criticVerdict}
+              </span>
+            )}
+          </div>
+
+          {activeAudit ? (
+            <>
+              <div className="score-hero">
+                <div className="gauge-box">
+                  <svg className="gauge-svg" viewBox="0 0 220 125">
+                    <path
+                      d="M 20 110 A 90 90 0 0 1 200 110"
+                      fill="none"
+                      stroke="#e2e8f0"
+                      strokeWidth="18"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 20 110 A 90 90 0 0 1 200 110"
+                      fill="none"
+                      stroke={gaugeColor}
+                      strokeWidth="18"
+                      strokeLinecap="round"
+                      strokeDasharray={`${arcFill} ${arcTotal}`}
+                    />
+                    <text x="110" y="75" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#475569">
+                      Độ tự nhiên
+                    </text>
+                    <text x="110" y="106" textAnchor="middle" fontSize="30" fontWeight="800" fill="#0f172a">
+                      {displayScore}%
+                    </text>
+                  </svg>
+                </div>
+
+                <div className="score-summary">
+                  <div className={`ff-badge ${ffClass}`}>
+                    <Gauge size={15} /> Nguy cơ bị báo oan AI: {displayFf}% (mục tiêu ≤ 12%)
+                  </div>
+                  {activeBefore && (
+                    <div style={{ fontSize: 12.5, color: '#475569' }}>
+                      Cải thiện từ <strong>{activeBefore.humanScore}/100</strong> (Báo oan{' '}
+                      {activeBefore.falseFlagRiskPct}%) →{' '}
+                      <strong style={{ color: '#10b981' }}>{displayScore}/100</strong> (Báo oan {displayFf}%)
+                    </div>
+                  )}
+                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                    {activeAudit.overallStatus === 'PASS' ? (
+                      <span style={{ color: '#059669', fontWeight: 700 }}>
+                        ✓ ĐẠT CHUẨN XUẤT BẢN (0 ký tự ẩn · 0 cụm mùi AI · 0 Weak-Spot)
+                      </span>
+                    ) : (
+                      <span style={{ color: '#b45309', fontWeight: 600 }}>
+                        Còn {activeAudit.gateFailures.length} mục chưa đạt ngưỡng xanh (xem chi tiết bên dưới).
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="axes-grid">
+                {[
+                  { name: 'Trực diện & Dữ kiện', sub: 'Chuẩn Quetext', val: activeAudit.axes.quetextFactDirectness },
+                  { name: 'Nhịp câu & Đoạn đa tầng', sub: 'Chuẩn GPTZero', val: activeAudit.axes.gptzeroBurstinessRhythm },
+                  { name: 'Chống Lặp & Entropy', sub: 'Chuẩn Turnitin', val: activeAudit.axes.turnitinAntiEchoEntropy },
+                  { name: 'An toàn SEO & E-E-A-T', sub: 'Chuẩn Google', val: activeAudit.axes.googleSeoEeatHygiene },
+                ].map((ax) => {
+                  const col = ax.val >= 92 ? '#10B981' : ax.val >= 78 ? '#F59E0B' : '#EF4444';
+                  return (
+                    <div key={ax.name} className="axis-card">
+                      <div className="ax-top">
+                        <div>
+                          <div className="ax-name">{ax.name}</div>
+                          <div className="ax-sub">{ax.sub}</div>
+                        </div>
+                        <div className="ax-val" style={{ color: col }}>
+                          {ax.val}
+                        </div>
+                      </div>
+                      <div className="ax-track">
+                        <div className="ax-fill" style={{ width: `${ax.val}%`, background: col }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div style={{ padding: '18px 12px', color: '#64748b', fontSize: 13.5, background: '#f8fafc', borderRadius: 12, marginBottom: 12 }}>
+              Dán bài viết bên trái rồi bấm <strong>“Humanize 0% AI”</strong> (hoặc bấm <strong>“Chấm điểm 4 trục”</strong> để kiểm tra miễn phí ngay tức thì).
+            </div>
+          )}
+
+          {result && (
+            <div style={{ marginTop: 14 }}>
+              <div className="tabs">
+                <button
+                  type="button"
+                  className={`tab-btn ${activeRightTab === 'output' ? 'active' : ''}`}
+                  onClick={() => setActiveRightTab('output')}
+                >
+                  Bài viết hoàn chỉnh ({tokenizeWords(editedOutput).length} từ)
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeRightTab === 'factsheet' ? 'active' : ''}`}
+                  onClick={() => setActiveRightTab('factsheet')}
+                >
+                  Fact-Sheet đã khóa
+                </button>
+              </div>
+
+              <textarea
+                className="editor-textarea"
+                style={{ minHeight: 270 }}
+                value={activeRightTab === 'output' ? editedOutput : result.factSheet}
+                readOnly={activeRightTab === 'factsheet'}
+                onChange={(e) => {
+                  if (activeRightTab === 'output') setEditedOutput(e.target.value);
+                }}
+              />
+
+              <div className="panel-foot">
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => copyText(true)}>
+                    <Copy size={14} /> Copy bài đầy đủ (Markdown)
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => copyText(false)}>
+                    <CheckCircle2 size={14} /> Copy văn bản thuần (Plain Text)
+                  </button>
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleAuditOnly}>
+                  <ScanSearch size={14} /> Đo lại sau khi tự sửa
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Deep Diagnostics Section */}
+      {activeAudit && (
+        <section className="diag-section">
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Bản đồ Điểm yếu Cửa sổ Trượt &amp; Chỉ số Chuyên sâu</div>
+              <span className="meta-pill">
+                CV câu {activeAudit.burstiness.cv} · CV đoạn {activeAudit.burstiness.paragraphCv} · Entropy mở câu{' '}
+                {activeAudit.lexical.openerCategoryEntropy}
+              </span>
+            </div>
+
+            <div className="kpi-row" style={{ marginBottom: 14 }}>
+              <div className="kpi-box">
+                <div className="kpi-label">Câu có dữ kiện thật</div>
+                <div className="kpi-val">{activeAudit.summary.concreteSentenceRatioPct}%</div>
+                <div className="kpi-note">
+                  Ngoặc kép: {activeAudit.summary.quotedPhraseCount} · Ngoặc đơn: {activeAudit.summary.parenAsideCount}
+                </div>
+              </div>
+              <div className="kpi-box">
+                <div className="kpi-label">Lỗi AI &amp; Thắt nơ / Lặp ý</div>
+                <div className="kpi-val">
+                  {activeAudit.summary.clicheCount} AI · {activeAudit.summary.bowtieWrapupCount} thắt nơ ·{' '}
+                  {activeAudit.summary.echoPairCount} echo
+                </div>
+                <div className="kpi-note">
+                  Danh từ đệm: {activeAudit.summary.abstractPaddingCount} · Hỏi tu từ:{' '}
+                  {activeAudit.summary.rhetoricalQuestionCount}
+                </div>
+              </div>
+              <div className="kpi-box">
+                <div className="kpi-label">Bảo toàn Số liệu &amp; SEO</div>
+                <div className="kpi-val">
+                  {activeAudit.comparison ? `${activeAudit.comparison.factRetentionPct}%` : '100%'}
+                </div>
+                <div className="kpi-note">
+                  Google Hygiene: {activeAudit.seoHygiene.passed ? '0 ký tự ẩn / 0 homoglyph' : 'CẢNH BÁO'}
+                </div>
+              </div>
+              <div className="kpi-box">
+                <div className="kpi-label">Độc lập cấu trúc (3-gram)</div>
+                <div className="kpi-val">
+                  {activeAudit.comparison ? `${activeAudit.comparison.trigramOverlapPct}%` : '—'}
+                </div>
+                <div className="kpi-note">
+                  Nhịp đoạn: {activeAudit.burstiness.paragraphSentMin}–{activeAudit.burstiness.paragraphSentMax} câu/đoạn
+                </div>
+              </div>
+            </div>
+
+            {activeAudit.windows.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <div className="field-label">Heatmap vùng trượt (6 câu/vùng)</div>
+                <div className="win-grid">
+                  {activeAudit.windows.map((w) => {
+                    const cls =
+                      w.status === 'GREEN' ? 'win-green' : w.status === 'AMBER' ? 'win-amber' : 'win-red';
+                    return (
+                      <div
+                        key={w.range}
+                        className={`win-chip ${cls}`}
+                        title={w.reasons.join('; ') || 'Vùng sạch 0% điểm yếu'}
+                      >
+                        <div style={{ fontWeight: 700 }}>{w.range}</div>
+                        <div style={{ fontSize: 11 }}>
+                          Rủi ro {w.riskPct}% · CV {w.cv}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeAudit.burstiness.paragraphSentCounts.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <div className="field-label">Phân bố độ dài đoạn văn đa tầng</div>
+                <div className="para-strip">
+                  {activeAudit.burstiness.paragraphSentCounts.map((c, idx) => (
+                    <span key={idx} className={`p-pill p-${Math.min(c, 6)}`}>
+                      Đ{idx + 1}: {c} câu
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeAudit.burstiness.sentenceLengths.length > 0 && (
+              <div>
+                <div className="field-label">Biểu đồ nhịp độ dài câu (từ/câu)</div>
+                <div className="chart-bars">
+                  {activeAudit.burstiness.sentenceLengths.map((len, idx) => {
+                    const maxL = Math.max(...activeAudit.burstiness.sentenceLengths, 30);
+                    const pct = Math.max(10, Math.round((len / maxL) * 100));
+                    return (
+                      <div key={idx} className="bar-col" title={`Câu #${idx + 1}: ${len} từ`}>
+                        <div className="bar-rect" style={{ height: `${pct}%` }}>
+                          {len}
+                        </div>
+                        <div className="bar-num">{idx + 1}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Kiểm tra từng câu ({activeAudit.sentences.length} câu)</div>
+              <span className="meta-pill">
+                HIGH: {activeAudit.summary.highRiskSentences} · MEDIUM: {activeAudit.summary.mediumRiskSentences}
+              </span>
+            </div>
+            <div className="sent-list">
+              {activeAudit.sentences.map((s) => {
+                const cls =
+                  s.riskLevel === 'LOW' ? 'sent-low' : s.riskLevel === 'MEDIUM' ? 'sent-med' : 'sent-high';
+                return (
+                  <div key={s.index} className={`sent-item ${cls}`}>
+                    <div className="sent-meta">
+                      <span>Câu #{s.index}</span>
+                      <span>Đoạn {s.paragraph}</span>
+                      <span>{s.wordCount} từ</span>
+                      <span>{s.openerCat}</span>
+                      <span>{s.riskLevel}</span>
+                    </div>
+                    <div>{s.text}</div>
+                    {s.flags.length > 0 && <div className="sent-flag">{s.flags.join(' · ')}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Settings Modal (Hybrid API Key) */}
+      {showSettings && (
+        <SettingsModal
+          initial={settings}
+          serverStatus={serverStatus}
+          onClose={() => setShowSettings(false)}
+          onSave={handleSaveSettings}
+        />
+      )}
+
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+
+function SettingsModal({
+  initial,
+  serverStatus,
+  onClose,
+  onSave,
+}: {
+  initial: SavedSettings;
+  serverStatus: ServerStatus | null;
+  onClose: () => void;
+  onSave: (next: SavedSettings) => void;
+}) {
+  const [draft, setDraft] = useState<SavedSettings>(initial);
+
+  const handleProviderChange = (provider: AiProvider) => {
+    const fallbackModel =
+      serverStatus?.defaultModels?.[provider] ||
+      (provider === 'gemini' ? 'gemini-2.5-flash' : provider === 'openai' ? 'gpt-4o-mini' : 'google/gemini-2.5-flash');
+    setDraft((d) => ({ ...d, provider, model: fallbackModel }));
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>Cài đặt Nguồn AI (Hybrid Mode)</h3>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="form-stack">
+          <div>
+            <label className="field-label">Nhà cung cấp AI</label>
+            <select
+              className="text-input"
+              value={draft.provider}
+              onChange={(e) => handleProviderChange(e.target.value as AiProvider)}
+            >
+              <option value="gemini">
+                Google Gemini {serverStatus?.providers.gemini ? '(Đã có Server Key)' : '(Cần nhập Key hoặc cài trên Cloudflare)'}
+              </option>
+              <option value="openrouter">
+                OpenRouter {serverStatus?.providers.openrouter ? '(Đã có Server Key)' : ''}
+              </option>
+              <option value="openai">
+                OpenAI {serverStatus?.providers.openai ? '(Đã có Server Key)' : ''}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label className="field-label">Model AI</label>
+            <input
+              className="text-input"
+              value={draft.model}
+              onChange={(e) => setDraft({ ...draft, model: e.target.value })}
+              placeholder="gemini-2.5-flash"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">API Key cá nhân (tùy chọn — để trống sẽ dùng Server Key của team)</label>
+            <input
+              type="password"
+              className="text-input"
+              value={draft.customApiKey}
+              onChange={(e) => setDraft({ ...draft, customApiKey: e.target.value })}
+              placeholder="AIza... hoặc sk-... (chỉ lưu trong trình duyệt của bạn)"
+            />
+          </div>
+
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 13, cursor: 'pointer', lineHeight: 1.45 }}>
+            <input
+              type="checkbox"
+              style={{ marginTop: 3 }}
+              checked={draft.runCriticPass}
+              onChange={(e) => setDraft({ ...draft, runCriticPass: e.target.checked })}
+            />
+            <span>
+              Bật vòng phản biện độc lập <strong>AI Critic</strong> (tăng độ hoàn hảo cho bài ≥ 220 từ)
+            </span>
+          </label>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Đóng
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => onSave(draft)}>
+              Lưu cấu hình
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

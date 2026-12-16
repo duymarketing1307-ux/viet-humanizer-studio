@@ -1,0 +1,15 @@
+# Sao chép file này thành .dev.vars khi chạy local với `wrangler pages dev`
+# KHÔNG bao giờ commit file .dev.vars lên GitHub!
+
+# Nhà cung cấp mặc định trên server: gemini | openai | openrouter
+DEFAULT_PROVIDER=gemini
+
+# Lấy Gemini API Key miễn phí tại: https://aistudio.google.com/apikey
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+
+# Tùy chọn OpenAI hoặc OpenRouter (nếu dùng làm server key thay cho Gemini)
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=google/gemini-2.5-flash
