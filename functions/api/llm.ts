@@ -58,7 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           401
         );
       }
-      const model = (body.model || env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+      const model = (body.model || env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const upstream = await fetch(url, {

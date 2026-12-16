@@ -26,9 +26,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
       providers,
       defaultProvider,
       defaultModels: {
-        gemini: env.GEMINI_MODEL || 'gemini-2.5-flash',
+        gemini: env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
         openai: env.OPENAI_MODEL || 'gpt-4o-mini',
-        openrouter: env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
+        openrouter: env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite',
       },
     }),
     {

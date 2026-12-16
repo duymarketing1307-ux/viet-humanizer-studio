@@ -31,7 +31,7 @@
 2. Thêm biến bí mật (chọn loại **Encrypted / Secret**):
    - `DEFAULT_PROVIDER` = `gemini`
    - `GEMINI_API_KEY` = `<Key lấy miễn phí tại https://aistudio.google.com/apikey>`
-   - *(Tùy chọn)* `GEMINI_MODEL` = `gemini-2.5-flash`
+   - *(Tùy chọn)* `GEMINI_MODEL` = `gemini-3.5-flash-lite`
 3. Vào tab **Actions** trên GitHub bấm **Run workflow** (hoặc push 1 commit mới lên `main`). Sau ~40 giây, GitHub Actions báo xanh → mở **`https://viet-humanizer-studio.pages.dev`** là cả team dùng ngay!
 
 > **Cơ chế Hybrid:** Khi server đã cài `GEMINI_API_KEY`, cả team vào web dùng ngay không cần nhập gì. Nếu ai muốn dùng key riêng (OpenAI / OpenRouter / Gemini riêng), chỉ cần bấm **Cài đặt AI** trên góc phải web.

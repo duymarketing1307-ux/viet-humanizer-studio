@@ -33,7 +33,7 @@ interface SavedSettings {
 
 const DEFAULT_SETTINGS: SavedSettings = {
   provider: 'gemini',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.5-flash-lite',
   customApiKey: '',
   runCriticPass: true,
 };
@@ -42,7 +42,11 @@ function loadSettings(): SavedSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<SavedSettings>) };
+    const parsed = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<SavedSettings>) };
+    if (parsed.provider === 'gemini' && parsed.model === 'gemini-2.5-flash') {
+      parsed.model = 'gemini-3.5-flash-lite';
+    }
+    return parsed;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -668,7 +672,11 @@ function SettingsModal({
   const handleProviderChange = (provider: AiProvider) => {
     const fallbackModel =
       serverStatus?.defaultModels?.[provider] ||
-      (provider === 'gemini' ? 'gemini-2.5-flash' : provider === 'openai' ? 'gpt-4o-mini' : 'google/gemini-2.5-flash');
+      (provider === 'gemini'
+        ? 'gemini-3.5-flash-lite'
+        : provider === 'openai'
+          ? 'gpt-4o-mini'
+          : 'google/gemini-3.5-flash-lite');
     setDraft((d) => ({ ...d, provider, model: fallbackModel }));
   };
 
@@ -708,7 +716,7 @@ function SettingsModal({
               className="text-input"
               value={draft.model}
               onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-              placeholder="gemini-2.5-flash"
+              placeholder="gemini-3.5-flash-lite"
             />
           </div>
 
