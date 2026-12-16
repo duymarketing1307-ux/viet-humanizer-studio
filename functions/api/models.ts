@@ -41,6 +41,7 @@ const EXCLUDE_PATTERNS = [
   /transcribe/i,
   /customtools/i,
   /argon/i,
+  /omni/i,
   /gemini-1\./i,
   /gemini-2\./i,
 ];

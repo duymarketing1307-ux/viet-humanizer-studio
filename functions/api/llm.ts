@@ -16,6 +16,7 @@ interface LlmRequestBody {
   userPrompt: string;
   temperature?: number;
   maxTokens?: number;
+  thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM';
 }
 
 function jsonError(message: string, status = 400): Response {
@@ -78,39 +79,96 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const model = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      const upstream = await relayedPost(
-        env,
-        url,
-        { 'Content-Type': 'application/json' },
+      const isGen3Or4 = /^gemini-(?:3|4|flash-latest|pro-latest)/i.test(model);
+      const isLite = /lite/i.test(model);
+      const effectiveMaxTokens = isGen3Or4 ? Math.max(maxTokens, 12288) : maxTokens;
+
+      const buildPayload = (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') =>
         JSON.stringify({
           systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: {
             temperature,
-            maxOutputTokens: maxTokens,
+            maxOutputTokens: effectiveMaxTokens,
+            ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
           },
-        })
-      );
+        });
 
-      const data = (await upstream.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
-        error?: { message?: string };
+      const callGeminiOnce = async (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') => {
+        const up = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildPayload(thinkingLevel));
+        const parsed = (await up.json()) as {
+          candidates?: Array<{
+            finishReason?: string;
+            content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+          }>;
+          usageMetadata?: { thoughtsTokenCount?: number; candidatesTokenCount?: number };
+          error?: { message?: string };
+        };
+        return { up, parsed };
       };
-      if (!upstream.ok) {
-        const rawErr = data?.error?.message || 'Không thể xử lý yêu cầu';
-        if (upstream.status === 429) {
+
+      // Gemini 3.x / 4.x models default to deep thinking (can exceed 45-60s).
+      // Use thinkingLevel: 'MINIMAL' by default for crisp low-latency prose; fallback to 'LOW' or none if unsupported.
+      const preferredThinking = body.thinkingLevel || (isGen3Or4 && !isLite ? 'MINIMAL' : undefined);
+      let attempt = await callGeminiOnce(preferredThinking);
+
+      if (!attempt.up.ok && attempt.up.status === 503) {
+        await new Promise((r) => setTimeout(r, 1500));
+        attempt = await callGeminiOnce(preferredThinking);
+      }
+
+      if (
+        !attempt.up.ok &&
+        attempt.up.status === 400 &&
+        /thinking/i.test(attempt.parsed?.error?.message || '')
+      ) {
+        if (preferredThinking === 'MINIMAL') {
+          attempt = await callGeminiOnce('LOW');
+          if (
+            !attempt.up.ok &&
+            attempt.up.status === 400 &&
+            /thinking/i.test(attempt.parsed?.error?.message || '')
+          ) {
+            attempt = await callGeminiOnce(undefined);
+          }
+        } else {
+          attempt = await callGeminiOnce(undefined);
+        }
+      }
+
+      const extractText = (parsed: typeof attempt.parsed) => {
+        const parts = parsed.candidates?.[0]?.content?.parts || [];
+        const visibleParts = parts.filter((p) => !p.thought && typeof p.text === 'string');
+        return (visibleParts.length ? visibleParts : parts).map((p) => p.text || '').join('').trim();
+      };
+
+      let text = attempt.up.ok ? extractText(attempt.parsed) : '';
+      if (attempt.up.ok && !text && isGen3Or4 && !isLite && preferredThinking !== 'MINIMAL') {
+        const retry = await callGeminiOnce('MINIMAL');
+        if (retry.up.ok) {
+          attempt = retry;
+          text = extractText(retry.parsed);
+        }
+      }
+
+      if (!attempt.up.ok) {
+        const rawErr = attempt.parsed?.error?.message || 'Không thể xử lý yêu cầu';
+        if (attempt.up.status === 429) {
           return jsonError(
             `Model "${model}" đang chạm giới hạn tốc độ hoặc chỉ dành cho gói trả phí (Billing) trên Google AI Studio. Hãy mở Cài đặt AI (⚙️) và chọn Gemini 4 Hydrogen hoặc Gemini 3.8 Flash trong danh sách Free tier. (Chi tiết: ${rawErr})`,
             429
           );
         }
-        return jsonError(`Lỗi Gemini API (${upstream.status}): ${rawErr}`, upstream.status);
+        return jsonError(`Lỗi Gemini API (${attempt.up.status}): ${rawErr}`, attempt.up.status);
       }
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      const visibleParts = parts.filter((p) => !p.thought && typeof p.text === 'string');
-      const text = (visibleParts.length ? visibleParts : parts).map((p) => p.text || '').join('').trim();
+
       if (!text) {
-        return jsonError('Gemini API trả về nội dung trống.', 502);
+        const reason = attempt.parsed.candidates?.[0]?.finishReason || 'UNKNOWN';
+        const thoughtTok = attempt.parsed.usageMetadata?.thoughtsTokenCount ?? 0;
+        return jsonError(
+          `Gemini API (${model}) trả về nội dung trống (finishReason=${reason}, thoughtsTokens=${thoughtTok}). Hãy thử lại hoặc đổi sang Gemini 3.8 Flash / Gemini 3.6 Flash trong Cài đặt AI (⚙️).`,
+          502
+        );
       }
       return new Response(
         JSON.stringify({

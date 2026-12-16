@@ -205,7 +205,7 @@ export default function App() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi xử lý bài viết.';
       setErrorMsg(msg);
-      if (/API|key|401/i.test(msg)) {
+      if (/401|403|429|chưa cấu hình|api key/i.test(msg)) {
         setShowSettings(true);
       }
     } finally {
