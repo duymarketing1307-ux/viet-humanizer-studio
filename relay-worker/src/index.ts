@@ -12,6 +12,7 @@ interface RelayRequest {
   method?: 'GET' | 'POST';
   headers?: Record<string, string>;
   body?: string;
+  timeoutMs?: number;
 }
 
 const ALLOWED_HOSTS = new Set([
@@ -84,19 +85,28 @@ export default {
       });
     }
 
-    const upstream = await fetch(targetUrl.toString(), {
-      method: payload.method || 'POST',
-      headers: payload.headers || {},
-      body: payload.method === 'GET' ? undefined : payload.body,
-    });
+    try {
+      const upstream = await fetch(targetUrl.toString(), {
+        method: payload.method || 'POST',
+        headers: payload.headers || {},
+        body: payload.method === 'GET' ? undefined : payload.body,
+        signal: AbortSignal.timeout(Math.min(45000, Math.max(5000, payload.timeoutMs || 26000))),
+      });
 
-    const text = await upstream.text();
-    return new Response(text, {
-      status: upstream.status,
-      headers: {
-        'Content-Type': upstream.headers.get('Content-Type') || 'application/json; charset=utf-8',
-        'X-Relay-Colo': colo,
-      },
-    });
+      const text = await upstream.text();
+      return new Response(text, {
+        status: upstream.status,
+        headers: {
+          'Content-Type': upstream.headers.get('Content-Type') || 'application/json; charset=utf-8',
+          'X-Relay-Colo': colo,
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upstream timeout';
+      return new Response(JSON.stringify({ error: { message: msg } }), {
+        status: 504,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Relay-Colo': colo },
+      });
+    }
   },
 };

@@ -214,33 +214,40 @@ ${factSheet}`;
       percent: 58 + loop * 8,
     });
 
+    const missingFactBlock =
+      audit.comparison &&
+      (audit.comparison.missingNumbers.length > 0 || audit.comparison.missingEntities.length > 0)
+        ? `\nBẢNG FACT_SHEET ĐỂ BỔ SUNG SỐ LIỆU THIẾU:\n${factSheet}\n`
+        : '';
+
     const fixPrompt = `Bản viết hiện tại chưa đạt chuẩn khép kín 4 trục. Hãy sửa TRIỆT ĐỂ các lỗi dưới đây trên đúng bài viết này:
 - LƯU Ý NHỊP ĐOẠN: Nếu đang có quá nhiều đoạn 1 câu rời rạc, hãy GOM các câu cùng ý thành đoạn 3–5 câu liền mạch (chỉ giữ 1–2 đoạn 1 câu nhấn mạnh).
 - LƯU Ý NHỊP CÂU: Trộn câu ngắn 10–13 từ (chứa số liệu/sự kiện thật) với câu dài 25–35 từ, xoay vòng kiểu mở câu (Thời gian / Địa điểm / Điều kiện / Số liệu / Chủ thể).
-- Giữ 100% số liệu trong Fact-Sheet và từ khóa ${kwText}.
+- Giữ 100% số liệu đã có và từ khóa ${kwText}.
 
 BÁO CÁO LỖI CẦN SỬA:
 ${formatAuditIssuesForPrompt(audit)}
-
-BẢNG FACT_SHEET ĐỐI CHIẾU:
-${factSheet}
-
+${missingFactBlock}
 BÀI VIẾT HIỆN TẠI CẦN SỬA:
 ${draft}
 
 Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), không giải thích thêm.`;
 
-    const candidate = cleanMarkdownOutput(await callLlm(config, editorSystem, fixPrompt, 0.65));
-    const candAudit = analyzeText(candidate, sourceText, keywords);
-    // Keep candidate if it improves score or reduces false-flag risk without losing facts
-    if (
-      candAudit.humanScore > audit.humanScore ||
-      (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct)
-    ) {
-      draft = candidate;
-      audit = candAudit;
+    try {
+      const candidate = cleanMarkdownOutput(await callLlm(config, editorSystem, fixPrompt, 0.65));
+      const candAudit = analyzeText(candidate, sourceText, keywords);
+      if (
+        candAudit.humanScore > audit.humanScore ||
+        (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct)
+      ) {
+        draft = candidate;
+        audit = candAudit;
+      }
+      passesUsed++;
+    } catch {
+      // Keep the best already-generated humanized draft instead of failing the entire run
+      break;
     }
-    passesUsed++;
   }
 
   // PHA 4: Phản biện độc lập (AI Critic)
@@ -267,18 +274,19 @@ Nếu còn lỗi đáng sửa, liệt kê ngắn gọn tối đa 5 điểm cần
 BẢN THẢO:
 ${draft}`;
 
-    const criticRes = await callLlm(config, criticSystem, criticInput, 0.3);
-    if (/APPROVED_ZERO_AI/i.test(criticRes)) {
-      criticVerdict = 'APPROVED_ZERO_AI (AI Critic)';
-    } else {
-      onProgress({
-        phase: 'surgery',
-        label: 'Pha 4.5/5 — Phẫu thuật theo AI Critic',
-        detail: 'Đang tinh chỉnh các điểm yếu tinh vi do AI Critic chỉ ra...',
-        percent: 92,
-      });
+    try {
+      const criticRes = await callLlm(config, criticSystem, criticInput, 0.3);
+      if (/APPROVED_ZERO_AI/i.test(criticRes)) {
+        criticVerdict = 'APPROVED_ZERO_AI (AI Critic)';
+      } else {
+        onProgress({
+          phase: 'surgery',
+          label: 'Pha 4.5/5 — Phẫu thuật theo AI Critic',
+          detail: 'Đang tinh chỉnh các điểm yếu tinh vi do AI Critic chỉ ra...',
+          percent: 92,
+        });
 
-      const surgeryPrompt = `Hãy sửa gọn gàng các điểm yếu sau do Kiểm duyệt viên Phản biện chỉ ra (giữ 100% số liệu trong Fact-Sheet, giữ từ khóa ${kwText}, giữ nhịp đoạn đa tầng 1..5 câu và đảm bảo không phát sinh từ sáo rỗng):
+        const surgeryPrompt = `Hãy sửa gọn gàng các điểm yếu sau do Kiểm duyệt viên Phản biện chỉ ra (giữ 100% số liệu trong bài, giữ từ khóa ${kwText}, giữ nhịp đoạn đa tầng 1..5 câu và đảm bảo không phát sinh từ sáo rỗng):
 
 DANH SÁCH PHẪU THUẬT:
 ${criticRes}
@@ -288,19 +296,21 @@ ${draft}
 
 Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
 
-      const patched = cleanMarkdownOutput(await callLlm(config, editorSystem, surgeryPrompt, 0.6));
-      const patchedAudit = analyzeText(patched, sourceText, keywords);
-      // Only accept surgery if it strictly keeps or improves score & false-flag risk and preserves facts
-      if (
-        patchedAudit.humanScore >= audit.humanScore &&
-        patchedAudit.falseFlagRiskPct <= audit.falseFlagRiskPct &&
-        (!patchedAudit.comparison || patchedAudit.comparison.factRetentionPct >= 95)
-      ) {
-        draft = patched;
-        audit = patchedAudit;
+        const patched = cleanMarkdownOutput(await callLlm(config, editorSystem, surgeryPrompt, 0.6));
+        const patchedAudit = analyzeText(patched, sourceText, keywords);
+        if (
+          patchedAudit.humanScore >= audit.humanScore &&
+          patchedAudit.falseFlagRiskPct <= audit.falseFlagRiskPct &&
+          (!patchedAudit.comparison || patchedAudit.comparison.factRetentionPct >= 95)
+        ) {
+          draft = patched;
+          audit = patchedAudit;
+        }
+        criticVerdict = 'SURGERY_APPLIED (AI Critic)';
+        passesUsed++;
       }
-      criticVerdict = 'SURGERY_APPLIED (AI Critic)';
-      passesUsed++;
+    } catch {
+      criticVerdict = 'PASS_4_AXIS_LOCAL';
     }
   }
 

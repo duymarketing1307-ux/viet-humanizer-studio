@@ -30,16 +30,19 @@ async function relayedPost(
   env: Env,
   url: string,
   headers: Record<string, string>,
-  body: string
+  body: string,
+  timeoutMs = 30000
 ): Promise<Response> {
+  const signal = AbortSignal.timeout(timeoutMs);
   if (env.GEMINI_RELAY) {
     return env.GEMINI_RELAY.fetch('https://relay.internal/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, method: 'POST', headers, body }),
+      body: JSON.stringify({ url, method: 'POST', headers, body, timeoutMs }),
+      signal,
     });
   }
-  return fetch(url, { method: 'POST', headers, body });
+  return fetch(url, { method: 'POST', headers, body, signal });
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -76,105 +79,129 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           401
         );
       }
-      const model = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const requestedModel = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
 
-      const isGen3Or4 = /^gemini-(?:3|4|flash-latest|pro-latest)/i.test(model);
-      const isLite = /lite/i.test(model);
-      const effectiveMaxTokens = isGen3Or4 ? Math.max(maxTokens, 12288) : maxTokens;
-
-      const buildPayload = (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') =>
-        JSON.stringify({
-          systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature,
-            maxOutputTokens: effectiveMaxTokens,
-            ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
-          },
-        });
-
-      const callGeminiOnce = async (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') => {
-        const up = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildPayload(thinkingLevel));
-        const parsed = (await up.json()) as {
-          candidates?: Array<{
-            finishReason?: string;
-            content?: { parts?: Array<{ text?: string; thought?: boolean }> };
-          }>;
-          usageMetadata?: { thoughtsTokenCount?: number; candidatesTokenCount?: number };
-          error?: { message?: string };
-        };
-        return { up, parsed };
+      type GeminiParsed = {
+        candidates?: Array<{
+          finishReason?: string;
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+        }>;
+        usageMetadata?: { thoughtsTokenCount?: number; candidatesTokenCount?: number };
+        error?: { message?: string };
       };
 
-      // Gemini 3.x / 4.x models default to deep thinking (can exceed 45-60s).
-      // Use thinkingLevel: 'MINIMAL' by default for crisp low-latency prose; fallback to 'LOW' or none if unsupported.
-      const preferredThinking = body.thinkingLevel || (isGen3Or4 && !isLite ? 'MINIMAL' : undefined);
-      let attempt = await callGeminiOnce(preferredThinking);
-
-      if (!attempt.up.ok && attempt.up.status === 503) {
-        await new Promise((r) => setTimeout(r, 1500));
-        attempt = await callGeminiOnce(preferredThinking);
-      }
-
-      if (
-        !attempt.up.ok &&
-        attempt.up.status === 400 &&
-        /thinking/i.test(attempt.parsed?.error?.message || '')
-      ) {
-        if (preferredThinking === 'MINIMAL') {
-          attempt = await callGeminiOnce('LOW');
-          if (
-            !attempt.up.ok &&
-            attempt.up.status === 400 &&
-            /thinking/i.test(attempt.parsed?.error?.message || '')
-          ) {
-            attempt = await callGeminiOnce(undefined);
-          }
-        } else {
-          attempt = await callGeminiOnce(undefined);
-        }
-      }
-
-      const extractText = (parsed: typeof attempt.parsed) => {
+      const extractText = (parsed: GeminiParsed) => {
         const parts = parsed.candidates?.[0]?.content?.parts || [];
         const visibleParts = parts.filter((p) => !p.thought && typeof p.text === 'string');
         return (visibleParts.length ? visibleParts : parts).map((p) => p.text || '').join('').trim();
       };
 
-      let text = attempt.up.ok ? extractText(attempt.parsed) : '';
-      if (attempt.up.ok && !text && isGen3Or4 && !isLite && preferredThinking !== 'MINIMAL') {
-        const retry = await callGeminiOnce('MINIMAL');
-        if (retry.up.ok) {
-          attempt = retry;
-          text = extractText(retry.parsed);
+      const runModelAttempt = async (targetModel: string, timeoutMs = 28000) => {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const isGen3Or4 = /^gemini-(?:3|4|flash-latest|pro-latest)/i.test(targetModel);
+        const isLite = /lite/i.test(targetModel);
+        const effectiveMaxTokens = isGen3Or4 ? Math.max(maxTokens, 12288) : maxTokens;
+
+        const buildPayload = (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') =>
+          JSON.stringify({
+            systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature,
+              maxOutputTokens: effectiveMaxTokens,
+              ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+            },
+          });
+
+        const invokeOnce = async (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') => {
+          try {
+            const up = await relayedPost(
+              env,
+              url,
+              { 'Content-Type': 'application/json' },
+              buildPayload(thinkingLevel),
+              timeoutMs
+            );
+            const rawText = await up.text();
+            let parsed: GeminiParsed = {};
+            try {
+              parsed = JSON.parse(rawText) as GeminiParsed;
+            } catch {
+              parsed = { error: { message: rawText.trim().slice(0, 180) || `HTTP ${up.status}` } };
+            }
+            return { ok: up.ok, status: up.status, parsed, timedOut: false };
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Timeout kết nối Gemini';
+            const isTimeout = /abort|timeout|timed out/i.test(msg);
+            return {
+              ok: false,
+              status: isTimeout ? 504 : 502,
+              parsed: { error: { message: msg } } as GeminiParsed,
+              timedOut: isTimeout,
+            };
+          }
+        };
+
+        const preferredThinking = body.thinkingLevel || (isGen3Or4 && !isLite ? 'MINIMAL' : undefined);
+        let res = await invokeOnce(preferredThinking);
+
+        if (!res.ok && res.status === 400 && /thinking/i.test(res.parsed?.error?.message || '')) {
+          res = preferredThinking === 'MINIMAL' ? await invokeOnce('LOW') : await invokeOnce(undefined);
+          if (!res.ok && res.status === 400 && /thinking/i.test(res.parsed?.error?.message || '')) {
+            res = await invokeOnce(undefined);
+          }
+        }
+
+        const text = res.ok ? extractText(res.parsed) : '';
+        return { ...res, text, model: targetModel };
+      };
+
+      let result = await runModelAttempt(requestedModel, 26000);
+
+      // Automatic failover ONLY on transient Google overload/stall (503 / 504 / 524 / empty output),
+      // NEVER silently swallow 429 (quota/paid-tier) or 401/403 (auth) errors.
+      const isTransientFailure = (r: typeof result) =>
+        r.timedOut || r.status === 503 || r.status === 504 || r.status === 524 || (r.ok && !r.text);
+
+      if (isTransientFailure(result)) {
+        const fallbackChain = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite'].filter(
+          (m) => m !== requestedModel
+        );
+        for (const fbModel of fallbackChain) {
+          const fbRes = await runModelAttempt(fbModel, 22000);
+          if (fbRes.ok && fbRes.text) {
+            result = fbRes;
+            break;
+          }
         }
       }
 
-      if (!attempt.up.ok) {
-        const rawErr = attempt.parsed?.error?.message || 'Không thể xử lý yêu cầu';
-        if (attempt.up.status === 429) {
+      if (!result.ok) {
+        const rawErr = result.parsed?.error?.message || 'Không thể xử lý yêu cầu';
+        if (result.status === 429) {
           return jsonError(
-            `Model "${model}" đang chạm giới hạn tốc độ hoặc chỉ dành cho gói trả phí (Billing) trên Google AI Studio. Hãy mở Cài đặt AI (⚙️) và chọn Gemini 4 Hydrogen hoặc Gemini 3.8 Flash trong danh sách Free tier. (Chi tiết: ${rawErr})`,
+            `Model "${requestedModel}" đang chạm giới hạn tốc độ hoặc chỉ dành cho gói trả phí (Billing) trên Google AI Studio. Hãy mở Cài đặt AI (⚙️) và chọn Gemini 4 Hydrogen hoặc Gemini 3 Flash Preview trong danh sách Free tier. (Chi tiết: ${rawErr})`,
             429
           );
         }
-        return jsonError(`Lỗi Gemini API (${attempt.up.status}): ${rawErr}`, attempt.up.status);
+        return jsonError(`Lỗi Gemini API (${result.status}): ${rawErr}`, result.status);
       }
 
-      if (!text) {
-        const reason = attempt.parsed.candidates?.[0]?.finishReason || 'UNKNOWN';
-        const thoughtTok = attempt.parsed.usageMetadata?.thoughtsTokenCount ?? 0;
+      if (!result.text) {
+        const reason = result.parsed.candidates?.[0]?.finishReason || 'UNKNOWN';
+        const thoughtTok = result.parsed.usageMetadata?.thoughtsTokenCount ?? 0;
         return jsonError(
-          `Gemini API (${model}) trả về nội dung trống (finishReason=${reason}, thoughtsTokens=${thoughtTok}). Hãy thử lại hoặc đổi sang Gemini 3.8 Flash / Gemini 3.6 Flash trong Cài đặt AI (⚙️).`,
+          `Gemini API (${result.model}) trả về nội dung trống (finishReason=${reason}, thoughtsTokens=${thoughtTok}). Hãy thử lại hoặc chọn model khác trong Cài đặt AI (⚙️).`,
           502
         );
       }
+
       return new Response(
         JSON.stringify({
-          text,
+          text: result.text,
           provider: 'gemini',
-          model,
+          model: result.model,
+          fallbackFrom: result.model !== requestedModel ? requestedModel : undefined,
           usedServerKey: !customKey,
           usRelay: Boolean(env.GEMINI_RELAY),
         }),
