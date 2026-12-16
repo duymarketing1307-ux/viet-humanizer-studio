@@ -2,22 +2,20 @@
 
 | ID | Tiêu đề | Mức độ | Trạng thái | Cấu hình | Cập nhật gần nhất | Bằng chứng |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| BUG-001 | Modal "Cài đặt AI" thiếu ARIA dialog, không quản lý focus và không đóng được bằng phím `Escape` | P2 | PLANNED | Chromium Desktop `1440x900` (`https://viet-humanizer-studio.pages.dev/`, `3aafae7`) | 2026-12-16 (round-001-planner) | [round-001-tester.md#bug-001](./round-001-tester.md#bug-001) |
-| BUG-002 | Khối chọn giọng văn 2 cột (Voice Profile) tràn ~20px khỏi thẻ chứa trên Mobile `390x844` | P2 | PLANNED | Chromium Mobile `390x844` (Mô phỏng viewport, `3aafae7`) | 2026-12-16 (round-001-planner) | [round-001-tester.md#bug-002](./round-001-tester.md#bug-002) |
-| BUG-003 | Văn bản chứa ký tự ẩn Zero-Width, nguồn mơ hồ, clickbait YMYL và nhồi từ khóa vẫn hiện nhãn xanh "Nguy cơ bị báo oan AI: 3%" | P2 | PLANNED | Chromium Desktop `1440x900` (`3aafae7`) | 2026-12-16 (round-001-planner) | [round-001-tester.md#bug-003](./round-001-tester.md#bug-003) |
-| BUG-004 | Toast nạp bài mẫu sai số từ (`~390 từ` vs `466 từ`) và chip trạng thái nhấp nháy "Chưa cấu hình API Key" khi F5 | P3 | PLANNED | Chromium Desktop `1440x900` (`3aafae7`) | 2026-12-16 (round-001-planner) | [round-001-tester.md#bug-004](./round-001-tester.md#bug-004) |
+| BUG-001 | Modal "Cài đặt AI" thiếu ARIA dialog, không quản lý focus và không đóng được bằng phím `Escape` | P2 | VERIFIED | Chromium Desktop `1440x900` (commit `0a09aa0`) | 2026-12-16 (round-001-retest) | [round-001-retest.md#bug-001---verified](./round-001-retest.md) |
+| BUG-002 | Khối chọn giọng văn 2 cột (Voice Profile) tràn ~20px khỏi thẻ chứa trên Mobile `390x844` | P2 | VERIFIED | Chromium Mobile `390x844` (Mô phỏng viewport, `0a09aa0`) | 2026-12-16 (round-001-retest) | [round-001-retest.md#bug-002---verified](./round-001-retest.md) |
+| BUG-003 | Văn bản chứa ký tự ẩn Zero-Width, nguồn mơ hồ, clickbait YMYL và nhồi từ khóa vẫn hiện nhãn xanh "Nguy cơ bị báo oan AI: 3%" | P2 | VERIFIED | Chromium Desktop `1440x900` (`0a09aa0`) | 2026-12-16 (round-001-retest) | [round-001-retest.md#bug-003---verified](./round-001-retest.md) |
+| BUG-004 | Toast nạp bài mẫu sai số từ (`~390 từ` vs `466 từ`) và chip trạng thái nhấp nháy "Chưa cấu hình API Key" khi F5 | P3 | VERIFIED | Chromium Desktop `1440x900` (`0a09aa0`) | 2026-12-16 (round-001-retest) | [round-001-retest.md#bug-004---verified](./round-001-retest.md) |
+| BUG-005 | Văn bản 0 câu văn xuôi nhận điểm cao ảo `86–89/100` (`Báo oan 0%`) và thiếu từ khóa SEO vẫn hiện nhãn xanh | P2 | VERIFIED | Chromium Desktop `1440x900` (`16d04b5`) | 2026-12-16 (round-002-retest) | [round-002-retest.md#bug-005---verified](./round-002-retest.md) |
+| BUG-006 | Biểu đồ độ dài câu (`.chart-bars`) của bài viết dài (`>= 46` câu) kéo giãn `.panel` gây tràn ngang | P2 | VERIFIED | Chromium Desktop `1440x900` (`16d04b5`) | 2026-12-16 (round-002-retest) | [round-002-retest.md#bug-006---verified](./round-002-retest.md) |
+| BUG-007 | Modal "Cài đặt AI" thiếu focus trap cho phím `Tab` và có 3 nhãn `<label>` chưa gắn `for`/`id` | P2 | VERIFIED | Chromium Desktop `1440x900` (`16d04b5`) | 2026-12-16 (round-002-retest) | [round-002-retest.md#bug-007---verified](./round-002-retest.md) |
 
 ## Lịch sử chuyển trạng thái
 
-- **BUG-001**:
-  - `2026-12-16` — `OPEN` (round-001-tester): Tái hiện trên production `3aafae7` (Desktop `1440x900`).
-  - `2026-12-16` — `PLANNED` (round-001-planner): Đã xác minh nguyên nhân tại `src/App.tsx:856-864`, lập kế hoạch sửa.
-- **BUG-002**:
-  - `2026-12-16` — `OPEN` (round-001-tester): Tái hiện trên Mobile `390x844` (mô phỏng viewport).
-  - `2026-12-16` — `PLANNED` (round-001-planner): Đã xác minh thiếu `min-width: 0` tại `src/styles.css:153-226`.
-- **BUG-003**:
-  - `2026-12-16` — `OPEN` (round-001-tester): Tái hiện với mẫu 45 từ chứa `\u200b` + YMYL hype + nguồn mơ hồ + nhồi từ khóa.
-  - `2026-12-16` — `PLANNED` (round-001-planner): Đã xác minh thiếu trọng số spam/hygiene trong `falseFlagRaw` tại `src/engine/analyzer.ts:571-583`.
-- **BUG-004**:
-  - `2026-12-16` — `OPEN` (round-001-tester): Tái hiện khi F5 và bấm `Dùng bài mẫu BĐS`.
-  - `2026-12-16` — `PLANNED` (round-001-planner): Đã xác minh tại `src/App.tsx:164, 260-267`.
+- **BUG-001**: `OPEN` (round-001-tester) → `PLANNED` (round-001-planner) → `READY_FOR_RETEST` (round-001-code, `0a09aa0`) → `VERIFIED` (round-001-retest).
+- **BUG-002**: `OPEN` (round-001-tester) → `PLANNED` (round-001-planner) → `READY_FOR_RETEST` (round-001-code, `0a09aa0`) → `VERIFIED` (round-001-retest).
+- **BUG-003**: `OPEN` (round-001-tester) → `PLANNED` (round-001-planner) → `READY_FOR_RETEST` (round-001-code, `0a09aa0`) → `VERIFIED` (round-001-retest).
+- **BUG-004**: `OPEN` (round-001-tester) → `PLANNED` (round-001-planner) → `READY_FOR_RETEST` (round-001-code, `0a09aa0`) → `VERIFIED` (round-001-retest).
+- **BUG-005**: `OPEN` (round-002-tester) → `PLANNED` (round-002-planner) → `READY_FOR_RETEST` (round-002-code, `16d04b5`) → `VERIFIED` (round-002-retest).
+- **BUG-006**: `OPEN` (round-002-tester) → `PLANNED` (round-002-planner) → `READY_FOR_RETEST` (round-002-code, `16d04b5`) → `VERIFIED` (round-002-retest).
+- **BUG-007**: `OPEN` (round-002-tester) → `PLANNED` (round-002-planner) → `READY_FOR_RETEST` (round-002-code, `16d04b5`) → `VERIFIED` (round-002-retest).
