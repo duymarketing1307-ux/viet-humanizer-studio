@@ -1,12 +1,18 @@
 import {
   ABSTRACT_PADDING_NOUNS_VI,
+  AUTHORITY_SOURCE_REGEXES_VI,
   BOWTIE_WRAPUP_PATTERNS,
+  EXPERIENCE_OBSERVATION_REGEXES_VI,
+  FLUFF_OPENING_PATTERNS_VI,
   TIER1_AI_TRANSITIONS_VI,
   TIER2_REAL_ESTATE_SEO_SLOP_VI,
   TIER3_SYNTAX_REGEX_VI,
   TIER4A_LLM_ADVISOR_COPYWRITER_VI,
   TIER5_AI_CLICHES_EN,
+  TRUST_NUANCE_REGEXES_VI,
+  VAGUE_ATTRIBUTION_VI,
   VI_STOPWORDS,
+  YMYL_HYPE_CLICKBAIT_VI,
   ZERO_WIDTH_CHARS,
 } from './dictionaries';
 
@@ -60,8 +66,36 @@ export interface AuditComparison {
   keywordRetentionPct: number;
 }
 
+export interface EeatBreakdown {
+  experience: number;
+  expertise: number;
+  authoritativeness: number;
+  trustworthiness: number;
+  experienceSignals: number;
+  authoritySignals: number;
+  trustNuanceSignals: number;
+  vagueAttributionCount: number;
+  ymylHypeCount: number;
+}
+
+export interface SeoAiSearchAudit {
+  answerFirstPassed: boolean;
+  hasFluffOpening: boolean;
+  h1Count: number;
+  h2Count: number;
+  h3Count: number;
+  h1Length: number;
+  skippedHeadingLevel: boolean;
+  primaryKwInH1: boolean;
+  primaryKwInIntro: boolean;
+  keywordStuffing: boolean;
+  stuffedKeywords: string[];
+  wallOfTextCount: number;
+  citableParaRatioPct: number;
+}
+
 export interface AuditReport {
-  version: '3.0-self-contained-4axis';
+  version: '4.0-5axis-eeat-ai-seo';
   overallStatus: 'PASS' | 'FAIL';
   humanScore: number;
   estimatedAiRiskPct: number;
@@ -70,8 +104,13 @@ export interface AuditReport {
     quetextFactDirectness: number;
     gptzeroBurstinessRhythm: number;
     turnitinAntiEchoEntropy: number;
+    googleEeatTrust: number;
+    googleSeoAiSearch: number;
     googleSeoEeatHygiene: number;
   };
+  eeatBreakdown: EeatBreakdown;
+  seoAiSearch: SeoAiSearchAudit;
+  seoRecommendations: string[];
   gateFailures: string[];
   summary: {
     totalWords: number;
@@ -93,6 +132,8 @@ export interface AuditReport {
     mediumRiskSentences: number;
     emDashCount: number;
     boldColonBullets: number;
+    vagueAttributionCount: number;
+    ymylHypeCount: number;
   };
   seoHygiene: {
     passed: boolean;
@@ -141,6 +182,16 @@ function phraseRegex(phrase: string): RegExp {
   return new RegExp(`(?<!${VI_WORD_BOUNDARY_CHARS})${escapeRegex(phrase)}(?!${VI_WORD_BOUNDARY_CHARS})`, 'i');
 }
 
+function countRegexMatches(text: string, patterns: RegExp[]): number {
+  let total = 0;
+  for (const pat of patterns) {
+    const flags = pat.flags.includes('g') ? pat.flags : `${pat.flags}g`;
+    const matches = text.match(new RegExp(pat.source, flags));
+    if (matches) total += matches.length;
+  }
+  return total;
+}
+
 function checkSeoHygiene(rawText: string) {
   let zeroWidthCount = 0;
   let homoglyphCount = 0;
@@ -171,9 +222,14 @@ function stripMarkdownInline(text: string): string {
     .trim();
 }
 
+interface ParsedHeading {
+  level: number;
+  text: string;
+}
+
 function extractStructure(rawText: string) {
   const lines = rawText.replace(/\r\n/g, '\n').split('\n');
-  const headings: string[] = [];
+  const headings: ParsedHeading[] = [];
   const paragraphs: string[] = [];
   let buf: string[] = [];
   let boldColonBullets = 0;
@@ -189,12 +245,13 @@ function extractStructure(rawText: string) {
       continue;
     }
     if (boldColonRe.test(line)) boldColonBullets++;
-    if (/^#{1,6}\s+/.test(stripped)) {
+    const hMatch = stripped.match(/^(#{1,6})\s+(.+)$/);
+    if (hMatch) {
       if (buf.length) {
         paragraphs.push(buf.join(' ').trim());
         buf = [];
       }
-      headings.push(stripped.replace(/^#{1,6}\s+/, '').trim());
+      headings.push({ level: hMatch[1].length, text: stripMarkdownInline(hMatch[2]) });
       continue;
     }
     if (/^\s*[-*•+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
@@ -219,7 +276,7 @@ function splitSentencesVi(paragraph: string): string[] {
   const text = paragraph.trim();
   if (!text) return [];
   const sentinel = '\uE000';
-  let protectedStr = text
+  const protectedStr = text
     .replace(/(?<=\d)\.(?=\d)/g, sentinel)
     .replace(/(?<=[A-Za-z0-9])\.(?=[A-Za-z]{2,})/g, sentinel)
     .replace(/\b(TP|Tp|Q|P|TS|ThS|PGS|GS|KTS|KS|BS|Mr|Mrs|Ms|Dr|St|vs|v\.v)\./g, `$1${sentinel}`)
@@ -348,11 +405,22 @@ function compareWithSource(candidateText: string, sourceText: string, keywords: 
   const srcWords = tokenizeWords(stripMarkdownInline(sourceText));
   const candWords = tokenizeWords(stripMarkdownInline(candidateText));
 
+  // Exclude mandatory protected proper-noun & SEO keyword 3-grams from overlap penalty
+  const protected3Grams = new Set<string>();
+  const protectedPhrases = [...srcFacts.properNouns.map((e) => e.toLowerCase()), ...keywords.map((k) => k.toLowerCase())];
+  for (const ph of protectedPhrases) {
+    const toks = tokenizeWords(ph).map((w) => w.toLowerCase());
+    for (let i = 0; i <= toks.length - 3; i++) {
+      protected3Grams.add(toks.slice(i, i + 3).join(' '));
+    }
+  }
+
   const src3 = extractNgrams(srcWords, 3);
   const cand3 = extractNgrams(candWords, 3);
   let totalCand3 = 0;
   let overlap3 = 0;
   for (const [g, c] of cand3.entries()) {
+    if (protected3Grams.has(g)) continue;
     totalCand3 += c;
     if (src3.has(g)) overlap3 += c;
   }
@@ -411,6 +479,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   const sentences: InternalSentence[] = [];
   const paraWordCounts: number[] = [];
   const paraSentCounts: number[] = [];
+  const paraHasAnchor: boolean[] = [];
   let sentIdx = 0;
 
   paragraphs.forEach((para, pIdx) => {
@@ -419,11 +488,14 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
     if (!pWords.length) return;
     paraWordCounts.push(pWords.length);
     paraSentCounts.push(pSents.length);
+    let pAnchor = false;
 
     pSents.forEach((s, localI) => {
       const sWords = tokenizeWords(s);
       if (!sWords.length) return;
       sentIdx++;
+      const anc = hasConcreteAnchor(s);
+      if (anc) pAnchor = true;
       const cw = new Set(
         sWords
           .map((w) => w.toLowerCase())
@@ -439,7 +511,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
         wordCount: sWords.length,
         opener1: sWords[0].toLowerCase(),
         openerCat: classifyOpenerCategory(s),
-        hasConcreteAnchor: hasConcreteAnchor(s),
+        hasConcreteAnchor: anc,
         contentWords: cw,
         flags: [],
         riskPoints: 0,
@@ -447,9 +519,11 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
         fixTips: [],
       });
     });
+    paraHasAnchor.push(pAnchor);
   });
 
   const allProse = sentences.map((s) => s.text).join(' ');
+  const allProseLower = allProse.toLowerCase();
   const allWords = tokenizeWords(allProse);
   const totalWords = allWords.length;
   const sentLengths = sentences.map((s) => s.wordCount);
@@ -499,6 +573,8 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   let repeatedOpenerPairs = 0;
   let rhetoricalQuestionCount = 0;
   let emptySloganFragments = 0;
+  let vagueAttributionCount = 0;
+  let ymylHypeCount = 0;
 
   sentences.forEach((s, idx) => {
     const sLow = s.text.toLowerCase();
@@ -549,6 +625,24 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
         clichePenaltySum += 6;
         s.flags.push(`English AI cliché: '${phrase}'`);
         s.riskPoints += 6;
+      }
+    }
+
+    for (const phrase of VAGUE_ATTRIBUTION_VI) {
+      if (phraseRegex(phrase).test(sLow)) {
+        vagueAttributionCount++;
+        s.flags.push(`[E-E-A-T] Dẫn nguồn mơ hồ: '${phrase}'`);
+        s.riskPoints += 5;
+        s.fixTips.push(`Thay '${phrase}' bằng tên cơ quan, pháp nhân hoặc tài liệu cụ thể.`);
+      }
+    }
+
+    for (const phrase of YMYL_HYPE_CLICKBAIT_VI) {
+      if (phraseRegex(phrase).test(sLow)) {
+        ymylHypeCount++;
+        s.flags.push(`[E-E-A-T Trust] Cam kết phóng đại / Clickbait YMYL: '${phrase}'`);
+        s.riskPoints += 7;
+        s.fixTips.push(`Loại bỏ '${phrase}'; trình bày dữ kiện khách quan kèm giới hạn/rủi ro.`);
       }
     }
 
@@ -622,18 +716,18 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
     s.riskLevel = s.riskPoints >= 9 ? 'HIGH' : s.riskPoints >= 4 ? 'MEDIUM' : 'LOW';
   });
 
-  headings.forEach((h, hIdx) => {
-    const hLow = h.toLowerCase();
+  headings.forEach((h) => {
+    const hLow = h.text.toLowerCase();
     for (const p of [...TIER1_AI_TRANSITIONS_VI, ...TIER2_REAL_ESTATE_SEO_SLOP_VI, ...TIER4A_LLM_ADVISOR_COPYWRITER_VI]) {
       if (hLow.includes(p)) {
         clicheCount++;
         clichePenaltySum += 4;
       }
     }
-    if (h.trimEnd().endsWith('?')) {
-      rhetoricalQuestionCount++;
-      void hIdx;
+    for (const p of YMYL_HYPE_CLICKBAIT_VI) {
+      if (hLow.includes(p)) ymylHypeCount++;
     }
+    if (h.text.trimEnd().endsWith('?')) rhetoricalQuestionCount++;
   });
 
   // Sliding-Window Weak-Spot Heatmap (Window = 6, Step = 2)
@@ -695,16 +789,11 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
 
   const openerCounts = new Map<string, number>();
   for (const s of sentences) openerCounts.set(s.opener1, (openerCounts.get(s.opener1) || 0) + 1);
-  let topOpener = '';
   let topOpenerCount = 0;
-  for (const [k, v] of openerCounts.entries()) {
-    if (v > topOpenerCount) {
-      topOpener = k;
-      topOpenerCount = v;
-    }
+  for (const v of openerCounts.values()) {
+    if (v > topOpenerCount) topOpenerCount = v;
   }
   const topOpenerRatio = topOpenerCount / nSents;
-  void topOpener;
   const openerCatEntropy = shannonEntropyNormalized(sentences.map((s) => s.openerCat));
   const mattr40 = computeMattr(allWords, 40);
 
@@ -747,7 +836,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
     };
   }
 
-  // --- 4 Axis Scores ---
+  // --- 5 Axis Scores ---
   let ax1 = 100;
   ax1 -= Math.min(clichePenaltySum, 50);
   if (abstractDensityPer100 > 0.45 && abstractPaddingCount >= 2) ax1 -= Math.min(18, abstractPaddingCount * 3);
@@ -756,7 +845,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   if (sentLengths.length >= 5 && concreteSentRatio < 0.65) ax1 -= Math.min(20, (0.65 - concreteSentRatio) * 50);
   ax1 -= Math.min(emDashCount * 5, 15);
   ax1 -= Math.min(boldColonBullets * 6, 20);
-  if (clicheCount === 0 && concreteSentRatio >= 0.72 && quotedPhraseCount >= 1 && parenAsideCount >= 2)
+  if (clicheCount === 0 && concreteSentRatio >= 0.72 && (quotedPhraseCount >= 1 || parenAsideCount >= 2))
     ax1 = Math.min(100, ax1 + 3);
   const axisQuetext = Math.round(Math.max(0, Math.min(100, ax1)));
 
@@ -792,57 +881,195 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   }
   const axisTurnitin = Math.round(Math.max(0, Math.min(100, ax3)));
 
-  let ax4 = 100;
-  if (!seoHygiene.passed) ax4 -= 60;
-  if (sourceText && comparison) {
-    if (comparison.factRetentionPct < 95) ax4 -= Math.min(30, (95 - comparison.factRetentionPct) * 1.5);
-    if (comparison.keywordRetentionPct < 100) ax4 -= 15;
-  }
-  if (comparison?.keywords) {
-    for (const kw of comparison.keywords) {
-      if (kw.densityPct > 3.5) ax4 -= 8;
-    }
-  }
-  const axisGoogleSeo = Math.round(Math.max(0, Math.min(100, ax4)));
+  // Axis 4: Google E-E-A-T & Anti-Spam Engine
+  const expSignals = countRegexMatches(allProse, EXPERIENCE_OBSERVATION_REGEXES_VI);
+  const authSignals = countRegexMatches(allProse, AUTHORITY_SOURCE_REGEXES_VI);
+  const trustNuanceSignals = countRegexMatches(allProseLower, TRUST_NUANCE_REGEXES_VI);
 
-  let humanScore = Math.round(0.32 * axisQuetext + 0.26 * axisGptzero + 0.27 * axisTurnitin + 0.15 * axisGoogleSeo);
+  let e1 = 55 + Math.min(30, expSignals * 6) + (concreteSentRatio >= 0.7 ? 15 : concreteSentRatio * 20);
+  e1 -= Math.min(28, clicheCount * 5);
+  if (abstractDensityPer100 > 0.6) e1 -= 10;
+  const experienceScore = Math.round(Math.max(0, Math.min(100, e1)));
+
+  let e2 = 55 + Math.min(25, concreteSentRatio * 32) + (mattr40 >= 0.65 ? 12 : mattr40 * 15);
+  if (abstractDensityPer100 <= 0.45 && emptySloganFragments === 0) e2 += 8;
+  e2 -= Math.min(20, emptySloganFragments * 5 + clicheCount * 3);
+  if (sourceText && comparison && comparison.trigramOverlapPct > 28) e2 -= 12;
+  const expertiseScore = Math.round(Math.max(0, Math.min(100, e2)));
+
+  let aScore = 58 + Math.min(36, authSignals * 6) + (quotedPhraseCount >= 1 || parenAsideCount >= 1 ? 6 : 0);
+  aScore -= Math.min(36, vagueAttributionCount * 12);
+  const authorityScore = Math.round(Math.max(0, Math.min(100, aScore)));
+
+  let tScore = 75 + (trustNuanceSignals >= 2 ? 25 : trustNuanceSignals === 1 ? 15 : 0);
+  tScore -= Math.min(45, ymylHypeCount * 15);
+  if (sourceText && comparison && comparison.factRetentionPct < 95) {
+    tScore -= Math.min(30, (95 - comparison.factRetentionPct) * 1.5);
+  }
+  if (!seoHygiene.passed) tScore -= 60;
+  const trustScore = Math.round(Math.max(0, Math.min(100, tScore)));
+
+  let axisGoogleEeat = Math.round(0.22 * experienceScore + 0.23 * expertiseScore + 0.20 * authorityScore + 0.35 * trustScore);
+  if (!seoHygiene.passed) axisGoogleEeat = Math.min(axisGoogleEeat, 40);
+
+  // Axis 5: Google SEO Starter Guide & AI Overviews Readiness
+  const firstTwo = sentences.slice(0, 2).map((s) => s.text).join(' ');
+  const firstTwoLower = firstTwo.toLowerCase();
+  const hasFluffOpening = FLUFF_OPENING_PATTERNS_VI.some((pat) => pat.test(firstTwoLower));
+  const firstHasAnchor = sentences.slice(0, 2).some((s) => s.hasConcreteAnchor);
+  const firstHasKw = keywords.length ? keywords.some((kw) => firstTwoLower.includes(kw.toLowerCase())) : firstHasAnchor;
+
+  let answerFirstScore = 6;
+  let answerFirstPassed = false;
+  if (!hasFluffOpening && (firstHasAnchor || firstHasKw)) {
+    answerFirstScore = 25;
+    answerFirstPassed = true;
+  } else if (!hasFluffOpening) {
+    answerFirstScore = 15;
+  }
+
+  const h1List = headings.filter((h) => h.level === 1);
+  const h2List = headings.filter((h) => h.level === 2);
+  const h3Count = headings.filter((h) => h.level === 3).length;
+  const h1Text = h1List[0]?.text || '';
+  const h1Length = h1Text.length;
+  let skippedHeadingLevel = false;
+  for (let k = 1; k < headings.length; k++) {
+    if (headings[k].level - headings[k - 1].level > 1) skippedHeadingLevel = true;
+  }
+
+  let headingScore = 0;
+  if (totalWords < 160) {
+    headingScore = skippedHeadingLevel ? 18 : 25;
+  } else {
+    if (h1List.length === 1) {
+      headingScore += 9;
+      if (h1Length >= 20 && h1Length <= 95) headingScore += 4;
+    } else if (h1List.length > 1) {
+      headingScore += 4;
+    }
+    const neededH2 = totalWords >= 550 ? 3 : totalWords >= 260 ? 2 : 1;
+    if (h2List.length >= neededH2) headingScore += 10;
+    else if (h2List.length >= 1) headingScore += 6;
+    if (!skippedHeadingLevel) headingScore += 2;
+  }
+  headingScore = Math.min(25, headingScore);
+
+  const stuffedKeywords: string[] = [];
+  let primaryKwInH1 = false;
+  let primaryKwInIntro = false;
+  let kwScore = 25;
+  if (keywords.length && comparison?.keywords.length) {
+    const primaryKw = keywords[0].toLowerCase();
+    primaryKwInH1 = Boolean(h1Text && h1Text.toLowerCase().includes(primaryKw));
+    primaryKwInIntro = firstTwoLower.includes(primaryKw);
+    for (const kw of comparison.keywords) {
+      if (!kw.present) kwScore -= 12;
+      else if (kw.densityPct > 3.2) {
+        stuffedKeywords.push(kw.keyword);
+        kwScore -= 12;
+      }
+    }
+    if (!primaryKwInH1 && h1List.length >= 1) kwScore -= 4;
+    if (!primaryKwInIntro) kwScore -= 4;
+    kwScore = Math.max(0, Math.min(25, kwScore));
+  } else {
+    kwScore = repeatedTrigramsCount <= 2 ? 25 : Math.max(14, 25 - repeatedTrigramsCount * 2);
+  }
+
+  const wallOfTextCount = paraWordCounts.filter((wc) => wc > 170).length;
+  const citableParaCount = paraWordCounts.filter((wc, idxP) => wc <= 170 && paraHasAnchor[idxP]).length;
+  const citableParaRatioPct = Number(((citableParaCount / Math.max(paraWordCounts.length, 1)) * 100).toFixed(1));
+  const ragScore = Math.round(Math.max(0, Math.min(25, 25 * (citableParaRatioPct / 100) - Math.min(12, wallOfTextCount * 6))));
+
+  const axisSeoAiSearch = Math.round(Math.max(0, Math.min(100, answerFirstScore + headingScore + kwScore + ragScore)));
+
+  let humanScore = Math.round(
+    0.25 * axisQuetext + 0.22 * axisGptzero + 0.22 * axisTurnitin + 0.18 * axisGoogleEeat + 0.13 * axisSeoAiSearch
+  );
   if (!seoHygiene.passed) humanScore = Math.min(humanScore, 40);
 
   const worstWinRisk = windows.length ? Math.max(...windows.map((w) => w.riskPct)) : 0;
-  const avgWinRisk = windows.length ? windows.reduce((a, w) => a + w.riskPct, 0) / windows.length : 0;
+  const avgWinRisk = windows.length ? mean(windows.map((w) => w.riskPct)) : 0;
   const falseFlagRaw =
     (100 - axisQuetext) * 0.35 +
     (100 - axisGptzero) * 0.30 +
     (100 - axisTurnitin) * 0.35 +
-    0.20 * worstWinRisk +
+    0.2 * worstWinRisk +
     0.15 * avgWinRisk;
   const falseFlagRiskPct = Math.round(Math.max(0, Math.min(99, falseFlagRaw)));
 
   const highRiskSentences = sentences.filter((s) => s.riskLevel === 'HIGH').length;
   const mediumRiskSentences = sentences.filter((s) => s.riskLevel === 'MEDIUM').length;
 
+  const seoRecommendations: string[] = [];
+  if (hasFluffOpening || !answerFirstPassed) {
+    seoRecommendations.push(
+      'Mở bài Answer-First: bỏ câu dẫn vòng vo, gọi thẳng tên thực thể/từ khóa chính và trả lời câu hỏi cốt lõi ngay 2 câu đầu (40–70 từ).'
+    );
+  }
+  if (totalWords >= 160 && h1List.length !== 1) {
+    seoRecommendations.push('Cấu trúc Heading: đảm bảo có đúng 1 thẻ # H1 (35–75 ký tự) chứa từ khóa chính tự nhiên.');
+  }
+  if (totalWords >= 260 && h2List.length < (totalWords >= 550 ? 3 : 2)) {
+    seoRecommendations.push(
+      'Query Fan-Out (AI Overviews): bổ sung thêm các thẻ ## H2 rõ nghĩa trả lời từng câu hỏi con (vị trí, pháp lý, hạ tầng, rủi ro...).'
+    );
+  }
+  if (skippedHeadingLevel) {
+    seoRecommendations.push('Thứ tự Heading bị nhảy cấp (H1 → H3): sắp xếp lại đúng bậc H1 → H2 → H3.');
+  }
+  if (vagueAttributionCount > 0) {
+    seoRecommendations.push(
+      `Tăng Authoritativeness: thay ${vagueAttributionCount} cụm dẫn nguồn mơ hồ bằng tên cơ quan, pháp nhân hoặc tài liệu cụ thể.`
+    );
+  }
+  if (ymylHypeCount > 0) {
+    seoRecommendations.push(`Bảo vệ Trustworthiness YMYL: xóa ${ymylHypeCount} cụm cam kết phóng đại/clickbait.`);
+  }
+  if (trustNuanceSignals === 0) {
+    seoRecommendations.push(
+      'Tăng độ tin cậy 2 chiều (Trustworthiness): tách bạch thông tin đã duyệt vs đề xuất hoặc bổ sung rủi ro/lưu ý khách quan.'
+    );
+  }
+  if (stuffedKeywords.length > 0) {
+    seoRecommendations.push(`Chống Keyword Stuffing: giảm mật độ từ khóa (${stuffedKeywords.join(', ')}) xuống ≤ 2.8%.`);
+  }
+  if (wallOfTextCount > 0) {
+    seoRecommendations.push(
+      `Tách ${wallOfTextCount} đoạn tường chữ (> 170 từ) thành khối 55–115 từ để dễ đọc trên mobile và dễ trích dẫn trên AI Overviews.`
+    );
+  }
+  seoRecommendations.push(
+    'Hậu kiểm Who–How–Why & Provenance khi đăng web: gắn Author Bio người thật, ảnh thực địa thật (tránh ảnh AI tạo giả hiện trường), Schema Article/FAQPage và theo dõi trên Google Search Console.'
+  );
+
   const gateFailures: string[] = [];
   if (!seoHygiene.passed) gateFailures.push('Google SEO Hygiene FAIL (ký tự ẩn hoặc homoglyph)');
-  if (humanScore < 95) gateFailures.push(`Human Score = ${humanScore} < 95`);
-  if (falseFlagRiskPct > 12) gateFailures.push(`Nguy cơ báo oan AI = ${falseFlagRiskPct}% > 12%`);
+  if (humanScore < 92) gateFailures.push(`Tổng điểm 5 trục=${humanScore} < 92`);
+  if (falseFlagRiskPct > 12) gateFailures.push(`Nguy cơ báo oan AI=${falseFlagRiskPct}% > 12%`);
   if (clicheCount > 0) gateFailures.push(`Còn ${clicheCount} cụm AI / giọng răn dạy`);
   if (rhetoricalQuestionCount > 0) gateFailures.push(`Còn ${rhetoricalQuestionCount} câu hỏi tu từ`);
   if (emptySloganFragments > 0) gateFailures.push(`Còn ${emptySloganFragments} câu châm ngôn rỗng`);
   if (bowtieWrapupCount > 0) gateFailures.push(`Còn ${bowtieWrapupCount} câu chốt thắt nơ (bow-tie)`);
-  if (echoPairCount > 0) gateFailures.push(`Còn ${echoPairCount} cặp câu lặp ý liền kề`);
-  if (paraSentUniformTrapped)
-    gateFailures.push(`Độ dài đoạn đều (${paraSentMin}–${paraSentMax} câu/đoạn); cần xen đoạn 1 câu & đoạn >=4 câu`);
+  if (echoPairCount > 0) gateFailures.push(`Còn ${echoPairCount} cặp câu lặp ý liền kề (echo)`);
+  if (paraSentUniformTrapped) gateFailures.push(`Độ dài đoạn quá đều (${paraSentMin}–${paraSentMax} câu/đoạn)`);
   if (weakSpotWindows.length > 0) gateFailures.push(`Còn ${weakSpotWindows.length} vùng điểm yếu trượt (Weak-Spot)`);
-  if (monotoneRuns.length > 0) gateFailures.push(`Còn ${monotoneRuns.length} chuỗi câu đều nhịp`);
+  if (monotoneRuns.length > 0) gateFailures.push(`Còn ${monotoneRuns.length} chuỗi câu dài đều nhau`);
   if (highRiskSentences > 0) gateFailures.push(`Còn ${highRiskSentences} câu rủi ro HIGH`);
+  if (vagueAttributionCount > 0) gateFailures.push(`[E-E-A-T] Còn ${vagueAttributionCount} cụm dẫn nguồn mơ hồ`);
+  if (ymylHypeCount > 0) gateFailures.push(`[E-E-A-T Trust] Còn ${ymylHypeCount} cụm cam kết phóng đại YMYL`);
+  if (stuffedKeywords.length > 0) gateFailures.push(`[Google Spam] Nhồi nhét từ khóa (> 3.2%): ${stuffedKeywords.join(', ')}`);
+  if (axisGoogleEeat < 82) gateFailures.push(`Trục 4 Google E-E-A-T=${axisGoogleEeat}/100 < 82`);
+  if (axisSeoAiSearch < 80) gateFailures.push(`Trục 5 SEO & AI Overviews=${axisSeoAiSearch}/100 < 80`);
   if (sourceText && comparison) {
-    if (comparison.factRetentionPct < 95) gateFailures.push(`Giữ số liệu/thực thể = ${comparison.factRetentionPct}% < 95%`);
-    if (comparison.trigramOverlapPct > 20) gateFailures.push(`Trùng 3-gram bản gốc = ${comparison.trigramOverlapPct}% > 20%`);
+    if (comparison.factRetentionPct < 95) gateFailures.push(`Giữ số liệu/thực thể=${comparison.factRetentionPct}% < 95%`);
+    if (comparison.trigramOverlapPct > 22) gateFailures.push(`Trùng 3-gram bản gốc=${comparison.trigramOverlapPct}% > 22%`);
     if (comparison.keywordRetentionPct < 100) gateFailures.push(`Thiếu từ khóa SEO (${comparison.keywordRetentionPct}%)`);
   }
 
   return {
-    version: '3.0-self-contained-4axis',
+    version: '4.0-5axis-eeat-ai-seo',
     overallStatus: gateFailures.length === 0 ? 'PASS' : 'FAIL',
     humanScore,
     estimatedAiRiskPct: 100 - humanScore,
@@ -851,8 +1078,37 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
       quetextFactDirectness: axisQuetext,
       gptzeroBurstinessRhythm: axisGptzero,
       turnitinAntiEchoEntropy: axisTurnitin,
-      googleSeoEeatHygiene: axisGoogleSeo,
+      googleEeatTrust: axisGoogleEeat,
+      googleSeoAiSearch: axisSeoAiSearch,
+      googleSeoEeatHygiene: axisGoogleEeat,
     },
+    eeatBreakdown: {
+      experience: experienceScore,
+      expertise: expertiseScore,
+      authoritativeness: authorityScore,
+      trustworthiness: trustScore,
+      experienceSignals: expSignals,
+      authoritySignals: authSignals,
+      trustNuanceSignals,
+      vagueAttributionCount,
+      ymylHypeCount,
+    },
+    seoAiSearch: {
+      answerFirstPassed,
+      hasFluffOpening,
+      h1Count: h1List.length,
+      h2Count: h2List.length,
+      h3Count,
+      h1Length,
+      skippedHeadingLevel,
+      primaryKwInH1,
+      primaryKwInIntro,
+      keywordStuffing: stuffedKeywords.length > 0,
+      stuffedKeywords,
+      wallOfTextCount,
+      citableParaRatioPct,
+    },
+    seoRecommendations,
     gateFailures,
     summary: {
       totalWords,
@@ -874,6 +1130,8 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
       mediumRiskSentences,
       emDashCount,
       boldColonBullets,
+      vagueAttributionCount,
+      ymylHypeCount,
     },
     seoHygiene,
     burstiness: {
@@ -902,6 +1160,12 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
     windows,
     weakSpotWindows,
     comparison,
-    sentences: sentences.map(({ posInPara: _a, paraLenSents: _b, isParaLast: _c, contentWords: _d, ...rest }) => rest),
+    sentences: sentences.map(({ posInPara, paraLenSents, isParaLast, contentWords, ...rest }) => {
+      void posInPara;
+      void paraLenSents;
+      void isParaLast;
+      void contentWords;
+      return rest;
+    }),
   };
 }

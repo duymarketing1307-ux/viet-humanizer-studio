@@ -167,13 +167,15 @@ export default function App() {
   const handleAuditOnly = () => {
     const target = editedOutput.trim() ? editedOutput : sourceText;
     if (!target.trim()) {
-      setErrorMsg('Vui lòng dán nội dung vào ô bên trái trước khi kiểm tra 4 trục.');
+      setErrorMsg('Vui lòng dán nội dung vào ô bên trái trước khi kiểm tra 5 trục.');
       return;
     }
     setErrorMsg(null);
     const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList);
     setManualAudit(report);
-    showToast(`Đã chấm xong 4 trục cục bộ: ${report.humanScore}/100 (Nguy cơ báo oan ${report.falseFlagRiskPct}%)`);
+    showToast(
+      `Đã chấm xong 5 trục: ${report.humanScore}/100 · E-E-A-T ${report.axes.googleEeatTrust} · Báo oan ${report.falseFlagRiskPct}%`
+    );
   };
 
   const handleHumanize = async () => {
@@ -235,7 +237,7 @@ export default function App() {
   const displayFf = activeAudit?.falseFlagRiskPct ?? 0;
   const arcTotal = 282.74;
   const arcFill = Number(((arcTotal * displayScore) / 100).toFixed(2));
-  const gaugeColor = displayScore >= 95 ? '#10B981' : displayScore >= 80 ? '#F59E0B' : '#EF4444';
+  const gaugeColor = displayScore >= 92 ? '#10B981' : displayScore >= 78 ? '#F59E0B' : '#EF4444';
   const ffClass = displayFf <= 12 ? 'ff-ok' : displayFf <= 25 ? 'ff-warn' : 'ff-bad';
 
   return (
@@ -246,10 +248,10 @@ export default function App() {
           <img src="/favicon.svg" alt="Viet Humanizer Studio" />
           <div>
             <div className="brand-title">
-              Viet Humanizer Studio <span className="ver-pill">v3.1 · 4-Axis Closed Loop</span>
+              Viet Humanizer Studio <span className="ver-pill">v4.0 · 5-Axis Zero-AI &amp; E-E-A-T</span>
             </div>
             <div className="brand-sub">
-              Khử mùi AI ChatGPT/Gemini chuẩn người thật · Bảo toàn 100% số liệu &amp; Google SEO
+              Khử mùi AI 100% người viết · Chuẩn Google E-E-A-T, People-First &amp; AI Overviews
             </div>
           </div>
         </div>
@@ -272,11 +274,11 @@ export default function App() {
       {/* Hero */}
       <section className="hero">
         <h1>
-          Tự nhiên hóa văn bản AI chuẩn <span className="hero-highlight">0% AI &amp; Google E-E-A-T</span>
+          Tự nhiên hóa <span className="hero-highlight">0% AI &amp; Chuẩn SEO Google E-E-A-T</span>
         </h1>
         <p>
-          Bóc tách Fact-Sheet cách ly → Viết mới theo giọng thực địa → Tự kiểm định 4 trục cục bộ (Quetext · GPTZero ·
-          Turnitin · Google SEO) → Phản biện độc lập bằng AI Critic ngay trên trình duyệt.
+          Bóc tách Fact-Sheet &amp; Query Fan-Out → Viết mới cách ly Answer-First → Tự kiểm định 5 trục cục bộ (Quetext ·
+          GPTZero · Turnitin · Google E-E-A-T · AI Overviews) → Phản biện độc lập bằng AI Critic ngay trên trình duyệt.
         </p>
       </section>
 
@@ -315,10 +317,10 @@ export default function App() {
 
         <div className="action-group">
           <button type="button" className="btn btn-secondary" onClick={handleAuditOnly} disabled={isRunning}>
-            <ScanSearch size={16} /> Chấm điểm 4 trục
+            <ScanSearch size={16} /> Chấm điểm 5 trục
           </button>
           <button type="button" className="btn btn-primary" onClick={handleHumanize} disabled={isRunning}>
-            <Wand2 size={16} /> {isRunning ? 'Đang xử lý 6 pha...' : 'Humanize 0% AI'}
+            <Wand2 size={16} /> {isRunning ? 'Đang xử lý 5 pha...' : 'Humanize 0% AI'}
           </button>
         </div>
       </section>
@@ -386,7 +388,7 @@ export default function App() {
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">
-              <ShieldCheck size={17} color="#10b981" /> Kết quả &amp; Kiểm định 4 trục cục bộ
+              <ShieldCheck size={17} color="#10b981" /> Kết quả &amp; Kiểm định 5 trục cục bộ (v4.0)
             </div>
             {result && (
               <span className="meta-pill">
@@ -438,7 +440,7 @@ export default function App() {
                   <div style={{ fontSize: 12, color: '#64748b' }}>
                     {activeAudit.overallStatus === 'PASS' ? (
                       <span style={{ color: '#059669', fontWeight: 700 }}>
-                        ✓ ĐẠT CHUẨN XUẤT BẢN (0 ký tự ẩn · 0 cụm mùi AI · 0 Weak-Spot)
+                        ✓ ĐẠT CHUẨN XUẤT BẢN v4.0 (0% AI · Chuẩn Google E-E-A-T &amp; AI Overviews)
                       </span>
                     ) : (
                       <span style={{ color: '#b45309', fontWeight: 600 }}>
@@ -451,14 +453,25 @@ export default function App() {
 
               <div className="axes-grid">
                 {[
-                  { name: 'Trực diện & Dữ kiện', sub: 'Chuẩn Quetext', val: activeAudit.axes.quetextFactDirectness },
-                  { name: 'Nhịp câu & Đoạn đa tầng', sub: 'Chuẩn GPTZero', val: activeAudit.axes.gptzeroBurstinessRhythm },
-                  { name: 'Chống Lặp & Entropy', sub: 'Chuẩn Turnitin', val: activeAudit.axes.turnitinAntiEchoEntropy },
-                  { name: 'An toàn SEO & E-E-A-T', sub: 'Chuẩn Google', val: activeAudit.axes.googleSeoEeatHygiene },
+                  { name: '1. Trực diện & Dữ kiện', sub: 'Chuẩn Quetext (Zero-AI)', val: activeAudit.axes.quetextFactDirectness, wide: false },
+                  { name: '2. Nhịp câu & Đoạn đa tầng', sub: 'Chuẩn GPTZero (Zero-AI)', val: activeAudit.axes.gptzeroBurstinessRhythm, wide: false },
+                  { name: '3. Chống Lặp & Entropy', sub: 'Chuẩn Turnitin (Zero-AI)', val: activeAudit.axes.turnitinAntiEchoEntropy, wide: false },
+                  {
+                    name: '4. Tín hiệu Người thật E-E-A-T',
+                    sub: `Google Raters (E1=${activeAudit.eeatBreakdown.experience} · E2=${activeAudit.eeatBreakdown.expertise} · A=${activeAudit.eeatBreakdown.authoritativeness} · T=${activeAudit.eeatBreakdown.trustworthiness})`,
+                    val: activeAudit.axes.googleEeatTrust,
+                    wide: false,
+                  },
+                  {
+                    name: '5. Cấu trúc SEO & AI Overviews',
+                    sub: `Answer-First: ${activeAudit.seoAiSearch.answerFirstPassed ? 'ĐẠT' : 'Chưa đạt'} · H1=${activeAudit.seoAiSearch.h1Count} / H2=${activeAudit.seoAiSearch.h2Count} · Trích dẫn RAG ${activeAudit.seoAiSearch.citableParaRatioPct}%`,
+                    val: activeAudit.axes.googleSeoAiSearch,
+                    wide: true,
+                  },
                 ].map((ax) => {
-                  const col = ax.val >= 92 ? '#10B981' : ax.val >= 78 ? '#F59E0B' : '#EF4444';
+                  const col = ax.val >= 88 ? '#10B981' : ax.val >= 75 ? '#F59E0B' : '#EF4444';
                   return (
-                    <div key={ax.name} className="axis-card">
+                    <div key={ax.name} className={`axis-card ${ax.wide ? 'axis-card-wide' : ''}`}>
                       <div className="ax-top">
                         <div>
                           <div className="ax-name">{ax.name}</div>
@@ -478,7 +491,7 @@ export default function App() {
             </>
           ) : (
             <div style={{ padding: '18px 12px', color: '#64748b', fontSize: 13.5, background: '#f8fafc', borderRadius: 12, marginBottom: 12 }}>
-              Dán bài viết bên trái rồi bấm <strong>“Humanize 0% AI”</strong> (hoặc bấm <strong>“Chấm điểm 4 trục”</strong> để kiểm tra miễn phí ngay tức thì).
+              Dán bài viết bên trái rồi bấm <strong>“Humanize 0% AI”</strong> (hoặc bấm <strong>“Chấm điểm 5 trục”</strong> để kiểm tra miễn phí 0% AI + Google E-E-A-T ngay tức thì).
             </div>
           )}
 
@@ -532,6 +545,119 @@ export default function App() {
       {/* Deep Diagnostics Section */}
       {activeAudit && (
         <section className="diag-section">
+          {/* NEW v4.0 Panel: Google E-E-A-T 4-Pillar + AI Overviews & Who-How-Why */}
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Chẩn đoán Google E-E-A-T &amp; Tối ưu AI Overviews (Search Central)</div>
+              <span className="meta-pill">
+                E-E-A-T {activeAudit.axes.googleEeatTrust}/100 · SEO AI Search {activeAudit.axes.googleSeoAiSearch}/100
+              </span>
+            </div>
+
+            <div className="eeat-grid">
+              {[
+                {
+                  letter: 'E1',
+                  title: 'Experience (Trải nghiệm)',
+                  val: activeAudit.eeatBreakdown.experience,
+                  sub: `${activeAudit.eeatBreakdown.experienceSignals} mỏ neo thực địa / quan sát thật`,
+                },
+                {
+                  letter: 'E2',
+                  title: 'Expertise (Chuyên môn)',
+                  val: activeAudit.eeatBreakdown.expertise,
+                  sub: `${activeAudit.summary.concreteSentenceRatioPct}% câu dữ kiện · MATTR ${activeAudit.lexical.mattr40}`,
+                },
+                {
+                  letter: 'A',
+                  title: 'Authoritativeness (Thẩm quyền)',
+                  val: activeAudit.eeatBreakdown.authoritativeness,
+                  sub: `${activeAudit.eeatBreakdown.authoritySignals} dẫn nguồn rõ · ${activeAudit.eeatBreakdown.vagueAttributionCount} nguồn mơ hồ`,
+                },
+                {
+                  letter: 'T',
+                  title: 'Trustworthiness (Độ tin cậy)',
+                  val: activeAudit.eeatBreakdown.trustworthiness,
+                  sub: `${activeAudit.eeatBreakdown.trustNuanceSignals} ranh giới 2 chiều · ${activeAudit.eeatBreakdown.ymylHypeCount} hype YMYL`,
+                },
+              ].map((item) => {
+                const col = item.val >= 85 ? '#10B981' : item.val >= 70 ? '#F59E0B' : '#EF4444';
+                return (
+                  <div key={item.letter} className="eeat-card">
+                    <div className="eeat-head">
+                      <span className="eeat-letter">{item.letter}</span>
+                      <span className="eeat-score" style={{ color: col }}>
+                        {item.val}
+                      </span>
+                    </div>
+                    <div className="eeat-title">{item.title}</div>
+                    <div className="eeat-sub">{item.sub}</div>
+                    <div className="ax-track">
+                      <div className="ax-fill" style={{ width: `${item.val}%`, background: col }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="seo-chip-row">
+              <span className={`seo-chip ${activeAudit.seoAiSearch.answerFirstPassed ? 'seo-ok' : 'seo-warn'}`}>
+                {activeAudit.seoAiSearch.answerFirstPassed ? '✓' : '!'} Mở bài Answer-First:{' '}
+                {activeAudit.seoAiSearch.answerFirstPassed
+                  ? 'Trực diện'
+                  : activeAudit.seoAiSearch.hasFluffOpening
+                    ? 'Đang vòng vo câu giờ'
+                    : 'Thiếu dữ kiện đầu bài'}
+              </span>
+              <span
+                className={`seo-chip ${
+                  activeAudit.seoAiSearch.h1Count === 1 && !activeAudit.seoAiSearch.skippedHeadingLevel
+                    ? 'seo-ok'
+                    : 'seo-warn'
+                }`}
+              >
+                Heading: H1={activeAudit.seoAiSearch.h1Count} · H2={activeAudit.seoAiSearch.h2Count} · H3=
+                {activeAudit.seoAiSearch.h3Count}
+              </span>
+              <span className={`seo-chip ${activeAudit.seoAiSearch.keywordStuffing ? 'seo-bad' : 'seo-ok'}`}>
+                {activeAudit.seoAiSearch.keywordStuffing
+                  ? `✗ Nhồi từ khóa (>3.2%): ${activeAudit.seoAiSearch.stuffedKeywords.join(', ')}`
+                  : '✓ Mật độ từ khóa tự nhiên'}
+              </span>
+              <span
+                className={`seo-chip ${
+                  activeAudit.seoAiSearch.citableParaRatioPct >= 80 && activeAudit.seoAiSearch.wallOfTextCount === 0
+                    ? 'seo-ok'
+                    : 'seo-warn'
+                }`}
+              >
+                AI Overviews (RAG): {activeAudit.seoAiSearch.citableParaRatioPct}% đoạn dễ trích dẫn ·{' '}
+                {activeAudit.seoAiSearch.wallOfTextCount} tường chữ
+              </span>
+              <span
+                className={`seo-chip ${
+                  activeAudit.eeatBreakdown.vagueAttributionCount === 0 && activeAudit.eeatBreakdown.ymylHypeCount === 0
+                    ? 'seo-ok'
+                    : 'seo-bad'
+                }`}
+              >
+                {activeAudit.eeatBreakdown.vagueAttributionCount} nguồn mơ hồ · {activeAudit.eeatBreakdown.ymylHypeCount}{' '}
+                clickbait YMYL
+              </span>
+            </div>
+
+            {activeAudit.seoRecommendations.length > 0 && (
+              <div>
+                <div className="field-label">Khuyến nghị tối ưu SEO Google &amp; Hậu kiểm Who–How–Why</div>
+                <ul className="rec-list">
+                  {activeAudit.seoRecommendations.map((rec, i) => (
+                    <li key={i}>{rec}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
           <div className="panel">
             <div className="panel-head">
               <div className="panel-title">Bản đồ Điểm yếu Cửa sổ Trượt &amp; Chỉ số Chuyên sâu</div>

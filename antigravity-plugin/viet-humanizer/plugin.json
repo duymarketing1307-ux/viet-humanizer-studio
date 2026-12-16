@@ -1,12 +1,12 @@
 {
   "name": "viet-humanizer",
   "displayName": "Viet Humanizer Studio",
-  "version": "3.0.0",
-  "description": "Hệ thống khép kín v3.0 tự nhiên hóa bài AI (ChatGPT, Gemini) sang tiếng Việt chuẩn người thật mục tiêu 0% AI & nguy cơ báo oan <= 12% cho SEO và BĐS — gồm bộ đo 4 trục cục bộ (Quetext · GPTZero · Turnitin/Originality · Google E-E-A-T), máy quét điểm yếu cửa sổ trượt (Weak-Spot), viết mới cách ly qua humanizer-editor và phản biện độc lập qua ai-critic, hoàn toàn tự chủ không cần kiểm tra nền tảng thứ 3.",
+  "version": "4.0.0",
+  "description": "Hệ thống khép kín v4.0 tự nhiên hóa bài AI (ChatGPT, Gemini) sang tiếng Việt chuẩn 0% AI & 100% người viết đạt chuẩn Google E-E-A-T / AI Overviews — gồm bộ đo 5 trục cục bộ (Quetext · GPTZero · Turnitin · Google E-E-A-T · SEO & AI Search), phân rã 4 trụ E-E-A-T, máy quét Weak-Spot trượt, viết mới cách ly qua humanizer-editor và phản biện độc lập qua ai-critic.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Humanize bài này theo giọng bds-thuc-dia v3.0 chuẩn 0% AI, giữ từ khóa chính",
-    "Viết lại bài SEO này theo quy trình khép kín 4 trục v3.0 và xuất Scorecard",
-    "Quét điểm yếu Weak-Spot, câu chốt thắt nơ và nguy cơ bị báo oan AI của bài này"
+    "Humanize bài này theo giọng bds-thuc-dia v4.0 chuẩn 0% AI & Google E-E-A-T, giữ từ khóa chính",
+    "Kiểm tra 5 trục (độ tự nhiên 0% AI + E-E-A-T + chuẩn SEO AI Overviews) cho bài viết này",
+    "Viết lại bài SEO này theo quy trình khép kín 5 trục v4.0, mở bài Answer-First và xuất Scorecard"
   ]
 }

@@ -1,6 +1,6 @@
-# Viet Humanizer Studio v3.1 — Web App (`.pages.dev`) + Antigravity Plugin v3.0
+# Viet Humanizer Studio v4.0 — Web App (`.pages.dev`) + Antigravity Plugin v4.0
 
-Hệ thống khép kín **4 trục kiểm định cục bộ** (Quetext · GPTZero · Turnitin/Originality · Google SEO E-E-A-T) giúp đội ngũ content chuyển đổi bản nháp AI (ChatGPT, Gemini) sang tiếng Việt chuẩn người thật, bảo toàn 100% số liệu & pháp lý, giảm nguy cơ báo oan AI xuống mức tối thiểu.
+Hệ thống khép kín **5 trục kiểm định cục bộ** (**Quetext · GPTZero · Turnitin · Google E-E-A-T · SEO & AI Overviews**) giúp đội ngũ content kiểm tra độ tự nhiên, phát hiện lỗi AI/SEO và viết lại bản nháp ChatGPT/Gemini sang tiếng Việt **0% AI / 100% người viết chuẩn Google Search Central**.
 
 - **Web App live:** https://viet-humanizer-studio.pages.dev
 - **Kho mã nguồn:** https://github.com/duymarketing1307-ux/viet-humanizer-studio
@@ -11,10 +11,10 @@ Hệ thống khép kín **4 trục kiểm định cục bộ** (Quetext · GPTZe
 
 | Thư mục / Tệp | Chức năng |
 |---|---|
-| `src/` | Giao diện React 19 + TypeScript + bộ đo 4 trục cục bộ (chạy trực tiếp trên trình duyệt) |
+| `src/` | Giao diện React 19 + TypeScript + bộ đo **5 trục cục bộ** (0% AI + phân rã 4 trụ E-E-A-T + Answer-First & AI Overviews Readiness) |
 | `functions/api/` | Cloudflare Pages Functions (`/api/status`, `/api/models`, `/api/llm`) tự quét model Gemini 4 / 3.x và tối ưu `thinkingLevel: MINIMAL` + failover tự động |
 | `relay-worker/` | Cloudflare Worker nội bộ (`viet-humanizer-relay`, ghim vùng `gcp:us-central1`) giúp gọi Google Gemini API ổn định từ Việt Nam, chấm dứt lỗi `400 User location is not supported` |
-| `antigravity-plugin/` | Trọn bộ **Antigravity Plugin `viet-humanizer` v3.0.0** kèm bộ cài 1-click cho Windows (`CAI_DAT_WINDOWS.bat`) và macOS/Linux (`cai_dat_macos_linux.command`) |
+| `antigravity-plugin/` | Trọn bộ **Antigravity Plugin `viet-humanizer` v4.0.0** (5 trục + cẩm nang Google E-E-A-T) kèm bộ cài 1-click Windows/macOS |
 | `.github/workflows/` | GitHub Actions tự động build & deploy lên Cloudflare Pages mỗi khi push lên nhánh `main` (F5 là có bản mới) |
 
 ---

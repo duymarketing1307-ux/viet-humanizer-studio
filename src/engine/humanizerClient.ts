@@ -89,11 +89,15 @@ function cleanMarkdownOutput(raw: string): string {
 
 function formatAuditIssuesForPrompt(audit: AuditReport): string {
   const lines: string[] = [
-    `Human Score hiện tại: ${audit.humanScore}/100 | Nguy cơ báo oan: ${audit.falseFlagRiskPct}% (mục tiêu <= 12%)`,
-    `4 Trục: Quetext=${audit.axes.quetextFactDirectness} | GPTZero=${audit.axes.gptzeroBurstinessRhythm} | Turnitin=${audit.axes.turnitinAntiEchoEntropy} | Google=${audit.axes.googleSeoEeatHygiene}`,
+    `Tổng điểm 5 trục hiện tại: ${audit.humanScore}/100 | Nguy cơ báo oan AI: ${audit.falseFlagRiskPct}% (mục tiêu <= 12%)`,
+    `5 Trục: Quetext=${audit.axes.quetextFactDirectness} | GPTZero=${audit.axes.gptzeroBurstinessRhythm} | Turnitin=${audit.axes.turnitinAntiEchoEntropy} | Google E-E-A-T=${audit.axes.googleEeatTrust} (E1=${audit.eeatBreakdown.experience}, E2=${audit.eeatBreakdown.expertise}, A=${audit.eeatBreakdown.authoritativeness}, T=${audit.eeatBreakdown.trustworthiness}) | SEO & AI Overviews=${audit.axes.googleSeoAiSearch}`,
   ];
   if (audit.gateFailures.length) {
-    lines.push('CÁC LỖI CHƯA ĐẠT GATE:\n- ' + audit.gateFailures.join('\n- '));
+    lines.push('CÁC LỖI CHƯA ĐẠT GATE v4.0:\n- ' + audit.gateFailures.join('\n- '));
+  }
+  const seoFixes = audit.seoRecommendations.filter((r) => !r.startsWith('Hậu kiểm Who–How–Why'));
+  if (seoFixes.length) {
+    lines.push('CẦN TỐI ƯU GOOGLE E-E-A-T & SEO AI OVERVIEWS:\n- ' + seoFixes.join('\n- '));
   }
   if (audit.weakSpotWindows.length) {
     lines.push(
@@ -138,31 +142,32 @@ export async function runHumanizerPipeline(params: {
   const profile = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
   const kwText = keywords.length ? keywords.join(', ') : '(tự động trích từ tiêu đề/chủ đề chính)';
 
-  // PHA 0: Audit gốc
+  // PHA 0: Audit gốc 5 trục
   onProgress({
     phase: 'audit',
-    label: 'Pha 0/5 — Audit 4 trục bản gốc',
-    detail: 'Đang đo điểm AI nền, Burstiness, cụm sáo rỗng và khóa danh sách số liệu/thực thể...',
+    label: 'Pha 0/5 — Audit 5 trục (Zero-AI + Google E-E-A-T)',
+    detail: 'Đang đo điểm AI nền, Burstiness, 4 trụ E-E-A-T, cấu trúc SEO/AI Overviews và khóa số liệu...',
     percent: 12,
   });
   const beforeAudit = analyzeText(sourceText, undefined, keywords);
 
-  // PHA 1: Bóc Fact-Sheet cách ly (Phá hủy bộ xương câu của AI gốc)
+  // PHA 1: Bóc Fact-Sheet cách ly + Bản đồ Query Fan-Out
   onProgress({
     phase: 'factsheet',
-    label: 'Pha 1/5 — Bóc Fact-Sheet & Khóa sự kiện',
-    detail: 'Đang tách sạch sự kiện, con số, địa danh, pháp lý thành dữ liệu thô (xóa cấu trúc câu AI gốc)...',
+    label: 'Pha 1/5 — Bóc Fact-Sheet & Bản đồ Search Intent',
+    detail: 'Đang tách sạch sự kiện, ranh giới pháp lý, câu trả lời Answer-First & dàn ý H2 khớp Query Fan-Out...',
     percent: 28,
   });
 
   const factSheetSystem =
-    'Bạn là Chuyên gia Bóc tách Dữ liệu & Khóa Sự thật. Nhiệm vụ của bạn là bóc toàn bộ dữ kiện của văn bản đầu vào thành bảng Fact-Sheet thô ngắn gọn (dạng gạch đầu dòng mảnh sự kiện 3–10 từ/ý). TUYỆT ĐỐI KHÔNG chép lại câu văn hoàn chỉnh của bản gốc, KHÔNG giữ từ nối AI, KHÔNG bịa thêm bất kỳ số liệu hay sự kiện nào ngoài bản gốc.';
+    'Bạn là Chuyên gia Bóc tách Dữ liệu & Chiến lược Content SEO Google (E-E-A-T). Nhiệm vụ của bạn là bóc toàn bộ dữ kiện của văn bản đầu vào thành bảng Fact-Sheet thô ngắn gọn (mảnh sự kiện 3–10 từ/ý). TUYỆT ĐỐI KHÔNG chép lại câu văn hoàn chỉnh của bản gốc, KHÔNG giữ từ nối AI, KHÔNG bịa thêm số liệu hay sự kiện ngoài bản gốc.';
 
-  const factSheetUser = `Hãy bóc tách văn bản sau thành bảng FACT_SHEET gồm 4 mục:
+  const factSheetUser = `Hãy bóc tách văn bản sau thành bảng FACT_SHEET gồm 5 mục:
 1. VOICE_AND_LENGTH: Giọng mục tiêu "${profile.name}", khoảng số từ mục tiêu ~${beforeAudit.summary.totalWords} từ (±12%).
-2. PROTECTED_FACTS: Liệt kê ĐẦY ĐỦ 100% mọi con số, diện tích, địa chỉ, tên đường, phường/quận, ngày/năm, tên dự án, pháp nhân, nguồn trích dẫn và ranh giới pháp lý (chưa duyệt vs đã duyệt).
+2. PROTECTED_FACTS: Liệt kê ĐẦY ĐỦ 100% mọi con số, diện tích, địa chỉ, tên đường, phường/quận, ngày/năm, tên dự án, pháp nhân, nguồn trích dẫn và ranh giới pháp lý (tách rõ phần đã phê duyệt vs đề xuất/chưa chính thức và mọi rủi ro/lưu ý có trong bài).
 3. SEO_KEYWORDS: ${kwText}
-4. RAW_FACTS_BY_ANGLE: Chia toàn bộ ý chính thành các mảnh dữ kiện ngắn theo mạch thực địa (bỏ sạch các câu mở bài sáo rỗng, câu hỏi tu từ, khung Thứ nhất/Thứ hai/Thứ ba/Thứ tư và câu kết tổng kết).
+4. SEARCH_INTENT_AND_HEADINGS: Gợi ý 1 thẻ H1 (35–75 ký tự, chứa từ khóa chính, không clickbait), câu trả lời trực diện cho 2 câu mở bài Answer-First, và 2–4 thẻ H2 bám sát các câu hỏi con (Query Fan-Out) của người tìm kiếm.
+5. RAW_FACTS_BY_ANGLE: Chia toàn bộ ý chính thành các mảnh dữ kiện ngắn theo mạch thực địa (bỏ sạch mở bài vòng vo, câu hỏi tu từ, khung Thứ nhất..Thứ tư, dẫn nguồn mơ hồ và câu kết tổng kết).
 
 VĂN BẢN GỐC:
 """
@@ -174,28 +179,33 @@ ${sourceText}
   // PHA 2: Viết mới cách ly hoàn toàn (Blind Rewrite từ Fact-Sheet — KHÔNG thấy sourceText!)
   onProgress({
     phase: 'draft',
-    label: 'Pha 2/5 — Viết mới cách ly (Blind Rewrite)',
-    detail: `Đang viết mới hoàn toàn theo giọng "${profile.name}" từ Fact-Sheet (cách ly 100% khỏi câu chữ AI gốc)...`,
+    label: 'Pha 2/5 — Viết mới cách ly 0% AI + Chuẩn Google E-E-A-T',
+    detail: `Đang viết mới hoàn toàn theo giọng "${profile.name}" từ Fact-Sheet (Answer-First + 10 Luật Thép v4.0)...`,
     percent: 50,
   });
 
-  const editorSystem = `Bạn là Biên tập viên Khử mùi AI v3.0 viết tiếng Việt chuẩn người thật.
+  const editorSystem = `Bạn là Biên tập viên Khử mùi AI & Chuyên gia Content SEO Google E-E-A-T v4.0 viết tiếng Việt 100% người thật.
 ${profile.promptRule}
 
-8 LUẬT THÉP BẮT BUỘC (VI PHẠM SẼ BỊ TỪ CHỐI):
+10 LUẬT THÉP BẮT BUỘC (VỪA 0% AI VỪA CHUẨN GOOGLE E-E-A-T & AI OVERVIEWS):
 1. CHỦ THỂ CỤ THỂ + ĐỘNG TỪ TRỰC DIỆN: Đặt cơ quan, doanh nghiệp, địa điểm, hồ sơ làm chủ ngữ + động từ hành động mạnh (cấp phép, phê duyệt, góp vốn, niêm yết, đề xuất...).
 2. CẤM GIỌNG AI RĂN DẠY / COPYWRITER: Cấm tuyệt đối "bạn cần", "nhà đầu tư cần/nên", "người mua cần/nên", "đừng tin lời đồn", "khoan vội bàn", "dân làm nghề", câu hỏi tu từ (?), câu châm ngôn 6-10 từ rỗng, khung "Thứ nhất.. Thứ tư.." hay "Đầu tiên.. Sau cùng..".
-3. CẤM TỪ SÁO RỖNG & DANH TỪ ĐỆM: Cấm "trong bối cảnh", "đáng chú ý", "hơn nữa", "bên cạnh đó", "không chỉ... mà còn...", "tóm lại", "nhìn chung", "vị trí đắc địa", "tọa lạc tại", "mở ra cơ hội"; cấm tối đa danh từ đệm kiểu LLM ("bài toán", "câu chuyện", "bước ngoặt", "biến số", "yếu tố", "khả năng", "vấn đề", "quá trình", "chốt chặn").
+3. CẤM TỪ SÁO RỖNG, DANH TỪ ĐỆM & NGUỒN MƠ HỒ: Cấm "trong bối cảnh", "đáng chú ý", "hơn nữa", "bên cạnh đó", "không chỉ... mà còn...", "tóm lại", "nhìn chung", "vị trí đắc địa", "tọa lạc tại", "mở ra cơ hội"; cấm danh từ đệm LLM ("bài toán", "câu chuyện", "bước ngoặt", "biến số", "yếu tố", "khả năng", "vấn đề", "quá trình"); CẤM dẫn nguồn mơ hồ ("theo các chuyên gia", "theo nhiều nguồn tin", "nhiều người cho rằng").
 4. TRIỆT TIÊU CÂU CHỐT THẮT NƠ (BOW-TIE) & LẶP Ý LIỀN KỀ: Tuyệt đối không kết đoạn bằng câu tóm lại ý vừa viết ("Đó là mốc...", "Diễn biến này...", "Điều này..."). Dừng đoạn ngay khi hết dữ kiện mới.
-5. NHỊP ĐOẠN ĐA TẦNG (CHỐNG BÁO OAN — RẤT QUAN TRỌNG):
-   - KHÔNG BAO GIỜ tách mọi câu thành từng đoạn 1 câu rời rạc!
-   - Phải gom các câu cùng ý thành đoạn dài 3–5 câu liền mạch (không xuống dòng giữa các câu trong cùng một đoạn), xen kẽ với đúng 1–2 đoạn ngắn 1 câu để nhấn ý.
-   - Ví dụ nhịp chuẩn cho bài ~400 từ (4–5 đoạn): Đoạn 1 gồm 3 câu liền nhau; Đoạn 2 gồm 4 câu liền nhau; Đoạn 3 gồm 1 câu nhấn mạnh dữ kiện; Đoạn 4 gồm 4 câu liền nhau.
-6. NHỊP CÂU BIẾN THIÊN MẠNH (BURSTINESS CV >= 0.36): Trong mỗi đoạn 3–5 câu, BẮT BUỘC trộn câu thông tin ngắn gọn (10–13 từ, chứa số liệu/địa danh thật) xen kẽ câu phân tích dài 25–35 từ, không để 3 câu liên tiếp dài bằng nhau.
-7. XOAY VÒNG 6 KIỂU MỞ CÂU TRONG TỪNG CỤM 6 CÂU: Luân phiên Thời gian (Năm 2008..., Tháng 10/2026...) / Địa điểm (Tại số 238..., Quanh khu đất...) / Điều kiện-Nguồn (Theo hồ sơ..., Nếu triển khai...) / Số liệu (Hơn 4,2 ha..., 8,2 ha...) / Chủ thể riêng (Vingroup..., Berjaya...) / Mệnh đề thường.
-8. DÀY DỮ KIỆN THẬT + NGOẶC ĐƠN/NGOẶC KÉP + BẢO TOÀN 100% SỐ LIỆU & TỪ KHÓA SEO: >= 75% số câu có mỏ neo thật (số, ngày/năm, địa danh, ngoặc kép "...", ngoặc đơn (...)). Cấm bullet "- **Tiêu đề:**" và cấm dấu gạch ngang dài "—" hoặc " – ". Giữ 100% mọi con số, ngày tháng, tên pháp nhân trong PROTECTED_FACTS.
+5. NHỊP ĐOẠN ĐA TẦNG & DỄ QUÉT CHO AI OVERVIEWS:
+   - KHÔNG BAO GIỜ tách mọi câu thành từng đoạn 1 câu rời rạc, và cũng không viết đoạn tường chữ > 165 từ.
+   - Gom các câu cùng ý thành đoạn dài 3–5 câu liền mạch (~55–115 từ, không xuống dòng giữa các câu trong cùng đoạn), xen kẽ với đúng 1–2 đoạn ngắn 1 câu để nhấn mạnh dữ kiện.
+6. NHỊP CÂU BIẾN THIÊN MẠNH (BURSTINESS CV >= 0.36): Trong mỗi đoạn 3–5 câu, trộn câu ngắn 10–13 từ (chứa số liệu/địa danh thật) xen kẽ câu phân tích dài 25–35 từ, không để 3 câu liên tiếp dài bằng nhau.
+7. XOAY VÒNG 6 KIỂU MỞ CÂU TRONG TỪNG CỤM 6 CÂU: Luân phiên Thời gian / Địa điểm / Điều kiện-Nguồn / Số liệu / Chủ thể riêng / Mệnh đề thường.
+8. TÍN HIỆU E-E-A-T & TRUNG THỰC 2 CHIỀU (TRUSTWORTHINESS): Ghi đích danh pháp nhân, cơ quan, mốc năm/tháng; tách bạch rõ hồ sơ đã duyệt vs đề xuất/chưa chính thức; giữ góc nhìn khách quan 2 chiều (nêu hạn chế/rủi ro/điều kiện có trong Fact-Sheet). CẤM tuyệt đối cam kết phóng đại YMYL ("chắc chắn sinh lời", "cam kết tăng giá", "không có rủi ro", "cơ hội ngàn năm có một", "sốt đất").
+9. MỞ BÀI ANSWER-FIRST & CẤU TRÚC H1 -> H2 CHUẨN QUERY FAN-OUT:
+   - Đúng 1 thẻ "# H1" (35–75 ký tự, chứa từ khóa chính tự nhiên, không clickbait).
+   - 2 câu mở đầu (~40–70 từ) đi thẳng vào tên thực thể/từ khóa và câu trả lời cốt lõi (CẤM mở bài "Trong bối cảnh...", "Thị trường hiện nay...", "Bạn đang tìm hiểu...").
+   - Chia các thẻ "## H2" rõ nghĩa trả lời từng câu hỏi con (vị trí, pháp lý, quy hoạch, hạ tầng, lưu ý...); không nhảy cấp H1 -> H3.
+   - Rải từ khóa chính tự nhiên (mật độ 0.5% – 2.8%, TUYỆT ĐỐI không nhồi nhét > 3.2%).
+10. DÀY DỮ KIỆN THẬT + NGOẶC ĐƠN/NGOẶC KÉP + BẢO TOÀN 100% SỐ LIỆU: >= 75% câu có mỏ neo thật, có ngoặc kép "..." hoặc ngoặc đơn (...). Cấm bullet "- **Tiêu đề:**" và cấm dấu gạch ngang dài "—" hoặc " – ". Giữ 100% con số, ngày tháng, tên pháp nhân trong PROTECTED_FACTS.
 
-Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (H1, H2, đoạn văn xuôi sạch), không kèm lời bình luận mở đầu hay kết thúc.`;
+Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các H2, đoạn văn xuôi sạch), không kèm lời bình luận mở đầu hay kết thúc.`;
 
   const editorUser = `Dựa CHỈ vào bảng FACT_SHEET dưới đây, hãy viết bài mới hoàn chỉnh (khoảng ${Math.max(120, beforeAudit.summary.totalWords)} từ, giữ nguyên 100% số liệu & từ khóa SEO: ${kwText}):
 
@@ -205,11 +215,11 @@ ${factSheet}`;
   let audit = analyzeText(draft, sourceText, keywords);
   let passesUsed = 1;
 
-  // PHA 3: Vòng lặp tự vá lỗi 4 trục (tối đa 3 vòng tự sửa nếu chưa PASS)
+  // PHA 3: Vòng lặp tự vá lỗi 5 trục (tối đa 3 vòng tự sửa nếu chưa PASS)
   for (let loop = 1; loop <= 3 && audit.overallStatus === 'FAIL'; loop++) {
     onProgress({
       phase: 'surgery',
-      label: `Pha 3/5 — Tự tinh chỉnh 4 trục (Vòng ${loop}/3)`,
+      label: `Pha 3/5 — Tự tinh chỉnh 5 trục (Vòng ${loop}/3)`,
       detail: `Đang sửa ${audit.gateFailures.length} điểm chưa đạt ngưỡng xanh (Score ${audit.humanScore}/100, False-Flag ${audit.falseFlagRiskPct}%)...`,
       percent: 58 + loop * 8,
     });
@@ -251,7 +261,7 @@ Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), khôn
   }
 
   // PHA 4: Phản biện độc lập (AI Critic)
-  let criticVerdict = 'PASS_4_AXIS_LOCAL';
+  let criticVerdict = 'PASS_5_AXIS_LOCAL';
   if (runCriticPass && audit.summary.totalWords >= 220) {
     onProgress({
       phase: 'critic',
@@ -260,16 +270,18 @@ Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), khôn
       percent: 84,
     });
 
-    const criticSystem = `Bạn là Kiểm duyệt viên Phản biện Khử AI (ai-critic v3.0). Chỉ đọc bản thảo và thống kê kỹ thuật để săn 5 lỗi tinh vi:
+    const criticSystem = `Bạn là Kiểm duyệt viên Phản biện Khử AI & Chuyên gia SEO Google E-E-A-T (ai-critic v4.0). Đọc mù bản thảo và chỉ số 5 trục để săn 7 lỗi tinh vi:
 1. Câu chốt "thắt nơ" cuối đoạn không mang dữ kiện mới.
 2. Lặp ý ngữ nghĩa giữa 2 câu kề nhau.
-3. Nhịp đoạn quá đều hoặc nhét câu ngắn lặp ý vào vị trí #2 một cách cơ học.
-4. Cụm dịch cứng từ tiếng Anh / sai kết hợp từ tiếng Việt / né từ đồng nghĩa thô.
+3. Nhịp đoạn quá đều hoặc có đoạn tường chữ > 165 từ.
+4. Cụm dịch cứng từ tiếng Anh / giọng máy tinh vi.
 5. Vùng trượt có mở câu lặp lại.
-Nếu sạch hoàn toàn, trả về đúng 1 dòng: APPROVED_ZERO_AI
+6. [Google E-E-A-T] Dẫn nguồn mơ hồ ("theo các chuyên gia"), PR 1 chiều/phóng đại YMYL, thiếu tách bạch pháp lý.
+7. [SEO & AI Overviews] Mở bài vòng vo không Answer-First, thiếu H1/H2 rõ nghĩa theo Query Fan-Out hoặc nhồi nhét từ khóa.
+Nếu sạch hoàn toàn, trả về đúng 1 dòng: APPROVED_ZERO_AI_EEAT
 Nếu còn lỗi đáng sửa, liệt kê ngắn gọn tối đa 5 điểm cần phẫu thuật (chỉ rõ đoạn nào, câu nào, sửa thế nào).`;
 
-    const criticInput = `CHỈ SỐ 4 TRỤC: ${JSON.stringify(audit.axes)} | False-Flag: ${audit.falseFlagRiskPct}% | Nhịp đoạn: ${audit.burstiness.paragraphSentCounts.join(', ')}
+    const criticInput = `CHỈ SỐ 5 TRỤC: ${JSON.stringify(audit.axes)} | E-E-A-T: ${JSON.stringify(audit.eeatBreakdown)} | False-Flag: ${audit.falseFlagRiskPct}% | Nhịp đoạn: ${audit.burstiness.paragraphSentCounts.join(', ')}
 
 BẢN THẢO:
 ${draft}`;
@@ -277,7 +289,7 @@ ${draft}`;
     try {
       const criticRes = await callLlm(config, criticSystem, criticInput, 0.3);
       if (/APPROVED_ZERO_AI/i.test(criticRes)) {
-        criticVerdict = 'APPROVED_ZERO_AI (AI Critic)';
+        criticVerdict = 'APPROVED_ZERO_AI_EEAT (AI Critic)';
       } else {
         onProgress({
           phase: 'surgery',
@@ -310,7 +322,7 @@ Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
         passesUsed++;
       }
     } catch {
-      criticVerdict = 'PASS_4_AXIS_LOCAL';
+      criticVerdict = 'PASS_5_AXIS_LOCAL';
     }
   }
 

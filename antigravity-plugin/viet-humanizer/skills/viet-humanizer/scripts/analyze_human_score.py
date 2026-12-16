@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Viet Humanizer Studio v3.0 — Self-Contained 4-Axis Anti-AI & Weak-Spot Engine
-Eliminates dependence on 3rd-party detectors by running four deep local linguistic engines:
+Viet Humanizer Studio v4.0 — Self-Contained 5-Axis Anti-AI + Google E-E-A-T & AI Search Engine
+Combines rigorous 0% AI human-writing verification with official Google Search Central standards:
   Axis 1 — Quetext / Fact-Directness Engine (concrete actors, direct verbs, 0 advisor/aphorism/padding)
-  Axis 2 — GPTZero / Burstiness & Paragraph-Rhythm Engine (sentence variance + paragraph sentence-count spread + sliding-window CV)
-  Axis 3 — Turnitin & Originality / Anti-Echo & Entropy Engine (adjacent-sentence echo detection, bow-tie wrap-up detection,
-           syntactic opener Shannon entropy, lexical diversity MATTR, structural independence from source)
-  Axis 4 — Google SEO & E-E-A-T Hygiene Engine (0 zero-width, 0 homoglyphs, 100% facts & keywords, safe keyword density)
+  Axis 2 — GPTZero / Burstiness & Paragraph-Rhythm Engine (sentence CV, multi-tier paragraphs 1..5 sents, 0 Weak-Spots)
+  Axis 3 — Turnitin & Originality / Anti-Echo & Entropy Engine (0 bow-tie wrap-up, 0 adjacent echo, opener entropy, MATTR)
+  Axis 4 — Google E-E-A-T & Anti-Spam Engine (E1 Experience, E2 Expertise/Info Gain, A Authoritativeness, T Trustworthiness/YMYL + 0 hidden chars)
+  Axis 5 — Google SEO Starter Guide & AI Overviews Engine (Answer-First opening, H1->H2->H3 Query Fan-Out, Anti-Keyword-Stuffing, RAG Citability)
 
-Plus: Sliding-Window Weak-Spot Heatmap & False-Flag Risk % Estimator (target <= 12%).
+Plus: Sliding-Window Weak-Spot Heatmap, False-Flag Risk % Estimator (target <= 12%),
+and actionable Who-How-Why & Provenance Publishing Checklist.
 Zero external dependencies (Python 3 stdlib only).
 """
 
@@ -32,7 +33,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 # =============================================================================
-# 1. Constants & Vietnamese Unicode Classes
+# 1. Constants, Lexicons & Google E-E-A-T Signal Patterns
 # =============================================================================
 ZERO_WIDTH_CHARS = {
     "\u200b": "ZERO WIDTH SPACE",
@@ -102,7 +103,6 @@ ABSTRACT_PADDING_NOUNS_VI: List[str] = [
     "ranh giới", "tâm lý", "bước chuyển lớn", "chuỗi động thái",
 ]
 
-# Classic AI "bow-tie" paragraph wrap-up starters that echo the paragraph instead of adding new info
 BOWTIE_WRAPUP_PATTERNS: List[str] = [
     r"^\s*đó là\b",
     r"^\s*diễn biến này\b",
@@ -133,6 +133,61 @@ TIER5_AI_CLICHES_EN: List[str] = [
     "paramount importance",
 ]
 
+# --- NEW v4.0: Official Google Search Central E-E-A-T & SEO/AI Search Signals ---
+VAGUE_ATTRIBUTION_VI: List[str] = [
+    "theo các chuyên gia", "theo nhiều chuyên gia", "theo giới chuyên gia",
+    "theo nhiều nguồn tin", "theo một số nguồn tin", "nhiều người cho rằng",
+    "một số người tin rằng", "được biết là", "theo đánh giá chung",
+    "các nghiên cứu chỉ ra rằng", "theo thống kê chung", "người ta thường nói",
+    "theo giới thạo tin", "nhiều ý kiến cho rằng",
+]
+
+YMYL_HYPE_CLICKBAIT_VI: List[str] = [
+    "chắc chắn sinh lời", "cam kết tăng giá", "đảm bảo sinh lời", "sinh lời chắc chắn",
+    "không có rủi ro", "0% rủi ro", "lợi nhuận khủng", "cơ hội ngàn năm có một",
+    "cơ hội có một không hai", "mua ngay kẻo lỡ", "sốt đất", "cháy hàng",
+    "đột phá ngoạn mục", "bí mật gây sốc", "sự thật ít ai biết", "độc quyền siêu hiếm",
+    "tăng giá phi mã", "đảm bảo 100%", "chắc chắn thành công", "bạn sẽ không tin",
+    "siêu lợi nhuận", "nhân đôi tài sản", "bùng nổ lợi nhuận",
+]
+
+FLUFF_OPENING_PATTERNS_VI: List[str] = [
+    r"^\s*trong bối cảnh\b",
+    r"^\s*trong thời đại\b",
+    r"^\s*hiện nay,\s",
+    r"^\s*ngày nay,\s",
+    r"^\s*thị trường\b.{0,45}\bđang (?:ngày càng|dành sự quan tâm|thu hút)",
+    r"^\s*bạn đang tìm hiểu\b",
+    r"^\s*bạn có biết\b",
+    r"^\s*có bao giờ bạn\b",
+    r"^\s*như chúng ta đã biết\b",
+    r"^\s*không thể phủ nhận\b",
+    r"^\s*khi nhắc đến\b",
+]
+
+EXPERIENCE_OBSERVATION_REGEXES_VI: List[str] = [
+    r"\bsố\s+\d+\s+đường\b",
+    r"\b(?:phường|quận|huyện|xã|thị trấn)\s+[" + VI_UPPER + r"]",
+    r"\b(?:mặt tiền|hẻm|ngã tư|vòng xoay|nút giao|trục đường)\b",
+    r"\bcách\b.{1,25}\b\d+(?:[.,]\d+)?\s*(?:m|km|phút)\b",
+    r"\b(?:giờ cao điểm|giờ tan tầm|thực địa|hiện trường|hiện trạng|khảo sát|quan sát|kiểm tra trực tiếp|đo thực tế|thử nghiệm|sử dụng thực tế|trải nghiệm thực tế|trên thực tế|đi thực tế)\b",
+    r"\b(?:mật độ dân cư|mật độ xây dựng|hạ tầng xung quanh|lối thoát xe|nhà phố|khu dân cư hiện hữu)\b",
+]
+
+TRUST_NUANCE_REGEXES_VI: List[str] = [
+    r"\b(?:chưa có văn bản|chưa được phê duyệt|chưa chính thức|chưa xác nhận|mới dừng ở|mới là đề xuất|đề xuất|đang lấy ý kiến|đang chờ|dự kiến)\b",
+    r"\b(?:rủi ro|hạn chế|nhược điểm|lưu ý|điều kiện|phụ thuộc vào|áp lực|ùn tắc|chậm tiến độ|chi phí phát sinh|cần kiểm chứng)\b",
+    r"\b(?:tách bạch|phân biệt rõ|khác với|trái lại|ngược lại|tuy nhiên|mặt khác|song cần)\b",
+]
+
+AUTHORITY_SOURCE_REGEXES_VI: List[str] = [
+    r"\b(?:UBND|Sở\s+[" + VI_UPPER + r"]|Bộ\s+[" + VI_UPPER + r"]|Chính phủ|Quốc hội|Nghị định|Thông tư|Quyết định|Luật\s+[" + VI_UPPER + r"])",
+    r"\b(?:quy hoạch\s+1/\d+|1/500|1/2000|giấy phép|chấp thuận chủ trương|hồ sơ pháp lý|hồ sơ|niêm yết|công bố|phê duyệt)\b",
+    r"\b(?:Tập đoàn|Công ty\s+(?:TNHH|Cổ phần|CP)|Cổ phần|TNHH)\b",
+    r"\b(?:báo chí đưa tin|theo hồ sơ|theo tài liệu|theo dữ liệu|theo báo cáo|theo VOV|theo VnExpress|theo Tuổi Trẻ|theo CafeF)\b",
+    r"\b(?:năm\s+(?:19|20)\d{2}|tháng\s+\d{1,2}/(?:19|20)\d{2}|quý\s+[1-4]/(?:19|20)\d{2})\b",
+]
+
 VI_STOPWORDS = {
     "và", "của", "là", "có", "các", "trong", "cho", "với", "được", "tại",
     "từ", "này", "đó", "những", "một", "như", "khi", "để", "về", "ở",
@@ -140,8 +195,8 @@ VI_STOPWORDS = {
     "sẽ", "không", "rất", "nhiều", "hơn", "nên", "vì", "do", "nếu", "theo",
     "qua", "vào", "ra", "lên", "xuống", "trên", "dưới", "giữa", "sau", "trước",
     "còn", "vẫn", "chỉ", "rồi", "bởi", "đây", "kia", "ấy", "nào", "tới",
-    "sang", "cùng", "gồm", "nhằm", "theo", "tính", "riêng", "chưa", "phải",
-    "mới", "cũ", "thêm", "vào", "làm", "đầu", "cuối", "khu", "đất", "dự", "án",
+    "sang", "cùng", "gồm", "nhằm", "tính", "riêng", "chưa", "phải",
+    "mới", "cũ", "thêm", "làm", "đầu", "cuối", "khu", "đất", "dự", "án",
     "the", "and", "of", "to", "in", "is", "for", "with", "that", "on", "as",
 }
 
@@ -152,7 +207,7 @@ ABBREV_PATTERN = re.compile(
 
 
 # =============================================================================
-# 2. Preprocessing & Tokenization
+# 2. Preprocessing & Structural Extraction
 # =============================================================================
 def check_seo_hygiene(raw_text: str) -> Dict[str, Any]:
     zw_found: List[Dict[str, Any]] = []
@@ -190,9 +245,9 @@ def strip_markdown_inline(text: str) -> str:
     return text.strip()
 
 
-def extract_structure(raw_text: str) -> Tuple[List[str], List[str], int, int]:
+def extract_structure(raw_text: str) -> Tuple[List[Dict[str, Any]], List[str], int, int]:
     lines = raw_text.replace("\r\n", "\n").split("\n")
-    headings: List[str] = []
+    headings: List[Dict[str, Any]] = []
     paragraphs: List[str] = []
     current_buf: List[str] = []
     bold_colon_bullets = 0
@@ -209,11 +264,12 @@ def extract_structure(raw_text: str) -> Tuple[List[str], List[str], int, int]:
         if bold_colon_re.match(line):
             bold_colon_bullets += 1
 
-        if re.match(r"^#{1,6}\s+", stripped):
+        h_match = re.match(r"^(#{1,6})\s+(.+)$", stripped)
+        if h_match:
             if current_buf:
                 paragraphs.append(" ".join(current_buf).strip())
                 current_buf = []
-            headings.append(re.sub(r"^#{1,6}\s+", "", stripped).strip())
+            headings.append({"level": len(h_match.group(1)), "text": strip_markdown_inline(h_match.group(2))})
             continue
 
         if re.match(r"^\s*[-*•+]\s+", line) or re.match(r"^\s*\d+[.)]\s+", line):
@@ -310,7 +366,7 @@ def content_word_set(sent_text: str, ignore_tokens: set[str]) -> set[str]:
 
 
 # =============================================================================
-# 3. Fact & Source Comparison
+# 3. Fact & Source Comparison (Entity-Fair 3-Gram Overlap)
 # =============================================================================
 def extract_numbers_and_entities(text: str) -> Dict[str, List[str]]:
     raw_nums = re.findall(r"\b\d+(?:[.,]\d+)*%?\b", text)
@@ -360,10 +416,19 @@ def compare_with_source(candidate_text: str, source_text: str, keywords: List[st
     src_words = tokenize_words(strip_markdown_inline(source_text))
     cand_words = tokenize_words(strip_markdown_inline(candidate_text))
 
+    # Build protected entity / keyword 3-gram exemption so mandatory legal entity names aren't falsely flagged
+    protected_phrases = [e.lower() for e in src_entities] + [k.strip().lower() for k in keywords if k.strip()]
+    protected_3grams = set()
+    for ph in protected_phrases:
+        ph_toks = [w.lower() for w in tokenize_words(ph)]
+        for i in range(max(0, len(ph_toks) - 2)):
+            protected_3grams.add(tuple(ph_toks[i : i + 3]))
+
     src_3 = set(extract_ngrams(src_words, 3).keys())
     cand_3_counter = extract_ngrams(cand_words, 3)
-    total_cand_3 = sum(cand_3_counter.values())
-    trigram_overlap_pct = round((sum(c for g, c in cand_3_counter.items() if g in src_3) / total_cand_3) * 100.0, 1) if total_cand_3 else 0.0
+    total_cand_3 = sum(c for g, c in cand_3_counter.items() if g not in protected_3grams)
+    overlap_3 = sum(c for g, c in cand_3_counter.items() if g in src_3 and g not in protected_3grams)
+    trigram_overlap_pct = round((overlap_3 / total_cand_3) * 100.0, 1) if total_cand_3 else 0.0
 
     src_4 = set(extract_ngrams(src_words, 4).keys())
     cand_4_counter = extract_ngrams(cand_words, 4)
@@ -397,23 +462,23 @@ def compare_with_source(candidate_text: str, source_text: str, keywords: List[st
 
 
 # =============================================================================
-# 4. Core v3.0 4-Axis & Sliding-Window Weak-Spot Engine
+# 4. Core v4.0 5-Axis + E-E-A-T + AI Overviews Analyzer
 # =============================================================================
 def analyze_text(
     raw_text: str,
     source_text: Optional[str] = None,
     keywords: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    keywords = keywords or []
+    keywords = [k.strip() for k in (keywords or []) if k.strip()]
     seo_hygiene = check_seo_hygiene(raw_text)
     headings, paragraphs, bold_colon_bullets, em_dash_count = extract_structure(raw_text)
 
-    # Ignore required keyword tokens when checking adjacent semantic echo
     kw_ignore_tokens = {w.lower() for kw in keywords for w in tokenize_words(kw)}
 
     sentences: List[Dict[str, Any]] = []
     para_word_counts: List[int] = []
     para_sent_counts: List[int] = []
+    para_has_anchor: List[bool] = []
 
     sent_idx = 0
     for p_idx, para in enumerate(paragraphs):
@@ -423,11 +488,15 @@ def analyze_text(
             continue
         para_word_counts.append(len(p_words))
         para_sent_counts.append(len(p_sents))
+        p_anchor = False
         for local_i, s in enumerate(p_sents):
             s_words = tokenize_words(s)
             if not s_words:
                 continue
             sent_idx += 1
+            anc = has_concrete_anchor(s)
+            if anc:
+                p_anchor = True
             sentences.append({
                 "index": sent_idx,
                 "paragraph": p_idx + 1,
@@ -438,21 +507,23 @@ def analyze_text(
                 "word_count": len(s_words),
                 "opener_1": s_words[0].lower(),
                 "opener_cat": classify_opener_category(s),
-                "has_concrete_anchor": has_concrete_anchor(s),
+                "has_concrete_anchor": anc,
                 "content_words": content_word_set(s, kw_ignore_tokens),
                 "flags": [],
                 "risk_points": 0,
                 "risk_level": "LOW",
                 "fix_tips": [],
             })
+        para_has_anchor.append(p_anchor)
 
     all_prose = " ".join(s["text"] for s in sentences)
+    all_prose_lower = all_prose.lower()
     all_words = tokenize_words(all_prose)
     total_words = len(all_words)
     sent_lengths = [s["word_count"] for s in sentences]
     n_sents = max(len(sent_lengths), 1)
 
-    # --- Global Burstiness & Paragraph Diversity ---
+    # --- Burstiness & Paragraph Spread ---
     if len(sent_lengths) >= 2:
         mean_len = statistics.mean(sent_lengths)
         std_dev = statistics.stdev(sent_lengths)
@@ -486,11 +557,13 @@ def analyze_text(
     para_sent_range = para_sent_max - para_sent_min
     para_sent_uniform_trapped = (len(para_sent_counts) >= 8 and para_sent_range <= 1)
 
-    # --- Sentence-Level Forensic Scan ---
+    # --- Sentence-Level Forensic Scan (Zero-AI + E-E-A-T Red Flags) ---
     cliche_hits: List[Dict[str, Any]] = []
     abstract_padding_hits: List[Dict[str, Any]] = []
     bowtie_wrapups: List[Dict[str, Any]] = []
     echo_pairs: List[Dict[str, Any]] = []
+    vague_attribution_hits: List[Dict[str, Any]] = []
+    ymyl_hype_hits: List[Dict[str, Any]] = []
     repeated_opener_pairs = 0
     rhetorical_question_count = 0
     empty_slogan_fragments = 0
@@ -531,7 +604,20 @@ def analyze_text(
                 cliche_hits.append({"tier": "tier5_english_ai", "phrase": phrase, "sentence": s["index"], "penalty": 6})
                 s["flags"].append(f"English AI cliché: '{phrase}'")
                 s["risk_points"] += 6
-                s["fix_tips"].append(f"Replace '{phrase}' with direct factual phrasing.")
+
+        for phrase in VAGUE_ATTRIBUTION_VI:
+            if re.search(r"(?<![A-Za-zÀ-ỹĐđ])" + re.escape(phrase) + r"(?![A-Za-zÀ-ỹĐđ])", s_lower):
+                vague_attribution_hits.append({"phrase": phrase, "sentence": s["index"]})
+                s["flags"].append(f"[E-E-A-T] Dẫn nguồn mơ hồ: '{phrase}'")
+                s["risk_points"] += 5
+                s["fix_tips"].append(f"Thay '{phrase}' bằng tên cơ quan, pháp nhân, văn bản hoặc dữ liệu kiểm chứng cụ thể.")
+
+        for phrase in YMYL_HYPE_CLICKBAIT_VI:
+            if re.search(r"(?<![A-Za-zÀ-ỹĐđ])" + re.escape(phrase) + r"(?![A-Za-zÀ-ỹĐđ])", s_lower):
+                ymyl_hype_hits.append({"phrase": phrase, "sentence": s["index"]})
+                s["flags"].append(f"[E-E-A-T Trust] Cam kết phóng đại / Clickbait YMYL: '{phrase}'")
+                s["risk_points"] += 7
+                s["fix_tips"].append(f"Loại bỏ '{phrase}'; trình bày dữ kiện trung thực kèm điều kiện/rủi ro thực tế.")
 
         for noun in ABSTRACT_PADDING_NOUNS_VI:
             if re.search(r"(?<![A-Za-zÀ-ỹĐđ])" + re.escape(noun) + r"(?![A-Za-zÀ-ỹĐđ])", s_lower):
@@ -549,7 +635,6 @@ def analyze_text(
             s["risk_points"] += 5
             s["fix_tips"].append("Đưa dữ kiện/chủ thể thật vào hoặc gộp vào câu kế bên.")
 
-        # Bow-tie wrap-up detector (last sentence of a >=2 sentence paragraph that echoes/wraps up)
         if s["is_para_last"] and s["para_len_sents"] >= 2 and s["word_count"] <= 18:
             for pat in BOWTIE_WRAPUP_PATTERNS:
                 if re.search(pat, s_lower):
@@ -559,7 +644,6 @@ def analyze_text(
                     s["fix_tips"].append("Xóa câu tóm đuôi lặp ý này hoặc thay bằng dữ kiện mới cụ thể.")
                     break
 
-        # Adjacent-sentence semantic echo inside the same paragraph
         if idx > 0 and s["paragraph"] == sentences[idx - 1]["paragraph"]:
             prev_cw = sentences[idx - 1]["content_words"]
             cur_cw = s["content_words"]
@@ -573,9 +657,9 @@ def analyze_text(
                         "jaccard": round(jacc, 3),
                         "shared": sorted(inter)[:6],
                     })
-                    s["flags"].append(f"Lặp ý/từ khóa liền kề câu #{sentences[idx - 1]['index']} (Jaccard={jacc:.2f}: {', '.join(sorted(inter)[:4])})")
+                    s["flags"].append(f"Lặp ý liền kề câu #{sentences[idx - 1]['index']} ({', '.join(sorted(inter)[:4])})")
                     s["risk_points"] += 5
-                    s["fix_tips"].append("Gộp 2 câu hoặc xóa ý lặp lại để mạch văn sắc gọn như phóng viên viết.")
+                    s["fix_tips"].append("Gộp 2 câu hoặc xóa ý lặp lại để mạch văn sắc gọn.")
 
         if "—" in s["text"] or re.search(r"\s–\s", s["text"]):
             s["flags"].append("Dấu gạch ngang dài (—/–) kiểu AI")
@@ -585,23 +669,24 @@ def analyze_text(
         if idx in monotone_indices:
             s["flags"].append(f"Chuỗi câu dài đều nhau ({s['word_count']} từ)")
             s["risk_points"] += 4
-            s["fix_tips"].append("Đổi độ dài câu để phá nhịp đều.")
 
         if idx > 0 and s["opener_1"] == sentences[idx - 1]["opener_1"] and len(s["opener_1"]) >= 2:
             repeated_opener_pairs += 1
             s["flags"].append(f"Trùng từ mở câu liên tiếp ('{s['opener_1']}')")
             s["risk_points"] += 4
-            s["fix_tips"].append("Đổi loại mở câu (thời gian / địa điểm / chủ thể / điều kiện).")
 
         s["risk_level"] = "HIGH" if s["risk_points"] >= 9 else ("MEDIUM" if s["risk_points"] >= 4 else "LOW")
 
     for h_idx, h in enumerate(headings, start=1):
-        h_lower = h.lower()
+        h_lower = h["text"].lower()
         for phrase in TIER1_AI_TRANSITIONS_VI + TIER2_REAL_ESTATE_SEO_SLOP_VI + TIER4A_LLM_ADVISOR_COPYWRITER_VI:
             if phrase in h_lower:
                 cliche_hits.append({"tier": "heading_cliche", "phrase": f"[Tiêu đề #{h_idx}] {phrase}", "sentence": 0, "penalty": 4})
+        for phrase in YMYL_HYPE_CLICKBAIT_VI:
+            if phrase in h_lower:
+                ymyl_hype_hits.append({"phrase": f"[Tiêu đề #{h_idx}] {phrase}", "sentence": 0})
 
-    # --- Sliding-Window Weak-Spot Heatmap (Window = 6 sentences, Step = 2) ---
+    # --- Sliding-Window Weak-Spot Heatmap (Window = 6, Step = 2) ---
     weak_spot_windows: List[Dict[str, Any]] = []
     all_windows: List[Dict[str, Any]] = []
     win_size = 6
@@ -681,21 +766,27 @@ def analyze_text(
         cand_lower = raw_text.lower()
         kw_results = []
         for kw in keywords:
-            kw_c = kw.strip()
-            if kw_c:
-                cnt = len(re.findall(re.escape(kw_c.lower()), cand_lower))
-                density_pct = round((cnt * len(tokenize_words(kw_c)) / max(total_words, 1)) * 100.0, 2)
-                kw_results.append({"keyword": kw_c, "count": cnt, "present": cnt > 0, "density_pct": density_pct})
+            cnt = len(re.findall(re.escape(kw.lower()), cand_lower))
+            density_pct = round((cnt * len(tokenize_words(kw)) / max(total_words, 1)) * 100.0, 2)
+            kw_results.append({"keyword": kw, "count": cnt, "present": cnt > 0, "density_pct": density_pct})
         kw_present = sum(1 for k in kw_results if k["present"])
         comparison = {
+            "source_word_count": total_words,
+            "candidate_word_count": total_words,
+            "length_ratio_pct": 100.0,
+            "fact_retention_pct": 100.0,
+            "missing_numbers": [],
+            "missing_entities": [],
+            "trigram_overlap_pct": 0.0,
+            "fourgram_overlap_pct": 0.0,
             "keywords": kw_results,
             "keyword_retention_pct": round((kw_present / len(kw_results)) * 100.0, 1) if kw_results else 100.0,
         }
 
     # =========================================================================
-    # 5. FOUR INDEPENDENT AXIS SCORES (0 - 100 EACH)
+    # 5. FIVE INDEPENDENT AXIS SCORES (0 - 100 EACH)
     # =========================================================================
-    # Axis 1: Quetext / Fact-Directness Engine
+    # Axis 1: Quetext / Fact-Directness Engine (Core Zero-AI)
     ax1 = 100.0
     ax1 -= min(sum(c["penalty"] for c in cliche_hits), 50.0)
     if abstract_density_per_100 > 0.45 and len(abstract_padding_hits) >= 2:
@@ -707,11 +798,11 @@ def analyze_text(
         ax1 -= min(20.0, (0.65 - concrete_sent_ratio) * 50.0)
     ax1 -= min(em_dash_count * 5.0, 15.0)
     ax1 -= min(bold_colon_bullets * 6.0, 20.0)
-    if len(cliche_hits) == 0 and concrete_sent_ratio >= 0.72 and quoted_phrase_count >= 1 and paren_count >= 2:
+    if len(cliche_hits) == 0 and concrete_sent_ratio >= 0.72 and (quoted_phrase_count >= 1 or paren_count >= 2):
         ax1 = min(100.0, ax1 + 3.0)
     axis_quetext = int(round(max(0.0, min(100.0, ax1))))
 
-    # Axis 2: GPTZero / Burstiness & Paragraph-Rhythm Engine
+    # Axis 2: GPTZero / Burstiness & Paragraph-Rhythm Engine (Core Zero-AI)
     ax2 = 100.0
     if len(sent_lengths) >= 4:
         if cv < 0.22:
@@ -732,13 +823,13 @@ def analyze_text(
     if len(para_word_counts) >= 3 and para_cv < 0.22:
         ax2 -= 10.0
     if para_sent_uniform_trapped:
-        ax2 -= 16.0  # Catches exact v2.0 bug: 25/25 paragraphs all 2-3 sentences!
+        ax2 -= 16.0
     elif len(para_sent_counts) >= 8 and para_sent_range < 3:
         ax2 -= 7.0
     ax2 -= min(len(weak_spot_windows) * 7.0, 28.0)
     axis_gptzero = int(round(max(0.0, min(100.0, ax2))))
 
-    # Axis 3: Turnitin & Originality / Anti-Echo & Entropy Engine
+    # Axis 3: Turnitin & Originality / Anti-Echo & Entropy Engine (Core Zero-AI)
     ax3 = 100.0
     ax3 -= min(len(bowtie_wrapups) * 7.0, 25.0)
     ax3 -= min(len(echo_pairs) * 8.0, 28.0)
@@ -759,23 +850,129 @@ def analyze_text(
             ax3 -= 8.0
     axis_turnitin = int(round(max(0.0, min(100.0, ax3))))
 
-    # Axis 4: Google SEO & E-E-A-T Hygiene Engine
-    ax4 = 100.0
-    if not seo_hygiene["passed"]:
-        ax4 -= 60.0
-    if source_text and comparison:
-        if comparison["fact_retention_pct"] < 95.0:
-            ax4 -= min(30.0, (95.0 - comparison["fact_retention_pct"]) * 1.5)
-        if comparison.get("keyword_retention_pct", 100.0) < 100.0:
-            ax4 -= 15.0
-    if comparison and comparison.get("keywords"):
-        for kw in comparison["keywords"]:
-            if kw.get("density_pct", 0.0) > 3.5:
-                ax4 -= 8.0  # Keyword stuffing warning
-    axis_google_seo = int(round(max(0.0, min(100.0, ax4))))
+    # Axis 4: Google E-E-A-T & Anti-Spam Engine (E1 Experience, E2 Expertise, A Authority, T Trust)
+    exp_matches = sum(len(re.findall(pat, all_prose, flags=re.IGNORECASE)) for pat in EXPERIENCE_OBSERVATION_REGEXES_VI)
+    trust_nuance_matches = sum(len(re.findall(pat, all_prose_lower)) for pat in TRUST_NUANCE_REGEXES_VI)
+    auth_matches = sum(len(re.findall(pat, all_prose, flags=re.IGNORECASE)) for pat in AUTHORITY_SOURCE_REGEXES_VI)
 
-    # Composite Human Score & False-Flag Risk %
-    human_score = int(round(0.32 * axis_quetext + 0.26 * axis_gptzero + 0.27 * axis_turnitin + 0.15 * axis_google_seo))
+    e1_experience = 55.0 + min(30.0, exp_matches * 6.0) + (15.0 if concrete_sent_ratio >= 0.70 else concrete_sent_ratio * 20.0)
+    e1_experience -= min(28.0, len(cliche_hits) * 5.0)
+    if abstract_density_per_100 > 0.60:
+        e1_experience -= 10.0
+    e1_experience = int(round(max(0.0, min(100.0, e1_experience))))
+
+    e2_expertise = 55.0 + min(25.0, concrete_sent_ratio * 32.0) + (12.0 if mattr >= 0.65 else mattr * 15.0)
+    if abstract_density_per_100 <= 0.45 and empty_slogan_fragments == 0:
+        e2_expertise += 8.0
+    e2_expertise -= min(20.0, empty_slogan_fragments * 5.0 + len(cliche_hits) * 3.0)
+    if source_text and comparison and comparison["trigram_overlap_pct"] > 28.0:
+        e2_expertise -= 12.0
+    e2_expertise = int(round(max(0.0, min(100.0, e2_expertise))))
+
+    a_authority = 58.0 + min(36.0, auth_matches * 6.0)
+    if quoted_phrase_count >= 1 or paren_count >= 1:
+        a_authority += 6.0
+    a_authority -= min(36.0, len(vague_attribution_hits) * 12.0)
+    a_authority = int(round(max(0.0, min(100.0, a_authority))))
+
+    t_trust = 75.0 + (25.0 if trust_nuance_matches >= 2 else (15.0 if trust_nuance_matches == 1 else 0.0))
+    t_trust -= min(45.0, len(ymyl_hype_hits) * 15.0)
+    if source_text and comparison and comparison["fact_retention_pct"] < 95.0:
+        t_trust -= min(30.0, (95.0 - comparison["fact_retention_pct"]) * 1.5)
+    if not seo_hygiene["passed"]:
+        t_trust -= 60.0
+    t_trust = int(round(max(0.0, min(100.0, t_trust))))
+
+    axis_google_eeat = int(round(0.22 * e1_experience + 0.23 * e2_expertise + 0.20 * a_authority + 0.35 * t_trust))
+    if not seo_hygiene["passed"]:
+        axis_google_eeat = min(axis_google_eeat, 40)
+
+    # Axis 5: Google SEO Starter Guide & AI Overviews Readiness (Answer-First, Heading Tree, Keyword Health, RAG Citability)
+    # 5a. Answer-First Opening (25 pts)
+    first_two = " ".join(s["text"] for s in sentences[:2])
+    first_two_lower = first_two.lower()
+    has_fluff_opening = any(re.search(pat, first_two_lower) for pat in FLUFF_OPENING_PATTERNS_VI)
+    first_has_anchor = any(s["has_concrete_anchor"] for s in sentences[:2])
+    first_has_kw = any(kw.lower() in first_two_lower for kw in keywords) if keywords else first_has_anchor
+    if not has_fluff_opening and (first_has_anchor or first_has_kw):
+        answer_first_score = 25
+        answer_first_passed = True
+    elif not has_fluff_opening:
+        answer_first_score = 15
+        answer_first_passed = False
+    else:
+        answer_first_score = 6
+        answer_first_passed = False
+
+    # 5b. Heading Structure / Query Fan-Out (25 pts)
+    h1_list = [h for h in headings if h["level"] == 1]
+    h2_list = [h for h in headings if h["level"] == 2]
+    heading_levels = [h["level"] for h in headings]
+    skipped_heading_level = any(heading_levels[k] - heading_levels[k - 1] > 1 for k in range(1, len(heading_levels)))
+    h1_text = h1_list[0]["text"] if h1_list else ""
+    h1_len = len(h1_text)
+    if total_words < 160:
+        heading_score = 25 if not skipped_heading_level else 18
+    else:
+        heading_score = 0
+        if len(h1_list) == 1:
+            heading_score += 9
+            if 20 <= h1_len <= 95:
+                heading_score += 4
+        elif len(h1_list) > 1:
+            heading_score += 4
+        needed_h2 = 3 if total_words >= 550 else (2 if total_words >= 260 else 1)
+        if len(h2_list) >= needed_h2:
+            heading_score += 10
+        elif len(h2_list) >= 1:
+            heading_score += 6
+        if not skipped_heading_level:
+            heading_score += 2
+    heading_score = min(25, heading_score)
+
+    # 5c. Keyword Naturalness & Anti-Keyword-Stuffing (25 pts)
+    stuffed_keywords: List[str] = []
+    missing_keywords: List[str] = []
+    primary_kw_in_h1 = False
+    primary_kw_in_intro = False
+    if keywords and comparison and comparison.get("keywords"):
+        primary_kw = keywords[0].lower()
+        primary_kw_in_h1 = primary_kw in h1_text.lower() if h1_text else False
+        primary_kw_in_intro = primary_kw in first_two_lower
+        kw_score = 25
+        for kw_item in comparison["keywords"]:
+            if not kw_item["present"]:
+                missing_keywords.append(kw_item["keyword"])
+                kw_score -= 12
+            elif kw_item["density_pct"] > 3.2:
+                stuffed_keywords.append(kw_item["keyword"])
+                kw_score -= 12
+        if not primary_kw_in_h1 and len(h1_list) >= 1:
+            kw_score -= 4
+        if not primary_kw_in_intro:
+            kw_score -= 4
+        kw_score = max(0, min(25, kw_score))
+    else:
+        kw_score = 25 if len(repeated_trigrams) <= 2 else max(14, 25 - len(repeated_trigrams) * 2)
+
+    # 5d. AI Overviews / RAG Citability (25 pts)
+    wall_of_text_count = sum(1 for wc in para_word_counts if wc > 170)
+    citable_para_count = sum(1 for idx_p, wc in enumerate(para_word_counts) if wc <= 170 and para_has_anchor[idx_p])
+    citable_ratio_pct = round((citable_para_count / max(len(para_word_counts), 1)) * 100.0, 1)
+    rag_score = 25.0 * (citable_ratio_pct / 100.0)
+    rag_score -= min(12.0, wall_of_text_count * 6.0)
+    rag_score = int(round(max(0.0, min(25.0, rag_score))))
+
+    axis_seo_ai_search = int(round(max(0.0, min(100.0, answer_first_score + heading_score + kw_score + rag_score))))
+
+    # --- Composite Human Score & Independent Zero-AI False-Flag Risk % ---
+    human_score = int(round(
+        0.25 * axis_quetext
+        + 0.22 * axis_gptzero
+        + 0.22 * axis_turnitin
+        + 0.18 * axis_google_eeat
+        + 0.13 * axis_seo_ai_search
+    ))
     if not seo_hygiene["passed"]:
         human_score = min(human_score, 40)
 
@@ -794,12 +991,34 @@ def analyze_text(
     high_risk_count = sum(1 for s in sentences if s["risk_level"] == "HIGH")
     medium_risk_count = sum(1 for s in sentences if s["risk_level"] == "MEDIUM")
 
-    # Strict v3.0 Self-Contained PASS Gate
+    # --- Actionable SEO / E-E-A-T Recommendations (Who-How-Why & Provenance) ---
+    seo_recommendations: List[str] = []
+    if has_fluff_opening or not answer_first_passed:
+        seo_recommendations.append("Mở bài Answer-First: bỏ câu dẫn vòng vo, gọi thẳng tên thực thể/từ khóa và trả lời câu hỏi chính ngay 2 câu đầu (40–70 từ).")
+    if total_words >= 160 and len(h1_list) != 1:
+        seo_recommendations.append("Cấu trúc Heading: đảm bảo có đúng 1 thẻ H1 (35–75 ký tự) chứa từ khóa chính tự nhiên.")
+    if total_words >= 260 and len(h2_list) < (3 if total_words >= 550 else 2):
+        seo_recommendations.append("Query Fan-Out (AI Overviews): bổ sung thêm các thẻ H2 rõ nghĩa trả lời từng câu hỏi con (vị trí, pháp lý, hạ tầng, rủi ro...).")
+    if skipped_heading_level:
+        seo_recommendations.append("Thứ tự Heading bị nhảy cấp (H1 → H3): chỉnh lại theo cây H1 → H2 → H3.")
+    if vague_attribution_hits:
+        seo_recommendations.append(f"Tăng Authoritativeness: thay {len(vague_attribution_hits)} cụm dẫn nguồn mơ hồ bằng tên cơ quan, pháp nhân hoặc văn bản cụ thể.")
+    if ymyl_hype_hits:
+        seo_recommendations.append(f"Bảo vệ Trustworthiness YMYL: xóa {len(ymyl_hype_hits)} cụm cam kết phóng đại/clickbait.")
+    if trust_nuance_matches == 0:
+        seo_recommendations.append("Tăng độ tin cậy 2 chiều (Trustworthiness): nêu rõ ranh giới kiểm chứng (đã duyệt vs đề xuất) hoặc rủi ro/lưu ý thực tế.")
+    if stuffed_keywords:
+        seo_recommendations.append(f"Chống Keyword Stuffing: giảm mật độ từ khóa ({', '.join(stuffed_keywords)}) xuống dưới 2.8%.")
+    if wall_of_text_count > 0:
+        seo_recommendations.append(f"Tách {wall_of_text_count} đoạn tường chữ (> 170 từ) thành các khối 55–115 từ để dễ đọc trên mobile và dễ trích dẫn trên AI Overviews.")
+    seo_recommendations.append("Hậu kiểm xuất bản (Who–How–Why & Provenance): gắn Author Bio người thật + ảnh hiện trường thật (tránh ảnh AI tạo giả) + Schema Article/FAQPage và kiểm tra trên Google Search Console.")
+
+    # --- Strict v4.0 5-Axis PASS Gate ---
     gate_failures: List[str] = []
     if not seo_hygiene["passed"]:
         gate_failures.append("Google SEO Hygiene FAIL (ký tự ẩn hoặc homoglyph)")
-    if human_score < 95:
-        gate_failures.append(f"Human Score={human_score} < 95")
+    if human_score < 92:
+        gate_failures.append(f"Tổng điểm 5 trục={human_score} < 92")
     if false_flag_risk_pct > 12:
         gate_failures.append(f"Nguy cơ báo oan AI (False-Flag Risk)={false_flag_risk_pct}% > 12%")
     if len(cliche_hits) > 0:
@@ -809,26 +1028,35 @@ def analyze_text(
     if empty_slogan_fragments > 0:
         gate_failures.append(f"Còn {empty_slogan_fragments} câu châm ngôn ngắn rỗng")
     if len(bowtie_wrapups) > 0:
-        gate_failures.append(f"Còn {len(bowtie_wrapups)} câu chốt thắt nơ (bow-tie wrap-up)")
+        gate_failures.append(f"Còn {len(bowtie_wrapups)} câu chốt thắt nơ (bow-tie)")
     if len(echo_pairs) > 0:
         gate_failures.append(f"Còn {len(echo_pairs)} cặp câu lặp ý liền kề (echo)")
     if para_sent_uniform_trapped:
-        gate_failures.append(f"Độ dài đoạn quá đều (tất cả {len(para_sent_counts)} đoạn chỉ {para_sent_min}–{para_sent_max} câu; cần xen kẽ đoạn 1 câu & đoạn >=4 câu)")
+        gate_failures.append(f"Độ dài đoạn quá đều ({para_sent_min}–{para_sent_max} câu/đoạn)")
     if len(weak_spot_windows) > 0:
-        gate_failures.append(f"Còn {len(weak_spot_windows)} vùng điểm yếu trượt (Weak-Spot Windows)")
+        gate_failures.append(f"Còn {len(weak_spot_windows)} vùng điểm yếu trượt (Weak-Spot)")
     if len(monotone_runs) > 0:
         gate_failures.append(f"Còn {len(monotone_runs)} chuỗi câu đều nhịp")
     if high_risk_count > 0:
         gate_failures.append(f"Còn {high_risk_count} câu rủi ro HIGH")
+    if vague_attribution_hits:
+        gate_failures.append(f"[E-E-A-T] Còn {len(vague_attribution_hits)} cụm dẫn nguồn mơ hồ")
+    if ymyl_hype_hits:
+        gate_failures.append(f"[E-E-A-T Trust] Còn {len(ymyl_hype_hits)} cụm cam kết phóng đại / clickbait YMYL")
+    if stuffed_keywords:
+        gate_failures.append(f"[Google Spam] Nhồi nhét từ khóa (> 3.2%): {', '.join(stuffed_keywords)}")
+    if axis_google_eeat < 82:
+        gate_failures.append(f"Trục 4 Google E-E-A-T={axis_google_eeat}/100 < 82")
+    if axis_seo_ai_search < 80:
+        gate_failures.append(f"Trục 5 SEO & AI Overviews={axis_seo_ai_search}/100 < 80")
     if source_text and comparison:
         if comparison["fact_retention_pct"] < 95.0:
             gate_failures.append(f"Giữ số liệu/thực thể={comparison['fact_retention_pct']}% < 95%")
-        if comparison["trigram_overlap_pct"] > 20.0:
-            gate_failures.append(f"Trùng 3-gram bản gốc={comparison['trigram_overlap_pct']}% > 20%")
+        if comparison["trigram_overlap_pct"] > 22.0:
+            gate_failures.append(f"Trùng 3-gram bản gốc={comparison['trigram_overlap_pct']}% > 22%")
         if comparison.get("keyword_retention_pct", 100.0) < 100.0:
             gate_failures.append(f"Thiếu từ khóa SEO ({comparison['keyword_retention_pct']}%)")
 
-    # Remove non-JSON-serializable set before returning
     clean_sentences = []
     for s in sentences:
         sc = dict(s)
@@ -836,7 +1064,7 @@ def analyze_text(
         clean_sentences.append(sc)
 
     return {
-        "version": "3.0-self-contained-4axis",
+        "version": "4.0-5axis-eeat-ai-seo",
         "overall_status": "PASS" if not gate_failures else "FAIL",
         "human_score": human_score,
         "estimated_ai_risk_pct": estimated_ai_risk,
@@ -845,8 +1073,37 @@ def analyze_text(
             "quetext_fact_directness": axis_quetext,
             "gptzero_burstiness_rhythm": axis_gptzero,
             "turnitin_anti_echo_entropy": axis_turnitin,
-            "google_seo_eeat_hygiene": axis_google_seo,
+            "google_eeat_trust": axis_google_eeat,
+            "google_seo_ai_search": axis_seo_ai_search,
+            "google_seo_eeat_hygiene": axis_google_eeat,  # backward-compatible alias
         },
+        "eeat_breakdown": {
+            "experience": e1_experience,
+            "expertise": e2_expertise,
+            "authoritativeness": a_authority,
+            "trustworthiness": t_trust,
+            "experience_signals": exp_matches,
+            "authority_signals": auth_matches,
+            "trust_nuance_signals": trust_nuance_matches,
+            "vague_attribution_count": len(vague_attribution_hits),
+            "ymyl_hype_count": len(ymyl_hype_hits),
+        },
+        "seo_ai_search": {
+            "answer_first_passed": answer_first_passed,
+            "has_fluff_opening": has_fluff_opening,
+            "h1_count": len(h1_list),
+            "h2_count": len(h2_list),
+            "h3_count": sum(1 for h in headings if h["level"] == 3),
+            "h1_length": h1_len,
+            "skipped_heading_level": skipped_heading_level,
+            "primary_kw_in_h1": primary_kw_in_h1,
+            "primary_kw_in_intro": primary_kw_in_intro,
+            "keyword_stuffing": len(stuffed_keywords) > 0,
+            "stuffed_keywords": stuffed_keywords,
+            "wall_of_text_count": wall_of_text_count,
+            "citable_para_ratio_pct": citable_ratio_pct,
+        },
+        "seo_recommendations": seo_recommendations,
         "gate_failures": gate_failures,
         "summary": {
             "total_words": total_words,
@@ -868,6 +1125,8 @@ def analyze_text(
             "medium_risk_sentences": medium_risk_count,
             "em_dash_count": em_dash_count,
             "bold_colon_bullets": bold_colon_bullets,
+            "vague_attribution_count": len(vague_attribution_hits),
+            "ymyl_hype_count": len(ymyl_hype_hits),
         },
         "seo_hygiene": seo_hygiene,
         "burstiness": {
@@ -912,67 +1171,56 @@ def print_report(res: Dict[str, Any]) -> None:
     b = res["burstiness"]
     lx = res["lexical"]
     ax = res["axes"]
-    status_icon = "PASS [CHUAN 0% AI]" if res["overall_status"] == "PASS" else "FAIL [CON DIEM YEU]"
+    eeat = res["eeat_breakdown"]
+    seo = res["seo_ai_search"]
+    status_icon = "PASS [0% AI + CHUAN GOOGLE E-E-A-T]" if res["overall_status"] == "PASS" else "FAIL [CAN TOI UU]"
 
-    print("=" * 76)
-    print(f"VIET HUMANIZER STUDIO v3.0 (HE THONG KHEP KIN 4 TRUC)  |  {status_icon}")
-    print("=" * 76)
-    print(f"  Human Score tong the       : {res['human_score']}/100  |  Nguy co bao oan AI (False-Flag): {res['false_flag_risk_pct']}% (<=12%)")
-    print(f"  4 TRUC KIEM DINH CUC BO:")
-    print(f"    1. Truc dien & Du kien (Quetext)       : {ax['quetext_fact_directness']}/100")
-    print(f"    2. Nhip cau & Doan van (GPTZero)       : {ax['gptzero_burstiness_rhythm']}/100")
-    print(f"    3. Chong Lap y & Entropy (Turnitin)    : {ax['turnitin_anti_echo_entropy']}/100")
-    print(f"    4. An toan SEO & E-E-A-T (Google)      : {ax['google_seo_eeat_hygiene']}/100")
-    print("-" * 76)
-    print(f"  Quy mo                     : {s['total_words']} tu | {s['sentence_count']} cau | {s['paragraph_count']} doan ({b['paragraph_sent_min']}–{b['paragraph_sent_max']} cau/doan, CV doan={b['paragraph_cv']})")
-    print(f"  Burstiness cau             : CV={b['cv']} | StdDev={b['std_dev']}t | Min-Max={b['min_len']}-{b['max_len']}t | Chuoi deu={len(b['monotone_runs'])}")
-    print(f"  Entropy & Da dang          : MATTR={lx['mattr_40']} | OpenerEntropy={lx['opener_category_entropy']} | BigramEntropy={lx['bigram_entropy']}")
-    print(f"  Mat do du kien that        : {s['concrete_sentence_ratio_pct']}% cau | Ngoac kep={s['quoted_phrase_count']} | Ngoac don={s['paren_aside_count']}")
-    print(f"  Loi AI & Diem yeu an       : Cliche={s['cliche_count']} | Danh tu dem={s['abstract_padding_count']} | Hoi tu tu={s['rhetorical_question_count']} | Cham ngon={s['empty_slogan_fragments']}")
-    print(f"  Chong lap & chot doan      : Cau chot that no (Bow-tie)={s['bowtie_wrapup_count']} | Cap cau lap y (Echo)={s['echo_pair_count']} | Weak-Spot Windows={s['weak_spot_window_count']}")
+    print("=" * 78)
+    print(f"VIET HUMANIZER STUDIO v4.0 (HE THONG KHEP KIN 5 TRUC) | {status_icon}")
+    print("=" * 78)
+    print(f"  Diem tong the 5 truc       : {res['human_score']}/100 | Nguy co bao oan AI: {res['false_flag_risk_pct']}% (<=12%)")
+    print("  5 TRUC KIEM DINH CUC BO:")
+    print(f"    1. Truc dien & Du kien (Quetext)               : {ax['quetext_fact_directness']}/100")
+    print(f"    2. Nhip cau & Doan da tang (GPTZero)           : {ax['gptzero_burstiness_rhythm']}/100")
+    print(f"    3. Chong Lap y & Entropy (Turnitin)            : {ax['turnitin_anti_echo_entropy']}/100")
+    print(f"    4. Tin hieu Nguoi that E-E-A-T (Google)        : {ax['google_eeat_trust']}/100")
+    print(f"    5. Cau truc SEO & AI Overviews (Google Search) : {ax['google_seo_ai_search']}/100")
+    print("-" * 78)
+    print(
+        f"  E-E-A-T 4 tru              : E1(Trai nghiem)={eeat['experience']} | E2(Chuyen mon)={eeat['expertise']} | "
+        f"A(Tham quyen)={eeat['authoritativeness']} | T(Tin cay)={eeat['trustworthiness']}"
+    )
+    print(
+        f"  SEO & AI Overviews         : Answer-First={'DAT' if seo['answer_first_passed'] else 'CHUA DAT'} | "
+        f"Heading H1={seo['h1_count']} H2={seo['h2_count']} H3={seo['h3_count']} | "
+        f"Trich dan RAG={seo['citable_para_ratio_pct']}% | Tuong chu={seo['wall_of_text_count']}"
+    )
+    print(f"  Quy mo & Nhip              : {s['total_words']} tu | {s['sentence_count']} cau | {s['paragraph_count']} doan (CV cau={b['cv']}, CV doan={b['paragraph_cv']})")
+    print(f"  Loi AI & E-E-A-T           : Cliche={s['cliche_count']} | That no={s['bowtie_wrapup_count']} | Echo={s['echo_pair_count']} | Nguon mo ho={s['vague_attribution_count']} | Hype YMYL={s['ymyl_hype_count']}")
 
     comp = res.get("comparison")
     if comp and "fact_retention_pct" in comp:
-        print("-" * 76)
-        print("  DOI CHIEU BAN GOC & SEO:")
-        print(f"    Giu so lieu & thuc the   : {comp['fact_retention_pct']}% (Thieu so: {comp['missing_numbers']} | Thieu ten: {comp['missing_entities']})")
-        print(f"    Trung 3-gram / 4-gram    : {comp['trigram_overlap_pct']}% / {comp['fourgram_overlap_pct']}% (muc tieu <=20%)")
-        print(f"    Ty le do dai             : {comp['length_ratio_pct']}% ({comp['candidate_word_count']}/{comp['source_word_count']} tu)")
+        print(f"  Doi chieu nguon            : Giu so lieu={comp['fact_retention_pct']}% | Trung 3-gram={comp['trigram_overlap_pct']}%")
     if comp and comp.get("keywords"):
         kw_str = ", ".join(f"{k['keyword']} (x{k['count']}, {k['density_pct']}%)" for k in comp["keywords"])
-        print(f"    Tu khoa SEO              : {comp['keyword_retention_pct']}% -> {kw_str}")
+        print(f"  Tu khoa SEO                : {comp['keyword_retention_pct']}% -> {kw_str}")
 
     if res["gate_failures"]:
-        print("-" * 76)
-        print("  LY DO CHUA DAT CHUAN v3.0:")
+        print("-" * 78)
+        print("  LY DO CHUA DAT CHUAN v4.0:")
         for gf in res["gate_failures"]:
             print(f"    - {gf}")
 
-    if res["weak_spot_windows"]:
-        print("-" * 76)
-        print(f"  VUNG DIEM YEU TRUOT CAN PHAU THUAT ({len(res['weak_spot_windows'])} vung):")
-        for w in res["weak_spot_windows"]:
-            print(f"    [WEAK_SPOT {w['risk_pct']}%] {w['range']}: {' ; '.join(w['reasons'])}")
-
-    flagged = [x for x in res["sentences"] if x["risk_level"] in ("HIGH", "MEDIUM")]
-    if flagged:
-        print("-" * 76)
-        print(f"  CAC CAU CAN SUA ({len(flagged)} cau):")
-        for x in flagged:
-            snippet = x["text"] if len(x["text"]) <= 115 else x["text"][:112] + "..."
-            print(f"    [{x['risk_level']}] Cau #{x['index']} (Doan {x['paragraph']}, {x['word_count']}t): {snippet}")
-            for fl in x["flags"]:
-                print(f"        * Loi : {fl}")
-            for tip in dict.fromkeys(x["fix_tips"]):
-                print(f"        > Sua : {tip}")
-    else:
-        print("-" * 76)
-        print("  0 CAU BI GAN CO MEDIUM/HIGH — SACH 100%!")
-    print("=" * 76)
+    if res["seo_recommendations"]:
+        print("-" * 78)
+        print("  DE XUAT TOI UU GOOGLE E-E-A-T & AI OVERVIEWS:")
+        for rec in res["seo_recommendations"]:
+            print(f"    * {rec}")
+    print("=" * 78)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Viet Humanizer Studio v3.0 — Self-Contained 4-Axis Analyzer")
+    parser = argparse.ArgumentParser(description="Viet Humanizer Studio v4.0 — Self-Contained 5-Axis Anti-AI & Google E-E-A-T Analyzer")
     parser.add_argument("--input", required=True, help="Path to text/markdown file to analyze")
     parser.add_argument("--source", default=None, help="Optional path to original AI draft for fact & overlap comparison")
     parser.add_argument("--keywords", default="", help="Optional comma-separated SEO keywords to verify")

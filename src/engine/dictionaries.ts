@@ -155,3 +155,58 @@ export const VI_STOPWORDS = new Set([
   'mới', 'cũ', 'thêm', 'làm', 'đầu', 'cuối', 'khu', 'đất', 'dự', 'án',
   'the', 'and', 'of', 'to', 'in', 'is', 'for', 'with', 'that', 'on', 'as',
 ]);
+
+// --- NEW v4.0: Official Google Search Central E-E-A-T & SEO/AI Search Signals ---
+export const VAGUE_ATTRIBUTION_VI: string[] = [
+  'theo các chuyên gia', 'theo nhiều chuyên gia', 'theo giới chuyên gia',
+  'theo nhiều nguồn tin', 'theo một số nguồn tin', 'nhiều người cho rằng',
+  'một số người tin rằng', 'được biết là', 'theo đánh giá chung',
+  'các nghiên cứu chỉ ra rằng', 'theo thống kê chung', 'người ta thường nói',
+  'theo giới thạo tin', 'nhiều ý kiến cho rằng',
+];
+
+export const YMYL_HYPE_CLICKBAIT_VI: string[] = [
+  'chắc chắn sinh lời', 'cam kết tăng giá', 'đảm bảo sinh lời', 'sinh lời chắc chắn',
+  'không có rủi ro', '0% rủi ro', 'lợi nhuận khủng', 'cơ hội ngàn năm có một',
+  'cơ hội có một không hai', 'mua ngay kẻo lỡ', 'sốt đất', 'cháy hàng',
+  'đột phá ngoạn mục', 'bí mật gây sốc', 'sự thật ít ai biết', 'độc quyền siêu hiếm',
+  'tăng giá phi mã', 'đảm bảo 100%', 'chắc chắn thành công', 'bạn sẽ không tin',
+  'siêu lợi nhuận', 'nhân đôi tài sản', 'bùng nổ lợi nhuận',
+];
+
+export const FLUFF_OPENING_PATTERNS_VI: RegExp[] = [
+  /^\s*trong bối cảnh\b/i,
+  /^\s*trong thời đại\b/i,
+  /^\s*hiện nay,\s/i,
+  /^\s*ngày nay,\s/i,
+  /^\s*thị trường\b.{0,45}\bđang (?:ngày càng|dành sự quan tâm|thu hút)/i,
+  /^\s*bạn đang tìm hiểu\b/i,
+  /^\s*bạn có biết\b/i,
+  /^\s*có bao giờ bạn\b/i,
+  /^\s*như chúng ta đã biết\b/i,
+  /^\s*không thể phủ nhận\b/i,
+  /^\s*khi nhắc đến\b/i,
+];
+
+export const EXPERIENCE_OBSERVATION_REGEXES_VI: RegExp[] = [
+  /\bsố\s+\d+\s+đường\b/gi,
+  /\b(?:phường|quận|huyện|xã|thị trấn)\s+[A-ZÀ-ỸĐ]/g,
+  /\b(?:mặt tiền|hẻm|ngã tư|vòng xoay|nút giao|trục đường)\b/gi,
+  /\bcách\b.{1,25}\b\d+(?:[.,]\d+)?\s*(?:m|km|phút)\b/gi,
+  /\b(?:giờ cao điểm|giờ tan tầm|thực địa|hiện trường|hiện trạng|khảo sát|quan sát|kiểm tra trực tiếp|đo thực tế|thử nghiệm|sử dụng thực tế|trải nghiệm thực tế|trên thực tế|đi thực tế)\b/gi,
+  /\b(?:mật độ dân cư|mật độ xây dựng|hạ tầng xung quanh|lối thoát xe|nhà phố|khu dân cư hiện hữu)\b/gi,
+];
+
+export const TRUST_NUANCE_REGEXES_VI: RegExp[] = [
+  /\b(?:chưa có văn bản|chưa được phê duyệt|chưa chính thức|chưa xác nhận|mới dừng ở|mới là đề xuất|đề xuất|đang lấy ý kiến|đang chờ|dự kiến)\b/gi,
+  /\b(?:rủi ro|hạn chế|nhược điểm|lưu ý|điều kiện|phụ thuộc vào|áp lực|ùn tắc|chậm tiến độ|chi phí phát sinh|cần kiểm chứng)\b/gi,
+  /\b(?:tách bạch|phân biệt rõ|khác với|trái lại|ngược lại|tuy nhiên|mặt khác|song cần)\b/gi,
+];
+
+export const AUTHORITY_SOURCE_REGEXES_VI: RegExp[] = [
+  /\b(?:UBND|Sở\s+[A-ZÀ-ỸĐ]|Bộ\s+[A-ZÀ-ỸĐ]|Chính phủ|Quốc hội|Nghị định|Thông tư|Quyết định|Luật\s+[A-ZÀ-ỸĐ])/g,
+  /\b(?:quy hoạch\s+1\/\d+|1\/500|1\/2000|giấy phép|chấp thuận chủ trương|hồ sơ pháp lý|hồ sơ|niêm yết|công bố|phê duyệt)\b/gi,
+  /\b(?:Tập đoàn|Công ty\s+(?:TNHH|Cổ phần|CP)|Cổ phần|TNHH)\b/gi,
+  /\b(?:báo chí đưa tin|theo hồ sơ|theo tài liệu|theo dữ liệu|theo báo cáo|theo VOV|theo VnExpress|theo Tuổi Trẻ|theo CafeF)\b/gi,
+  /\b(?:năm\s+(?:19|20)\d{2}|tháng\s+\d{1,2}\/(?:19|20)\d{2}|quý\s+[1-4]\/(?:19|20)\d{2})\b/gi,
+];

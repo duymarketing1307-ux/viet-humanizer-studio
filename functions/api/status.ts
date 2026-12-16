@@ -22,7 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
 
   return new Response(
     JSON.stringify({
-      version: '3.1.0',
+      version: '4.0.0',
       serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
       usRelayActive: Boolean(env.GEMINI_RELAY),
       providers,

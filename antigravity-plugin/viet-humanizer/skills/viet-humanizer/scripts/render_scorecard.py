@@ -83,7 +83,11 @@ def render_html(
     ax1 = int(axes.get("quetext_fact_directness", score))
     ax2 = int(axes.get("gptzero_burstiness_rhythm", score))
     ax3 = int(axes.get("turnitin_anti_echo_entropy", score))
-    ax4 = int(axes.get("google_seo_eeat_hygiene", 100 if after.get("seo_hygiene", {}).get("passed", False) else 40))
+    ax4 = int(axes.get("google_eeat_trust", axes.get("google_seo_eeat_hygiene", 100 if after.get("seo_hygiene", {}).get("passed", False) else 40)))
+    ax5 = int(axes.get("google_seo_ai_search", 100))
+    eeat = after.get("eeat_breakdown") or {}
+    seo_ai = after.get("seo_ai_search") or {}
+    recs = after.get("seo_recommendations") or []
 
     after_sum = after.get("summary", {})
     before_sum = before.get("summary", {}) if before else {}
@@ -175,18 +179,28 @@ def render_html(
         """
 
     axes_block = (
-        build_axis_card("Trực diện & Dữ kiện", "Chuẩn Quetext (0 giọng răn dạy, 0 danh từ đệm)", ax1)
-        + build_axis_card("Nhịp câu & Đoạn đa tầng", "Chuẩn GPTZero (CV câu + đoạn 1..5 câu + 0 vùng phẳng)", ax2)
-        + build_axis_card("Chống Lặp ý & Entropy", "Chuẩn Turnitin / Originality (0 thắt nơ, 0 echo)", ax3)
-        + build_axis_card("An toàn SEO & E-E-A-T", "Chuẩn Google (0 ký tự ẩn, 100% số liệu & từ khóa)", ax4)
+        build_axis_card("1. Trực diện & Dữ kiện", "Chuẩn Quetext (0 giọng răn dạy, 0 danh từ đệm)", ax1)
+        + build_axis_card("2. Nhịp câu & Đoạn đa tầng", "Chuẩn GPTZero (CV câu + đoạn 1..5 câu + 0 vùng phẳng)", ax2)
+        + build_axis_card("3. Chống Lặp ý & Entropy", "Chuẩn Turnitin / Originality (0 thắt nơ, 0 echo)", ax3)
+        + build_axis_card(
+            "4. Tín hiệu Người thật E-E-A-T",
+            f"Google Raters: E1={eeat.get('experience', ax4)} · E2={eeat.get('expertise', ax4)} · A={eeat.get('authoritativeness', ax4)} · T={eeat.get('trustworthiness', ax4)}",
+            ax4,
+        )
+        + build_axis_card(
+            "5. Cấu trúc SEO & AI Overviews",
+            f"Answer-First: {'ĐẠT' if seo_ai.get('answer_first_passed', True) else 'Cần chỉnh'} · H1={seo_ai.get('h1_count', 0)}/H2={seo_ai.get('h2_count', 0)} · RAG {seo_ai.get('citable_para_ratio_pct', 100)}%",
+            ax5,
+        )
     )
+    recs_html = "".join(f"<li>{html.escape(r)}</li>" for r in recs) if recs else "<li>Đạt chuẩn xuất bản Google Search Essentials.</li>"
 
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Viet Humanizer Studio v3.0 — Báo cáo Kiểm định Khép kín 4 Trục</title>
+<title>Viet Humanizer Studio v4.0 — Báo cáo Kiểm định Khép kín 5 Trục &amp; Google E-E-A-T</title>
 <style>
   :root {{
     --card: #ffffff;
@@ -346,9 +360,9 @@ def render_html(
 <body>
 <div class="container">
   <div class="hero">
-    <div class="badge-top">VIET HUMANIZER STUDIO v3.0 · HỆ THỐNG KHÉP KÍN 4 TRỤC</div>
-    <h1>Báo cáo Tự nhiên hóa &amp; Chống Báo Oan AI Cục bộ</h1>
-    <p>Tự kiểm định toàn diện theo 4 trục độc lập (Quetext · GPTZero · Turnitin/Originality · Google E-E-A-T) + Phản biện độc lập <code>ai-critic</code> — sẵn sàng xuất bản ngay không cần qua công cụ thứ 3.</p>
+    <div class="badge-top">VIET HUMANIZER STUDIO v4.0 · HỆ THỐNG KHÉP KÍN 5 TRỤC &amp; GOOGLE E-E-A-T</div>
+    <h1>Báo cáo Tự nhiên hóa 0% AI &amp; Chuẩn SEO Google Thời Đại AI</h1>
+    <p>Tự kiểm định toàn diện theo 5 trục độc lập (Quetext · GPTZero · Turnitin · Google E-E-A-T · SEO &amp; AI Overviews) + Phản biện độc lập <code>ai-critic</code>.</p>
   </div>
 
   {before_card_block}
@@ -368,7 +382,7 @@ def render_html(
 
     <div class="card">
       <div class="card-header">
-        <h2>Chứng nhận 4 Trục Cục bộ (v3.0)</h2>
+        <h2>Chứng nhận 5 Trục Cục bộ (v4.0)</h2>
       </div>
       <div class="gauge-wrap">
         <svg class="gauge-svg" viewBox="0 0 220 125">
@@ -412,6 +426,11 @@ def render_html(
   </div>
 
   <div class="section-stack">
+    <div class="rhythm-card">
+      <h3>Khuyến nghị Tối ưu Google E-E-A-T, AI Overviews &amp; Who–How–Why</h3>
+      <ul style="margin:6px 0 0;padding-left:20px;font-size:13.5px;color:#334155;line-height:1.7;">{recs_html}</ul>
+    </div>
+
     <div class="rhythm-card">
       <h3>Bản đồ Điểm yếu Cửa sổ Trượt (Sliding-Window Weak-Spot Heatmap — 6 câu/vùng)</h3>
       <p class="hint">Mỗi vùng 6 câu liên tiếp được kiểm tra độc lập về CV nhịp câu, mật độ dữ kiện và đa dạng mở câu để loại bỏ mọi "weak spot" dễ bị báo oan.</p>
