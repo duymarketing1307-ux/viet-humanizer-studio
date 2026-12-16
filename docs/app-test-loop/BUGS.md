@@ -12,8 +12,8 @@
 | BUG-008 | `check_plagiarism.py` chấm `100% Độc bản` ảo cho 0-prose và lệch công thức cộng `%` giữa `exact/paraphrase` với `overall` | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`826aca2`) | 2026-12-16 (round-003-retest) | [round-003-retest.md](./round-003-retest.md) |
 | BUG-009 | `check_plagiarism.py` nuốt lý do lỗi thật (`warnings`) khi toàn bộ nguồn `--compare` bị chặn SSRF hoặc không tìm thấy | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`826aca2`) | 2026-12-16 (round-003-retest) | [round-003-retest.md](./round-003-retest.md) |
 | BUG-010 | `check_plagiarism.py` thiếu kiểm tra SSRF trước mỗi bước HTTP redirect và chưa lọc MIME binary/`image/svg+xml` | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`826aca2`) | 2026-12-16 (round-003-retest) | [round-003-retest.md](./round-003-retest.md) |
-| BUG-011 | `check_plagiarism.py` bị lách bằng ký tự ẩn Zero-Width (`\u200b`/`\u00ad`), tụt phát hiện từ `100%` xuống `54%` | P1 | READY_FOR_RETEST | Windows NT 10.0 Physical, Python 3.14.7 (`round-004-code`) | 2026-12-16 (round-004-code) | [round-004-code.md](./round-004-code.md) |
-| BUG-012 | `check_plagiarism.py` crash stack trace `UnicodeDecodeError` khi lỡ truyền tệp nhị phân vào `--input` hoặc `--compare` | P2 | READY_FOR_RETEST | Windows NT 10.0 Physical, Python 3.14.7 (`round-004-code`) | 2026-12-16 (round-004-code) | [round-004-code.md](./round-004-code.md) |
+| BUG-011 | `check_plagiarism.py` bị lách bằng ký tự ẩn Zero-Width (`\u200b`/`\u00ad`), tụt phát hiện từ `100%` xuống `54%` | P1 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
+| BUG-012 | `check_plagiarism.py` crash stack trace `UnicodeDecodeError` khi lỡ truyền tệp nhị phân vào `--input` hoặc `--compare` | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -27,5 +27,5 @@
 - **BUG-008**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner) → `READY_FOR_RETEST` (round-003-code, `826aca2`) → `VERIFIED` (round-003-retest).
 - **BUG-009**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner) → `READY_FOR_RETEST` (round-003-code, `826aca2`) → `VERIFIED` (round-003-retest).
 - **BUG-010**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner) → `READY_FOR_RETEST` (round-003-code, `826aca2`) → `VERIFIED` (round-003-retest).
-- **BUG-011**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code).
-- **BUG-012**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code).
+- **BUG-011**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
+- **BUG-012**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).

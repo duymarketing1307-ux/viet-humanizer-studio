@@ -15,10 +15,10 @@
 | BUG-011 | Textarea chính và toàn bộ ô nhập nguồn đối chiếu trong tab Check Đạo Văn thiếu `id`/`<label>`/`aria-label` | P2 | VERIFIED | Chromium Desktop `1440x900` (`826aca2`) | 2026-12-16 (round-003-retest) | [round-003-retest.md](./round-003-retest.md) |
 | BUG-012 | Bộ đếm từ trên Toast sau khi Lấy bài (`9.468 từ`) không khớp badge editor (`9.065 từ`) | P3 | VERIFIED | Chromium Desktop `1440x900` (`826aca2`) | 2026-12-16 (round-003-retest) | [round-003-retest.md](./round-003-retest.md) |
 | BUG-013 | Nút tab mất `.active` nháy trắng-trên-trắng, `warningNote` cắt cụt giữa câu tiếng Anh và Mobile cuộn lồng khung nguồn | P3 | VERIFIED | Chromium `1440x900` & Mobile `390x844` (`826aca2`) | 2026-12-16 (round-003-retest) | [round-003-retest.md](./round-003-retest.md) |
-| BUG-014 | Lách đạo văn & đếm sai từ bằng ký tự ẩn Zero-Width (`\u200b`/`\u00ad`) làm tụt tỷ lệ phát hiện từ `100%` xuống `54%` | P1 | READY_FOR_RETEST | Chromium Desktop `1440x900` (`round-004-code`) | 2026-12-16 (round-004-code) | [round-004-code.md](./round-004-code.md) |
-| BUG-015 | Hỏng nút Back/Forward trình duyệt khi chuyển giữa `#humanizer` ↔ `#plagiarism` do dùng `replaceState` | P2 | READY_FOR_RETEST | Chromium Desktop `1440x900` (`round-004-code`) | 2026-12-16 (round-004-code) | [round-004-code.md](./round-004-code.md) |
-| BUG-016 | Tràn ngang nội bộ trên Mobile `390x844` (`overflowCount = 7`) khi bài viết/URL chứa chuỗi siêu dài không dấu cách | P2 | READY_FOR_RETEST | Chromium Mobile `390x844` (`round-004-code`) | 2026-12-16 (round-004-code) | [round-004-code.md](./round-004-code.md) |
-| BUG-017 | Thẻ nguồn `.plag-src-card` không chọn được bằng bàn phím (`Tab`+`Enter`) và dòng `Động cơ quét` chưa trừ nguồn bị Exclude | P2 | READY_FOR_RETEST | Chromium Desktop `1440x900` (`round-004-code`) | 2026-12-16 (round-004-code) | [round-004-code.md](./round-004-code.md) |
+| BUG-014 | Lách đạo văn & đếm sai từ bằng ký tự ẩn Zero-Width (`\u200b`/`\u00ad`) làm tụt tỷ lệ phát hiện từ `100%` xuống `54%` | P1 | VERIFIED | Chromium Desktop `1440x900` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
+| BUG-015 | Hỏng nút Back/Forward trình duyệt khi chuyển giữa `#humanizer` ↔ `#plagiarism` do dùng `replaceState` | P2 | VERIFIED | Chromium Desktop `1440x900` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
+| BUG-016 | Tràn ngang nội bộ trên Mobile `390x844` (`overflowCount = 7`) khi bài viết/URL chứa chuỗi siêu dài không dấu cách | P2 | VERIFIED | Chromium Mobile `390x844` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
+| BUG-017 | Thẻ nguồn `.plag-src-card` không chọn được bằng bàn phím (`Tab`+`Enter`) và dòng `Động cơ quét` chưa trừ nguồn bị Exclude | P2 | VERIFIED | Chromium Desktop `1440x900` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -35,7 +35,7 @@
 - **BUG-011**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner) → `READY_FOR_RETEST` (round-003-code, `826aca2`) → `VERIFIED` (round-003-retest).
 - **BUG-012**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner) → `READY_FOR_RETEST` (round-003-code, `826aca2`) → `VERIFIED` (round-003-retest).
 - **BUG-013**: `OPEN` (round-003-tester) → `PLANNED` (round-003-planner) → `READY_FOR_RETEST` (round-003-code, `826aca2`) → `VERIFIED` (round-003-retest).
-- **BUG-014**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code).
-- **BUG-015**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code).
-- **BUG-016**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code).
-- **BUG-017**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code).
+- **BUG-014**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
+- **BUG-015**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
+- **BUG-016**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
+- **BUG-017**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
