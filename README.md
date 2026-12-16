@@ -1,51 +1,61 @@
-# Viet Humanizer Studio v3.0 — Web App (Cloudflare Pages `.pages.dev`)
+# Viet Humanizer Studio v3.1 — Web App (`.pages.dev`) + Antigravity Plugin v3.0
 
-Ứng dụng web khép kín 4 trục giúp team content viết lại nội dung AI (ChatGPT, Gemini) sang tiếng Việt chuẩn người thật và Google SEO E-E-A-T, deploy tự động qua **GitHub Actions → Cloudflare Pages (`.pages.dev`)** — chỉ cần push lên `main` là toàn team **F5 có bản mới ngay** (đã cấu hình `Cache-Control: no-cache` cho `index.html`).
+Hệ thống khép kín **4 trục kiểm định cục bộ** (Quetext · GPTZero · Turnitin/Originality · Google SEO E-E-A-T) giúp đội ngũ content chuyển đổi bản nháp AI (ChatGPT, Gemini) sang tiếng Việt chuẩn người thật, bảo toàn 100% số liệu & pháp lý, giảm nguy cơ báo oan AI xuống mức tối thiểu.
 
----
-
-## 1. Cách đưa lên GitHub & Deploy tự động ra link `.pages.dev` (Làm 1 lần)
-
-### Bước 1: Tạo repo trên GitHub và đẩy code lên
-1. Tạo 1 repository mới trên GitHub (ví dụ `viet-humanizer-web`, Public hoặc Private đều được).
-2. Mở terminal trong thư mục dự án này và chạy:
-   ```bash
-   git init
-   git add .
-   git commit -m "feat: Viet Humanizer Studio v3.0 Web App"
-   git branch -M main
-   git remote add origin https://github.com/<USERNAME>/<REPO_NAME>.git
-   git push -u origin main
-   ```
-
-### Bước 2: Tạo Project Cloudflare Pages & lấy 2 Secret cho GitHub Actions
-1. Vào **Cloudflare Dashboard** → **Workers & Pages** → **Create** → **Pages** → **Direct Upload** (tạo project tên **`viet-humanizer-studio`**; lần đầu có thể upload tạm thư mục `dist/` hoặc để GitHub Actions tự tạo).
-2. Lấy **`CLOUDFLARE_ACCOUNT_ID`** (ở cột phải trang Overview của Cloudflare Dashboard).
-3. Vào **My Profile** → **API Tokens** → **Create Token** → dùng template **Edit Cloudflare Workers** (hoặc Custom Token có quyền `Account > Cloudflare Pages: Edit`) → lưu lại **`CLOUDFLARE_API_TOKEN`**.
-4. Vào GitHub Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, thêm đủ 2 biến:
-   - `CLOUDFLARE_API_TOKEN`
-   - `CLOUDFLARE_ACCOUNT_ID`
-
-### Bước 3: Cài API Key AI chung cho cả team (Hybrid Mode)
-1. Vào Cloudflare Dashboard → **Workers & Pages** → **`viet-humanizer-studio`** → **Settings** → **Environment variables** (chọn mục **Production**).
-2. Thêm biến bí mật (chọn loại **Encrypted / Secret**):
-   - `DEFAULT_PROVIDER` = `gemini`
-   - `GEMINI_API_KEY` = `<Key lấy miễn phí tại https://aistudio.google.com/apikey>`
-   - *(Tùy chọn)* `GEMINI_MODEL` = `gemini-3.5-flash-lite`
-3. Vào tab **Actions** trên GitHub bấm **Run workflow** (hoặc push 1 commit mới lên `main`). Sau ~40 giây, GitHub Actions báo xanh → mở **`https://viet-humanizer-studio.pages.dev`** là cả team dùng ngay!
-
-> **Cơ chế Hybrid:** Khi server đã cài `GEMINI_API_KEY`, cả team vào web dùng ngay không cần nhập gì. Nếu ai muốn dùng key riêng (OpenAI / OpenRouter / Gemini riêng), chỉ cần bấm **Cài đặt AI** trên góc phải web.
+- **Web App live:** https://viet-humanizer-studio.pages.dev
+- **Kho mã nguồn:** https://github.com/duymarketing1307-ux/viet-humanizer-studio
 
 ---
 
-## 2. Chạy thử trên máy cá nhân (Local)
+## Cấu trúc kho mã nguồn
+
+| Thư mục / Tệp | Chức năng |
+|---|---|
+| `src/` | Giao diện React 19 + TypeScript + bộ đo 4 trục cục bộ (chạy trực tiếp trên trình duyệt) |
+| `functions/api/` | Cloudflare Pages Functions (`/api/status`, `/api/models`, `/api/llm`) tự quét model Gemini 4 / 3.x và tối ưu `thinkingLevel: MINIMAL` + failover tự động |
+| `relay-worker/` | Cloudflare Worker nội bộ (`viet-humanizer-relay`, ghim vùng `gcp:us-central1`) giúp gọi Google Gemini API ổn định từ Việt Nam, chấm dứt lỗi `400 User location is not supported` |
+| `antigravity-plugin/` | Trọn bộ **Antigravity Plugin `viet-humanizer` v3.0.0** kèm bộ cài 1-click cho Windows (`CAI_DAT_WINDOWS.bat`) và macOS/Linux (`cai_dat_macos_linux.command`) |
+| `.github/workflows/` | GitHub Actions tự động build & deploy lên Cloudflare Pages mỗi khi push lên nhánh `main` (F5 là có bản mới) |
+
+---
+
+## 1. Dành cho Team Content — Hai cách sử dụng
+
+### Cách A: Dùng ngay Web App trên trình duyệt (Không cần cài đặt)
+1. Mở **https://viet-humanizer-studio.pages.dev** (bấm **Ctrl + F5** mỗi khi có bản cập nhật).
+2. Dán bản nháp từ ChatGPT/Gemini → chọn giọng văn (mặc định *Thực địa BĐS*) → nhập từ khóa SEO → bấm **Humanize 0% AI**.
+3. Mặc định sử dụng **`gemini-4-hydrogen`** qua **US Relay** bằng Server Key chung của team. Có thể đổi model hoặc dùng key riêng trong mục **Cài đặt AI (⚙️)**.
+
+### Cách B: Cài Antigravity Plugin v3.0 trên máy cá nhân (tận dụng gói Gemini Pro / Antigravity)
+1. Tải toàn bộ repo (Code → Download ZIP) hoặc `git pull` để cập nhật bản mới nhất.
+2. Mở thư mục `antigravity-plugin/`:
+   - **Windows:** Nhấp đúp `CAI_DAT_WINDOWS.bat`
+   - **macOS / Linux:** Chạy `cai_dat_macos_linux.command`
+3. Xem hướng dẫn chi tiết tại [`antigravity-plugin/HUONG_DAN_CAI_DAT_NHANH.md`](antigravity-plugin/HUONG_DAN_CAI_DAT_NHANH.md).
+
+---
+
+## 2. Cấu hình tự động đồng bộ GitHub Actions → Cloudflare Pages
+
+Để mỗi lần push commit mới lên `main` tự động cập nhật bản mới ra `.pages.dev`:
+
+1. Vào GitHub Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, thêm 2 biến:
+   - `CLOUDFLARE_API_TOKEN` *(Token có quyền `Cloudflare Pages: Edit`)*
+   - `CLOUDFLARE_ACCOUNT_ID` *(Account ID của Cloudflare)*
+2. Trên Cloudflare Dashboard → **Workers & Pages** → **`viet-humanizer-studio`** → **Settings** → **Variables and secrets (Production)**, đảm bảo đã có Secret:
+   - `GEMINI_API_KEY` *(lấy miễn phí tại https://aistudio.google.com/apikey)*
+3. Khi sửa code xong chỉ cần `git push origin main` → GitHub Actions chạy xanh sau ~40 giây → team bấm **F5** nhận bản mới ngay (đã thiết lập `Cache-Control: no-cache` cho `index.html`).
+
+---
+
+## 3. Chạy phát triển trên máy cá nhân (Local)
 
 ```bash
 npm install
 npm run build
-# Chạy thuần giao diện + bộ đo 4 trục:
+# Chạy giao diện + bộ đo 4 trục cục bộ:
 npm run dev
-# Hoặc chạy đầy đủ cả Cloudflare Pages Functions (/api/llm, /api/status):
+# Hoặc chạy kèm Cloudflare Pages Functions:
 cp .dev.vars.example .dev.vars   # điền GEMINI_API_KEY vào .dev.vars
 npm run pages:dev
 ```
