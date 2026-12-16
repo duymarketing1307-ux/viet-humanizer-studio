@@ -70,7 +70,7 @@ LEXICAL_SHIFTS: List[Tuple[str, List[str], float]] = [
     (r"\btương đối\b", ["khá", "cũng tạm", "tầm"], 0.45),
     (r"\bquan trọng nhất\b", ["đáng giá nhất", "ăn tiền nhất", "chính yếu nhất"], 0.55),
     (r"\byếu tố\b", ["điểm", "khía cạnh", "mặt"], 0.45),
-    (r"\btiềm năng\b", ["dư địa", "cửa sáng", "khả năng"], 0.45),
+    (r"\btiềm năng\b", ["dư địa", "cửa sáng", "biên độ"], 0.45),
     (r"\bkhả năng kết nối\b", ["đường sá đi lại", "chuyện đi qua các quận", "mạng lưới đường nối"], 0.65),
 
     # Anti-LLM "fake-expert copywriter" buzzwords cleanup
@@ -168,12 +168,26 @@ def perturb_text(text: str, keywords: List[str], intensity: float = 1.0, seed: i
     return restored.strip() + "\n", changes
 
 
+def parse_intensity(raw: str) -> float:
+    presets = {"low": 0.6, "medium": 1.0, "high": 1.35}
+    low = str(raw).strip().lower()
+    if low in presets:
+        return presets[low]
+    try:
+        val = float(low)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"Invalid intensity '{raw}'. Use a float (0.5..1.5) or preset: low, medium, high."
+        ) from exc
+    return max(0.2, min(2.0, val))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Viet Humanizer Studio — Post-LLM Statistical Perturbation Engine")
     parser.add_argument("--input", required=True, help="Input draft file path")
     parser.add_argument("--output", required=True, help="Output perturbed file path")
     parser.add_argument("--keywords", default="", help="Comma-separated SEO keywords to lock")
-    parser.add_argument("--intensity", type=float, default=1.0, help="Perturbation intensity (0.5 to 1.5, default 1.0)")
+    parser.add_argument("--intensity", type=parse_intensity, default=1.0, help="Perturbation intensity (0.5-1.5 or low/medium/high, default 1.0)")
     parser.add_argument("--seed", type=int, default=None, help="Optional deterministic random seed")
     args = parser.parse_args()
 
@@ -182,7 +196,7 @@ def main() -> int:
         print(f"ERROR: Input file not found: {in_path}", file=sys.stderr)
         return 2
 
-    text = in_path.read_text(encoding="utf-8")
+    text = in_path.read_text(encoding="utf-8-sig")
     keywords = [k.strip() for k in args.keywords.split(",") if k.strip()] if args.keywords else []
     out_text, changes = perturb_text(text, keywords=keywords, intensity=args.intensity, seed=args.seed)
 

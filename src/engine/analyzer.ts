@@ -90,6 +90,7 @@ export interface SeoAiSearchAudit {
   primaryKwInIntro: boolean;
   keywordStuffing: boolean;
   stuffedKeywords: string[];
+  missingKeywords: string[];
   wallOfTextCount: number;
   citableParaRatioPct: number;
 }
@@ -956,6 +957,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   headingScore = Math.min(25, headingScore);
 
   const stuffedKeywords: string[] = [];
+  const missingKeywords: string[] = [];
   let primaryKwInH1 = false;
   let primaryKwInIntro = false;
   let kwScore = 25;
@@ -964,8 +966,10 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
     primaryKwInH1 = Boolean(h1Text && h1Text.toLowerCase().includes(primaryKw));
     primaryKwInIntro = firstTwoLower.includes(primaryKw);
     for (const kw of comparison.keywords) {
-      if (!kw.present) kwScore -= 12;
-      else if (kw.densityPct > 3.2) {
+      if (!kw.present) {
+        missingKeywords.push(kw.keyword);
+        kwScore -= 12;
+      } else if (kw.densityPct > 3.2) {
         stuffedKeywords.push(kw.keyword);
         kwScore -= 12;
       }
@@ -984,24 +988,46 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
 
   const axisSeoAiSearch = Math.round(Math.max(0, Math.min(100, answerFirstScore + headingScore + kwScore + ragScore)));
 
+  const insufficientProse = sentences.length === 0 || totalWords < 10;
+
+  let finalAxQuetext = axisQuetext;
+  let finalAxGptzero = axisGptzero;
+  let finalAxTurnitin = axisTurnitin;
+  let finalAxEeat = axisGoogleEeat;
+  let finalAxSeo = axisSeoAiSearch;
+
   let humanScore = Math.round(
-    0.25 * axisQuetext + 0.22 * axisGptzero + 0.22 * axisTurnitin + 0.18 * axisGoogleEeat + 0.13 * axisSeoAiSearch
+    0.25 * finalAxQuetext +
+      0.22 * finalAxGptzero +
+      0.22 * finalAxTurnitin +
+      0.18 * finalAxEeat +
+      0.13 * finalAxSeo
   );
   if (!seoHygiene.passed) humanScore = Math.min(humanScore, 40);
 
   const worstWinRisk = windows.length ? Math.max(...windows.map((w) => w.riskPct)) : 0;
   const avgWinRisk = windows.length ? mean(windows.map((w) => w.riskPct)) : 0;
   let falseFlagRaw =
-    (100 - axisQuetext) * 0.35 +
-    (100 - axisGptzero) * 0.30 +
-    (100 - axisTurnitin) * 0.35 +
+    (100 - finalAxQuetext) * 0.35 +
+    (100 - finalAxGptzero) * 0.30 +
+    (100 - finalAxTurnitin) * 0.35 +
     0.2 * worstWinRisk +
     0.15 * avgWinRisk +
     vagueAttributionCount * 10 +
     ymylHypeCount * 12 +
     (stuffedKeywords.length > 0 ? 14 : 0);
   if (!seoHygiene.passed) falseFlagRaw = Math.max(falseFlagRaw, 78);
-  const falseFlagRiskPct = Math.round(Math.max(0, Math.min(99, falseFlagRaw)));
+  let falseFlagRiskPct = Math.round(Math.max(0, Math.min(99, falseFlagRaw)));
+
+  if (insufficientProse) {
+    finalAxQuetext = 0;
+    finalAxGptzero = 0;
+    finalAxTurnitin = 0;
+    finalAxEeat = 0;
+    finalAxSeo = 0;
+    humanScore = 0;
+    falseFlagRiskPct = !seoHygiene.passed ? 78 : 50;
+  }
 
   const highRiskSentences = sentences.filter((s) => s.riskLevel === 'HIGH').length;
   const mediumRiskSentences = sentences.filter((s) => s.riskLevel === 'MEDIUM').length;
@@ -1049,6 +1075,9 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   );
 
   const gateFailures: string[] = [];
+  if (insufficientProse) {
+    gateFailures.push('Nội dung văn xuôi quá ngắn (< 10 từ hoặc 0 câu hoàn chỉnh) — chưa đủ dữ liệu chấm 5 trục');
+  }
   if (!seoHygiene.passed) gateFailures.push('Google SEO Hygiene FAIL (ký tự ẩn hoặc homoglyph)');
   if (humanScore < 92) gateFailures.push(`Tổng điểm 5 trục=${humanScore} < 92`);
   if (falseFlagRiskPct > 12) gateFailures.push(`Nguy cơ báo oan AI=${falseFlagRiskPct}% > 12%`);
@@ -1064,8 +1093,9 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   if (vagueAttributionCount > 0) gateFailures.push(`[E-E-A-T] Còn ${vagueAttributionCount} cụm dẫn nguồn mơ hồ`);
   if (ymylHypeCount > 0) gateFailures.push(`[E-E-A-T Trust] Còn ${ymylHypeCount} cụm cam kết phóng đại YMYL`);
   if (stuffedKeywords.length > 0) gateFailures.push(`[Google Spam] Nhồi nhét từ khóa (> 3.2%): ${stuffedKeywords.join(', ')}`);
-  if (axisGoogleEeat < 82) gateFailures.push(`Trục 4 Google E-E-A-T=${axisGoogleEeat}/100 < 82`);
-  if (axisSeoAiSearch < 80) gateFailures.push(`Trục 5 SEO & AI Overviews=${axisSeoAiSearch}/100 < 80`);
+  if (missingKeywords.length > 0) gateFailures.push(`[SEO] Thiếu từ khóa bắt buộc: ${missingKeywords.join(', ')}`);
+  if (finalAxEeat < 82) gateFailures.push(`Trục 4 Google E-E-A-T=${finalAxEeat}/100 < 82`);
+  if (finalAxSeo < 80) gateFailures.push(`Trục 5 SEO & AI Overviews=${finalAxSeo}/100 < 80`);
   if (sourceText && comparison) {
     if (comparison.factRetentionPct < 95) gateFailures.push(`Giữ số liệu/thực thể=${comparison.factRetentionPct}% < 95%`);
     if (comparison.trigramOverlapPct > 22) gateFailures.push(`Trùng 3-gram bản gốc=${comparison.trigramOverlapPct}% > 22%`);
@@ -1079,18 +1109,18 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
     estimatedAiRiskPct: 100 - humanScore,
     falseFlagRiskPct,
     axes: {
-      quetextFactDirectness: axisQuetext,
-      gptzeroBurstinessRhythm: axisGptzero,
-      turnitinAntiEchoEntropy: axisTurnitin,
-      googleEeatTrust: axisGoogleEeat,
-      googleSeoAiSearch: axisSeoAiSearch,
-      googleSeoEeatHygiene: axisGoogleEeat,
+      quetextFactDirectness: finalAxQuetext,
+      gptzeroBurstinessRhythm: finalAxGptzero,
+      turnitinAntiEchoEntropy: finalAxTurnitin,
+      googleEeatTrust: finalAxEeat,
+      googleSeoAiSearch: finalAxSeo,
+      googleSeoEeatHygiene: finalAxEeat,
     },
     eeatBreakdown: {
-      experience: experienceScore,
-      expertise: expertiseScore,
-      authoritativeness: authorityScore,
-      trustworthiness: trustScore,
+      experience: insufficientProse ? 0 : experienceScore,
+      expertise: insufficientProse ? 0 : expertiseScore,
+      authoritativeness: insufficientProse ? 0 : authorityScore,
+      trustworthiness: insufficientProse ? 0 : trustScore,
       experienceSignals: expSignals,
       authoritySignals: authSignals,
       trustNuanceSignals,
@@ -1098,7 +1128,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
       ymylHypeCount,
     },
     seoAiSearch: {
-      answerFirstPassed,
+      answerFirstPassed: insufficientProse ? false : answerFirstPassed,
       hasFluffOpening,
       h1Count: h1List.length,
       h2Count: h2List.length,
@@ -1109,8 +1139,9 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
       primaryKwInIntro,
       keywordStuffing: stuffedKeywords.length > 0,
       stuffedKeywords,
+      missingKeywords,
       wallOfTextCount,
-      citableParaRatioPct,
+      citableParaRatioPct: insufficientProse ? 0 : citableParaRatioPct,
     },
     seoRecommendations,
     gateFailures,

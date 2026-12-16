@@ -965,6 +965,8 @@ def analyze_text(
 
     axis_seo_ai_search = int(round(max(0.0, min(100.0, answer_first_score + heading_score + kw_score + rag_score))))
 
+    insufficient_prose = (len(sentences) == 0) or (total_words < 10)
+
     # --- Composite Human Score & Independent Zero-AI False-Flag Risk % ---
     human_score = int(round(
         0.25 * axis_quetext
@@ -991,6 +993,14 @@ def analyze_text(
     if not seo_hygiene["passed"]:
         false_flag_raw = max(false_flag_raw, 78.0)
     false_flag_risk_pct = int(round(max(0.0, min(99.0, false_flag_raw))))
+
+    if insufficient_prose:
+        axis_quetext = axis_gptzero = axis_turnitin = axis_google_eeat = axis_seo_ai_search = 0
+        e1_experience = e2_expertise = a_authority = t_trust = 0
+        answer_first_passed = False
+        citable_ratio_pct = 0.0
+        human_score = 0
+        false_flag_risk_pct = 78 if not seo_hygiene["passed"] else 50
     estimated_ai_risk = 100 - human_score
 
     high_risk_count = sum(1 for s in sentences if s["risk_level"] == "HIGH")
@@ -1020,6 +1030,8 @@ def analyze_text(
 
     # --- Strict v4.0 5-Axis PASS Gate ---
     gate_failures: List[str] = []
+    if insufficient_prose:
+        gate_failures.append("Nội dung văn xuôi quá ngắn (< 10 từ hoặc 0 câu hoàn chỉnh) — chưa đủ dữ liệu chấm 5 trục")
     if not seo_hygiene["passed"]:
         gate_failures.append("Google SEO Hygiene FAIL (ký tự ẩn hoặc homoglyph)")
     if human_score < 92:
@@ -1050,6 +1062,8 @@ def analyze_text(
         gate_failures.append(f"[E-E-A-T Trust] Còn {len(ymyl_hype_hits)} cụm cam kết phóng đại / clickbait YMYL")
     if stuffed_keywords:
         gate_failures.append(f"[Google Spam] Nhồi nhét từ khóa (> 3.2%): {', '.join(stuffed_keywords)}")
+    if missing_keywords:
+        gate_failures.append(f"[SEO] Thiếu từ khóa bắt buộc: {', '.join(missing_keywords)}")
     if axis_google_eeat < 82:
         gate_failures.append(f"Trục 4 Google E-E-A-T={axis_google_eeat}/100 < 82")
     if axis_seo_ai_search < 80:
@@ -1105,6 +1119,7 @@ def analyze_text(
             "primary_kw_in_intro": primary_kw_in_intro,
             "keyword_stuffing": len(stuffed_keywords) > 0,
             "stuffed_keywords": stuffed_keywords,
+            "missing_keywords": missing_keywords,
             "wall_of_text_count": wall_of_text_count,
             "citable_para_ratio_pct": citable_ratio_pct,
         },

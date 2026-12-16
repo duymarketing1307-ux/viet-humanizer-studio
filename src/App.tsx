@@ -636,10 +636,18 @@ export default function App() {
                 Heading: H1={activeAudit.seoAiSearch.h1Count} · H2={activeAudit.seoAiSearch.h2Count} · H3=
                 {activeAudit.seoAiSearch.h3Count}
               </span>
-              <span className={`seo-chip ${activeAudit.seoAiSearch.keywordStuffing ? 'seo-bad' : 'seo-ok'}`}>
+              <span
+                className={`seo-chip ${
+                  activeAudit.seoAiSearch.keywordStuffing || activeAudit.seoAiSearch.missingKeywords.length > 0
+                    ? 'seo-bad'
+                    : 'seo-ok'
+                }`}
+              >
                 {activeAudit.seoAiSearch.keywordStuffing
                   ? `✗ Nhồi từ khóa (>3.2%): ${activeAudit.seoAiSearch.stuffedKeywords.join(', ')}`
-                  : '✓ Mật độ từ khóa tự nhiên'}
+                  : activeAudit.seoAiSearch.missingKeywords.length > 0
+                    ? `✗ Thiếu từ khóa: ${activeAudit.seoAiSearch.missingKeywords.join(', ')}`
+                    : '✓ Mật độ từ khóa tự nhiên'}
               </span>
               <span
                 className={`seo-chip ${
@@ -858,6 +866,27 @@ function SettingsModal({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -908,8 +937,11 @@ function SettingsModal({
 
         <div className="form-stack">
           <div>
-            <label className="field-label">Nhà cung cấp AI</label>
+            <label className="field-label" htmlFor="ai-provider-select">
+              Nhà cung cấp AI
+            </label>
             <select
+              id="ai-provider-select"
               className="text-input"
               value={draft.provider}
               onChange={(e) => handleProviderChange(e.target.value as AiProvider)}
@@ -928,7 +960,7 @@ function SettingsModal({
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label className="field-label" style={{ marginBottom: 0 }}>
+              <label className="field-label" htmlFor="ai-model-control" style={{ marginBottom: 0 }}>
                 Model AI {draft.provider === 'gemini' && geminiModels.length > 0 ? `(${geminiModels.length} model từ API Key)` : ''}
               </label>
               {draft.provider === 'gemini' && (
@@ -946,6 +978,7 @@ function SettingsModal({
 
             {draft.provider === 'gemini' && geminiModels.length > 0 && !customModelMode ? (
               <select
+                id="ai-model-control"
                 className="text-input"
                 value={draft.model}
                 onChange={(e) => {
@@ -969,6 +1002,7 @@ function SettingsModal({
             ) : (
               <div style={{ display: 'flex', gap: 6 }}>
                 <input
+                  id="ai-model-control"
                   className="text-input"
                   value={draft.model}
                   onChange={(e) => setDraft({ ...draft, model: e.target.value, userSelectedModel: true })}
@@ -992,8 +1026,11 @@ function SettingsModal({
           </div>
 
           <div>
-            <label className="field-label">API Key cá nhân (tùy chọn — để trống sẽ dùng Server Key của team)</label>
+            <label className="field-label" htmlFor="ai-custom-key-input">
+              API Key cá nhân (tùy chọn — để trống sẽ dùng Server Key của team)
+            </label>
             <input
+              id="ai-custom-key-input"
               type="password"
               className="text-input"
               value={draft.customApiKey}
