@@ -1024,6 +1024,9 @@ export function analyzeText(
       0.18 * finalAxEeat +
       0.13 * finalAxSeo
   );
+  if (brandBannedCount > 0) {
+    humanScore = Math.min(humanScore, Math.max(45, 84 - brandBannedCount * 6));
+  }
   if (!seoHygiene.passed) humanScore = Math.min(humanScore, 40);
 
   const worstWinRisk = windows.length ? Math.max(...windows.map((w) => w.riskPct)) : 0;
@@ -1036,7 +1039,9 @@ export function analyzeText(
     0.15 * avgWinRisk +
     vagueAttributionCount * 10 +
     ymylHypeCount * 12 +
+    brandBannedCount * 9 +
     (stuffedKeywords.length > 0 ? 14 : 0);
+  if (brandBannedCount > 0) falseFlagRaw = Math.max(falseFlagRaw, 22 + brandBannedCount * 4);
   if (!seoHygiene.passed) falseFlagRaw = Math.max(falseFlagRaw, 78);
   let falseFlagRiskPct = Math.round(Math.max(0, Math.min(99, falseFlagRaw)));
 

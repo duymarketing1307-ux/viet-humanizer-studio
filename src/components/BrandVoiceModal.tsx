@@ -44,13 +44,17 @@ export default function BrandVoiceModal({
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
+    const prevFocused = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
+        onCloseRef.current();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -74,9 +78,12 @@ export default function BrandVoiceModal({
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      prevFocused?.focus?.();
+    };
+  }, []);
 
   const ensureQuotaForNew = (): boolean => {
     if (profiles.length >= maxBrandVoices) {
@@ -141,14 +148,17 @@ export default function BrandVoiceModal({
         setImportNotice('Tệp JSON không có Brand Voice hợp lệ (cần trường name và toneRule).');
         return;
       }
+      const existingNames = new Set(profiles.map((p) => p.name.trim().toLowerCase()));
+      const updates = imported.filter((p) => existingNames.has(p.name.trim().toLowerCase()));
+      const brandNew = imported.filter((p) => !existingNames.has(p.name.trim().toLowerCase()));
       const remainingSlots = Math.max(0, maxBrandVoices - profiles.length);
-      if (remainingSlots <= 0) {
+      if (updates.length === 0 && remainingSlots <= 0) {
         const msg = `Bạn đã đạt giới hạn ${maxBrandVoices} Brand Voice của gói hiện tại. Hãy xóa bớt hoặc nâng cấp gói!`;
         setImportNotice(msg);
         onRequestUpgrade?.(msg);
         return;
       }
-      const allowed = imported.slice(0, remainingSlots);
+      const allowed = [...updates, ...brandNew.slice(0, remainingSlots)];
       if (onImportProfiles) {
         onImportProfiles(allowed);
       } else {
@@ -156,8 +166,8 @@ export default function BrandVoiceModal({
       }
       setImportNotice(
         allowed.length < imported.length
-          ? `Đã nhập ${allowed.length}/${imported.length} Brand Voice (chạm giới hạn ${maxBrandVoices} hồ sơ của gói hiện tại).`
-          : `Đã nhập thành công ${allowed.length} Brand Voice từ tệp JSON!`
+          ? `Đã đồng bộ ${allowed.length}/${imported.length} Brand Voice (chạm giới hạn ${maxBrandVoices} hồ sơ của gói hiện tại).`
+          : `Đã đồng bộ thành công ${allowed.length} Brand Voice từ tệp JSON!`
       );
     } catch {
       setImportNotice('Không thể đọc tệp JSON — vui lòng kiểm tra lại định dạng tệp đã xuất từ Viet Humanizer.');

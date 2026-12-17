@@ -44,13 +44,17 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
   const [error, setError] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
+    const prevFocused = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
+        onCloseRef.current();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -74,9 +78,12 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      prevFocused?.focus?.();
+    };
+  }, []);
 
   const plansToShow: PlanId[] = ['free', 'pro', 'premium'];
 

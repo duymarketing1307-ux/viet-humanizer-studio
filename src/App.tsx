@@ -733,12 +733,12 @@ export default function App() {
                     </>
                   )}
                 </span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
+                <div key="saas-auth-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button key="user-acct-btn" type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
                     {currentUser.role === 'admin' ? 'Mở bảng Quản trị' : 'Chi tiết hạn mức'}
                   </button>
                   {currentUser.role !== 'admin' && currentUser.plan !== 'premium' && (
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
+                    <button key="user-upgrade-btn" type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
                       <Crown size={13} /> Nâng cấp Pro
                     </button>
                   )}
@@ -752,11 +752,11 @@ export default function App() {
                   nhận ngay <strong>7 ngày Dùng thử Pro (0đ)</strong> — mở khóa Humanize AI, Check Đạo Văn Google &amp;
                   SERP!
                 </span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
+                <div key="saas-guest-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button key="guest-trial-cta" type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
                     Nhận 7 ngày Pro 0đ
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => openUpgradeGate()}>
+                  <button key="guest-pricing-cta" type="button" className="btn btn-secondary btn-sm" onClick={() => openUpgradeGate()}>
                     Xem bảng giá
                   </button>
                 </div>
@@ -765,54 +765,6 @@ export default function App() {
           </div>
         )}
       </section>
-
-      <div style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'plagiarism'}>
-        <PlagiarismChecker
-          initialText={plagiarismSeedText}
-          seedVersion={plagiarismSeedKey}
-          customGeminiKey={settings.customApiKey}
-          serperApiKey={settings.serperApiKey || ''}
-          user={currentUser}
-          saasAuthEnabled={saasAuthEnabled}
-          onRequireAuth={(reason) => openAuthGate('register', reason)}
-          onRequireUpgrade={(reason) => openUpgradeGate(reason)}
-          onQuotaUsed={() => void refreshCurrentUser()}
-          onReportReady={setLastPlagiarismReport}
-          onSendToHumanizer={(txt) => {
-            setSourceText(txt);
-            setResult(null);
-            setManualAudit(null);
-            setEditedOutput('');
-            switchAppTab('humanizer');
-            showToast('Đã chuyển văn bản sang tab Khử AI để viết lại 0% đạo văn & 0% AI!');
-          }}
-          onToast={showToast}
-        />
-      </div>
-
-      <div style={{ display: activeAppTab === 'serp' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'serp'}>
-        <SerpOutlineStudio
-          model={settings.model}
-          customGeminiKey={settings.customApiKey}
-          serperApiKey={settings.serperApiKey || ''}
-          serperConfiguredOnServer={Boolean(serverStatus?.serperConfigured)}
-          user={currentUser}
-          saasAuthEnabled={saasAuthEnabled}
-          onRequireAuth={(reason) => openAuthGate('register', reason)}
-          onRequireUpgrade={(reason) => openUpgradeGate(reason)}
-          onQuotaUsed={() => void refreshCurrentUser()}
-          onSendOutlineToHumanizer={(outlineMd, kw) => {
-            setSourceText(outlineMd);
-            setKeywordsInput(kw);
-            setResult(null);
-            setManualAudit(null);
-            setEditedOutput('');
-            switchAppTab('humanizer');
-            showToast(`Đã đưa dàn ý & từ khóa "${kw}" sang tab Khử AI / Viết bài!`);
-          }}
-          onToast={showToast}
-        />
-      </div>
 
       <div style={{ display: activeAppTab === 'humanizer' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'humanizer'}>
 
@@ -897,6 +849,7 @@ export default function App() {
           <div className="panel-foot">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input
+                id="humanizer-doc-upload"
                 ref={fileUploadRef}
                 type="file"
                 accept=".docx,.pdf,.txt,.md"
@@ -1420,6 +1373,54 @@ export default function App() {
       )}
       </div>
 
+      <div style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'plagiarism'}>
+        <PlagiarismChecker
+          initialText={plagiarismSeedText}
+          seedVersion={plagiarismSeedKey}
+          customGeminiKey={settings.customApiKey}
+          serperApiKey={settings.serperApiKey || ''}
+          user={currentUser}
+          saasAuthEnabled={saasAuthEnabled}
+          onRequireAuth={(reason) => openAuthGate('register', reason)}
+          onRequireUpgrade={(reason) => openUpgradeGate(reason)}
+          onQuotaUsed={() => void refreshCurrentUser()}
+          onReportReady={setLastPlagiarismReport}
+          onSendToHumanizer={(txt) => {
+            setSourceText(txt);
+            setResult(null);
+            setManualAudit(null);
+            setEditedOutput('');
+            switchAppTab('humanizer');
+            showToast('Đã chuyển văn bản sang tab Khử AI để viết lại 0% đạo văn & 0% AI!');
+          }}
+          onToast={showToast}
+        />
+      </div>
+
+      <div style={{ display: activeAppTab === 'serp' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'serp'}>
+        <SerpOutlineStudio
+          model={settings.model}
+          customGeminiKey={settings.customApiKey}
+          serperApiKey={settings.serperApiKey || ''}
+          serperConfiguredOnServer={Boolean(serverStatus?.serperConfigured)}
+          user={currentUser}
+          saasAuthEnabled={saasAuthEnabled}
+          onRequireAuth={(reason) => openAuthGate('register', reason)}
+          onRequireUpgrade={(reason) => openUpgradeGate(reason)}
+          onQuotaUsed={() => void refreshCurrentUser()}
+          onSendOutlineToHumanizer={(outlineMd, kw) => {
+            setSourceText(outlineMd);
+            setKeywordsInput(kw);
+            setResult(null);
+            setManualAudit(null);
+            setEditedOutput('');
+            switchAppTab('humanizer');
+            showToast(`Đã đưa dàn ý & từ khóa "${kw}" sang tab Khử AI / Viết bài!`);
+          }}
+          onToast={showToast}
+        />
+      </div>
+
       {/* Settings Modal (Hybrid API Key + Live Model Discovery) */}
       {showSettings && (
         <SettingsModal
@@ -1449,11 +1450,19 @@ export default function App() {
             showToast(`Đã lưu Brand Voice "${prof.name}" (${prof.bannedPhrases.length} từ cấm công ty)!`);
           }}
           onImportProfiles={(imported) => {
-            const merged = [...imported, ...brandVoices].slice(0, effectiveLimits.maxBrandVoices);
+            const byName = new Map<string, BrandVoiceProfile>();
+            for (const p of brandVoices) byName.set(p.name.trim().toLowerCase(), p);
+            for (const imp of imported) {
+              const key = imp.name.trim().toLowerCase();
+              const prev = byName.get(key);
+              byName.set(key, prev ? { ...imp, id: prev.id } : imp);
+            }
+            const merged = [...byName.values()].slice(0, effectiveLimits.maxBrandVoices);
             saveBrandVoices(merged);
             setBrandVoices(merged);
-            if (imported[0]) setActiveBrandId(imported[0].id);
-            showToast(`Đã nhập ${imported.length} Brand Voice từ tệp JSON!`);
+            const firstImported = imported[0] ? byName.get(imported[0].name.trim().toLowerCase()) : null;
+            if (firstImported) setActiveBrandId(firstImported.id);
+            showToast(`Đã đồng bộ ${imported.length} Brand Voice từ tệp JSON!`);
           }}
           onDeleteProfile={(id) => {
             const next = deleteBrandVoice(id);

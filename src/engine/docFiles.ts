@@ -388,7 +388,7 @@ export async function exportReportToDocx(payload: ExportScorecardPayload): Promi
       spacing: { after: 80 },
       children: [
         new TextRun({
-          text: 'BÁO CÁO NGHIỆM THU CONTENT — VIET HUMANIZER STUDIO v5.0',
+          text: 'BÁO CÁO NGHIỆM THU CONTENT — VIET HUMANIZER STUDIO v6.0',
           bold: true,
           font: 'Calibri',
           size: 30,
@@ -435,13 +435,13 @@ export async function exportReportToDocx(payload: ExportScorecardPayload): Promi
   }
 
   const docFile = new Document({
-    creator: 'Viet Humanizer Studio v5.0 (viethumanizer.io.vn)',
+    creator: 'Viet Humanizer Studio v6.0 (viethumanizer.io.vn)',
     title: payload.title || 'Viet Humanizer Scorecard Report',
     sections: [{ children }],
   });
 
   const blob = await Packer.toBlob(docFile);
-  const fileName = `${slugifyFilename(payload.title || 'bai-viet-seo')}-v5.docx`;
+  const fileName = `${slugifyFilename(payload.title || 'bai-viet-seo')}-v6.docx`;
   triggerDownload(blob, fileName);
   return fileName;
 }
@@ -492,7 +492,7 @@ export function exportScorecardPdf(payload: ExportScorecardPayload, downloadHtml
 <html lang="vi">
 <head>
 <meta charset="utf-8" />
-<title>${escapeHtml(payload.title || 'Báo cáo Scorecard')} — Viet Humanizer Studio v5.0</title>
+<title>${escapeHtml(payload.title || 'Báo cáo Scorecard')} — Viet Humanizer Studio v6.0</title>
 <style>
   @page { size: A4; margin: 16mm 14mm; }
   * { box-sizing: border-box; }
@@ -530,7 +530,7 @@ export function exportScorecardPdf(payload: ExportScorecardPayload, downloadHtml
   <div class="sheet">
     <div class="hdr">
       <div>
-        <div class="brand">VIET HUMANIZER STUDIO v5.0 — SCORECARD NGHIỆM THU</div>
+        <div class="brand">VIET HUMANIZER STUDIO v6.0 — SCORECARD NGHIỆM THU</div>
         <div class="meta">Ngày xuất: ${escapeHtml(today)} · Giọng văn: ${escapeHtml(payload.voiceName)} · Từ khóa: ${escapeHtml(payload.keywords.join(', ') || 'Chưa đặt')}</div>
       </div>
       <span class="pill">${escapeHtml(a.overallStatus)} · ${a.summary.totalWords} từ</span>
@@ -697,7 +697,7 @@ export async function exportSerpBriefToDocx(brief: SerpBriefDocxPayload): Promis
   ];
 
   const doc = new Document({
-    creator: 'Viet Humanizer Studio v5.0 (viethumanizer.io.vn)',
+    creator: 'Viet Humanizer Studio v6.0 (viethumanizer.io.vn)',
     title: `Brief SEO - ${brief.keyword}`,
     sections: [{ children: lines }],
   });

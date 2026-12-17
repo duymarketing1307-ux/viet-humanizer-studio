@@ -559,6 +559,7 @@ export default function PlagiarismChecker({
               ) : (
                 <>
                   <input
+                    id="plagiarism-doc-upload"
                     ref={plagFileRef}
                     type="file"
                     accept=".docx,.pdf,.txt,.md"

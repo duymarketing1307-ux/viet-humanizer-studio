@@ -19,6 +19,10 @@
 | BUG-015 | Hỏng nút Back/Forward trình duyệt khi chuyển giữa `#humanizer` ↔ `#plagiarism` do dùng `replaceState` | P2 | VERIFIED | Chromium Desktop `1440x900` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
 | BUG-016 | Tràn ngang nội bộ trên Mobile `390x844` (`overflowCount = 7`) khi bài viết/URL chứa chuỗi siêu dài không dấu cách | P2 | VERIFIED | Chromium Mobile `390x844` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
 | BUG-017 | Thẻ nguồn `.plag-src-card` không chọn được bằng bàn phím (`Tab`+`Enter`) và dòng `Động cơ quét` chưa trừ nguồn bị Exclude | P2 | VERIFIED | Chromium Desktop `1440x900` (`247e195`) | 2026-12-16 (round-004-retest) | [round-004-retest.md](./round-004-retest.md) |
+| BUG-018 | Phím `Escape` đóng `AuthModal` không ổn định khi mở từ paywall `Humanize 0% AI` và chưa khôi phục focus khi đóng | P2 | READY_FOR_RETEST | Chromium Desktop `1440x900` (`https://viethumanizer.io.vn`) | 2026-12-17 (round-005-code) | [round-005-code.md](./round-005-code.md) |
+| BUG-019 | Thẻ `.brand-item` trong `BrandVoiceModal` bị bóp cột chữ còn 1–2 chữ/dòng trên Mobile `390x844` | P2 | READY_FOR_RETEST | Chromium Mobile `390x844` (Mô phỏng viewport) | 2026-12-17 (round-005-code) | [round-005-code.md](./round-005-code.md) |
+| BUG-020 | Vi phạm từ cấm Brand Voice vẫn hiện nhãn xanh `Báo oan 12%`, file Word xuất còn ghi `-v5.docx` và nhập trùng JSON tạo bản sao | P2 | READY_FOR_RETEST | Chromium Desktop `1440x900` | 2026-12-17 (round-005-code) | [round-005-code.md](./round-005-code.md) |
+| BUG-021 | Tab ẩn `#plagiarism` đứng trước `#humanizer` trong DOM (thiếu `id` riêng cho input upload) và nút `.saas-user-strip` nháy trắng sau đăng xuất | P3 | READY_FOR_RETEST | Chromium Desktop `1440x900` | 2026-12-17 (round-005-code) | [round-005-code.md](./round-005-code.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -39,3 +43,7 @@
 - **BUG-015**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
 - **BUG-016**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
 - **BUG-017**: `OPEN` (round-004-tester) → `PLANNED` (round-004-planner) → `READY_FOR_RETEST` (round-004-code, `247e195`) → `VERIFIED` (round-004-retest).
+- **BUG-018**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code).
+- **BUG-019**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code).
+- **BUG-020**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code).
+- **BUG-021**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code).
