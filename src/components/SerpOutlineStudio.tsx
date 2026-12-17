@@ -58,6 +58,7 @@ interface SerpOutlineStudioProps {
   customGeminiKey?: string;
   serperApiKey?: string;
   serperConfiguredOnServer?: boolean;
+  isAdmin?: boolean;
   user?: AuthUserProfile | null;
   saasAuthEnabled?: boolean;
   onRequireAuth?: (reason: string) => void;
@@ -72,6 +73,7 @@ export default function SerpOutlineStudio({
   customGeminiKey = '',
   serperApiKey = '',
   serperConfiguredOnServer = false,
+  isAdmin = false,
   user = null,
   saasAuthEnabled = false,
   onRequireAuth,
@@ -225,9 +227,11 @@ export default function SerpOutlineStudio({
               URL đối thủ cụ thể muốn bóc H2/H3 bổ sung (tùy chọn — mỗi dòng 1 URL)
             </label>
             <span className="meta-pill">
-              {serperConfiguredOnServer || serperApiKey.trim()
-                ? '✓ Google Search Việt Nam (Serper) sẵn sàng'
-                : 'Chưa gắn Serper Key — hỗ trợ dán URL đối thủ trực tiếp'}
+              {isAdmin
+                ? serperConfiguredOnServer || serperApiKey.trim()
+                  ? '✓ Google Search Việt Nam (Serper) sẵn sàng'
+                  : 'Chưa gắn Serper Key — hỗ trợ dán URL đối thủ'
+                : '✓ Hệ thống phân tích Top Google Việt Nam sẵn sàng'}
             </span>
           </div>
           <textarea
@@ -285,8 +289,16 @@ export default function SerpOutlineStudio({
               </div>
             )}
 
-            <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>
-              Nguồn quét: <strong>{data.serpProvider}</strong> · Model: <strong>{data.modelUsed}</strong>
+            <div style={{ fontSize: 12.5, color: '#64748b', marginBottom: 12 }}>
+              {isAdmin ? (
+                <>
+                  Nguồn quét (Admin): <strong>{data.serpProvider}</strong> · Model: <strong>{data.modelUsed}</strong>
+                </>
+              ) : (
+                <>
+                  Đã phân tích trực tiếp <strong>Top {data.competitors.length} bài viết nổi bật trên Google Việt Nam</strong>
+                </>
+              )}
             </div>
 
             {data.competitors.length === 0 ? (
@@ -396,22 +408,22 @@ export default function SerpOutlineStudio({
           <div className="panel">
             <div className="panel-head">
               <div className="panel-title">
-                <Target size={17} color="#10b981" /> Content Gap &amp; Dàn ý Query Fan-Out
+                <Target size={17} color="#10b981" /> Khoảng trống Nội dung &amp; Gợi ý Dàn ý SEO
               </div>
               <span className="meta-pill">Mục tiêu: ~{data.analysis.targetWordCount} từ</span>
             </div>
 
             <div className="serp-intent-box">
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#4338ca', marginBottom: 3 }}>
-                Ý ĐỊNH TÌM KIẾM (SEARCH INTENT)
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#5e2ce8', marginBottom: 4 }}>
+                Ý ĐỊNH TÌM KIẾM CỦA NGƯỜI ĐỌC
               </div>
-              <div style={{ fontSize: 13.5, color: '#0f172a' }}>{data.analysis.searchIntent}</div>
+              <div style={{ fontSize: 14, color: '#282c32', lineHeight: 1.7 }}>{data.analysis.searchIntent}</div>
               {data.analysis.answerFirstSummary && (
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #c7d2fe' }}>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#047857', marginBottom: 3 }}>
-                    MẪU MỞ BÀI ANSWER-FIRST (ĂN TRÍCH DẪN GOOGLE AI OVERVIEWS)
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #d8d4fe' }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#047857', marginBottom: 4 }}>
+                    GỢI Ý ĐOẠN MỞ BÀI TRẢ LỜI TRỰC DIỆN
                   </div>
-                  <div style={{ fontSize: 13, color: '#1e293b', lineHeight: 1.6 }}>
+                  <div style={{ fontSize: 14, color: '#282c32', lineHeight: 1.75 }}>
                     {data.analysis.answerFirstSummary}
                   </div>
                 </div>
@@ -432,8 +444,8 @@ export default function SerpOutlineStudio({
 
             <div style={{ marginTop: 14 }}>
               <div className="field-label">
-                <ListTree size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                Bản đồ Query Fan-Out (Câu hỏi con Google AI Overviews mở rộng)
+                <ListTree size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                Các câu hỏi mở rộng người đọc hay tìm thêm
               </div>
               <div className="seo-chip-row">
                 {data.analysis.queryFanOut.map((q, i) => (
@@ -505,18 +517,18 @@ export default function SerpOutlineStudio({
       ) : (
         <section className="panel">
           <div style={{ padding: '14px 8px', color: '#475569', fontSize: 13.5 }}>
-            <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
-              Quy trình Phân tích Đối thủ Top Google &amp; Query Fan-Out (v5.0):
+            <div style={{ fontWeight: 800, color: '#282c32', marginBottom: 10, fontSize: 15 }}>
+              Cách hoạt động đơn giản trong 3 bước:
             </div>
             <ul className="rec-list" style={{ marginTop: 0 }}>
               <li>
-                <strong>Bước 1 — Quét Top 5 Google Việt Nam thật:</strong> Dùng Serper Google Search (hoặc URL đối thủ bạn dán) lấy đúng bài đang đứng đầu SERP cùng <em>People Also Ask</em> &amp; <em>Related Searches</em>.
+                <strong>Bước 1 — Quét Top 5 Google Việt Nam:</strong> Tự động tìm các bài viết đang đứng đầu Google cho từ khóa bạn nhập cùng danh sách câu hỏi người dùng quan tâm nhất.
               </li>
               <li>
-                <strong>Bước 2 — Bóc cấu trúc H1/H2/H3 &amp; Độ dài thật từ HTML:</strong> Tải trực tiếp trang đối thủ để xem đối thủ đang có bao nhiêu từ, chia mục H2/H3 ra sao, có Bảng so sánh hay FAQ không.
+                <strong>Bước 2 — Đọc cấu trúc mục lục đối thủ:</strong> Xem độ dài trung bình và các đề mục H2/H3 đối thủ đang triển khai để biết bài của bạn cần phủ những ý gì.
               </li>
               <li>
-                <strong>Bước 3 — Tìm Content Gap &amp; Vẽ dàn ý ăn Google AI Overviews:</strong> Chỉ ra điểm đối thủ viết hời hợt, liệt kê 8–12 câu hỏi con <em>Query Fan-Out</em>, gợi ý đoạn mở bài <em>Answer-First</em> và xuất Brief <code>.docx</code> cho team viết ngay!
+                <strong>Bước 3 — Nhận dàn ý chi tiết &amp; xuất file Word:</strong> Tự động chỉ ra phần đối thủ viết còn thiếu, gợi ý đoạn mở bài trực diện và tải xuống file Word (<code>.docx</code>) giao cho đội ngũ viết ngay.
               </li>
             </ul>
           </div>

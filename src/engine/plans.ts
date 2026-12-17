@@ -157,12 +157,12 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowBrandExport: true,
     },
     highlights: [
-      '250 lượt Humanize 0% AI / tháng (~400.000 từ, bài dài tới 8.000 từ)',
-      '200 lượt Check Đạo Văn Google Web DeepSearch™ toàn diện',
-      '120 lượt Phân tích Đối thủ Top 5 Google & Query Fan-Out / tháng',
-      '20 Brand Voices cho nhiều dự án / khách hàng khác nhau + JSON Sync',
-      'So sánh tới 25 nguồn cùng lúc · Lưu 100 bài lịch sử & ưu tiên hỗ trợ',
-      'Hỗ trợ dùng kèm API Key riêng (BYOK) không giới hạn lượt',
+      '250 lượt viết lại tự nhiên chuẩn SEO / tháng (bài dài tới 8.000 từ)',
+      '200 lượt Kiểm tra Đạo văn trực tuyến toàn diện',
+      '120 lượt Phân tích Đối thủ Top 5 Google & Lập dàn ý / tháng',
+      '20 Brand Voice cho nhiều dự án / khách hàng khác nhau + Đồng bộ JSON',
+      'So sánh tới 25 nguồn cùng lúc · Lưu 100 bài lịch sử',
+      'Ưu tiên tốc độ xử lý cao nhất & hỗ trợ trực tiếp cho đội ngũ',
     ],
   },
 };

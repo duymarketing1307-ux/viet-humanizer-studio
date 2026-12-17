@@ -238,19 +238,19 @@ export default function AccountModal({
                 Hạn mức sử dụng kỳ {user.usage.monthKey} (làm mới mùng 1 hàng tháng)
               </div>
               <QuotaBar
-                label={`Humanize 0% AI & AI Critic (tối đa ${user.limits.maxHumanizeWords.toLocaleString('vi-VN')} từ/bài)`}
+                label={`Viết lại tự nhiên chuẩn SEO (tối đa ${user.limits.maxHumanizeWords.toLocaleString('vi-VN')} từ/bài)`}
                 used={user.usage.humanizeRuns}
                 limit={user.limits.humanizeRunsPerMonth}
                 isAdmin={isAdmin}
               />
               <QuotaBar
-                label={`Check Đạo Văn Google Web DeepSearch™ (tối đa ${user.limits.maxPlagiarismWords.toLocaleString('vi-VN')} từ/bài)`}
+                label={`Kiểm tra Đạo văn trực tuyến (tối đa ${user.limits.maxPlagiarismWords.toLocaleString('vi-VN')} từ/bài)`}
                 used={user.usage.plagiarismWebRuns}
                 limit={user.limits.plagiarismWebRunsPerMonth}
                 isAdmin={isAdmin}
               />
               <QuotaBar
-                label="Phân tích Đối thủ Top 5 Google & Query Fan-Out"
+                label="Phân tích Đối thủ Top Google & Lập dàn ý"
                 used={user.usage.serpRuns}
                 limit={user.limits.serpRunsPerMonth}
                 isAdmin={isAdmin}

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  ArrowRight,
   BookmarkCheck,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Compass,
   Copy,
@@ -14,7 +16,6 @@ import {
   Gauge,
   Gift,
   Lock,
-  LogIn,
   Printer,
   RefreshCw,
   ScanSearch,
@@ -156,6 +157,8 @@ export default function App() {
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const fileUploadRef = useRef<HTMLInputElement | null>(null);
 
+  const isAdmin = currentUser?.role === 'admin';
+
   const effectiveLimits: PlanLimits = useMemo(() => {
     if (!saasAuthEnabled) return ADMIN_UNLIMITED_LIMITS;
     if (currentUser) return currentUser.limits;
@@ -249,26 +252,34 @@ export default function App() {
     }
   };
 
+  const fetchServerStatus = async () => {
+    try {
+      const r = await fetch('/api/status', { credentials: 'same-origin' });
+      if (!r.ok) return;
+      const data = (await r.json()) as ServerStatus;
+      setServerStatus(data);
+      if (typeof data.saasAuthEnabled === 'boolean') setSaasAuthEnabled(data.saasAuthEnabled);
+    } catch {
+      // Ignore when running pure vite dev without wrangler pages dev
+    } finally {
+      setStatusLoading(false);
+    }
+  };
+
   useEffect(() => {
     void refreshCurrentUser();
-    fetch('/api/status')
-      .then((r) => (r.ok ? (r.json() as Promise<ServerStatus>) : null))
-      .then((data) => {
-        if (!data) return;
-        setServerStatus(data);
-        if (typeof data.saasAuthEnabled === 'boolean') setSaasAuthEnabled(data.saasAuthEnabled);
-        if (data.providers.gemini || settings.customApiKey.trim()) {
-          void fetchLiveGeminiModels(settings.customApiKey, true);
-        }
-      })
-      .catch(() => {
-        // Ignore when running pure vite dev without wrangler pages dev
-      })
-      .finally(() => {
-        setStatusLoading(false);
-      });
+    void fetchServerStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Load full server status & model inventory ONLY when authenticated as Admin
+  useEffect(() => {
+    if (isAdmin) {
+      void fetchServerStatus();
+      void fetchLiveGeminiModels(settings.customApiKey, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -335,7 +346,7 @@ export default function App() {
     const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList, activeBannedPhrases);
     setManualAudit(report);
     showToast(
-      `Đã chấm xong 5 trục: ${report.humanScore}/100 · E-E-A-T ${report.axes.googleEeatTrust} · Báo oan ${report.falseFlagRiskPct}%`
+      `Đã kiểm tra xong: Độ tự nhiên ${report.humanScore}/100 · Độ tin cậy ${report.axes.googleEeatTrust}/100`
     );
   };
 
@@ -467,10 +478,10 @@ export default function App() {
       setErrorMsg('Nội dung đầu vào quá ngắn (cần tối thiểu ~15 từ).');
       return;
     }
-    if (saasAuthEnabled && !currentUser && !settings.customApiKey.trim()) {
+    if (saasAuthEnabled && !currentUser) {
       openAuthGate(
         'register',
-        'Đăng ký miễn phí trong 15 giây (tặng ngay gói Dùng thử Pro 7 ngày 0đ với 15 lượt Humanize) để bắt đầu viết lại bài 0% AI!'
+        'Đăng ký miễn phí trong 15 giây (tặng ngay 7 ngày dùng thử Pro 0đ với 15 lượt viết lại tự nhiên) để bắt đầu ngay!'
       );
       return;
     }
@@ -485,12 +496,18 @@ export default function App() {
         voiceId,
         brandVoice: activeBrandVoice,
         keywords: keywordsList,
-        config: {
-          provider: settings.provider,
-          model: settings.model,
-          customApiKey: settings.customApiKey,
-        },
-        runCriticPass: settings.runCriticPass,
+        config: isAdmin
+          ? {
+              provider: settings.provider,
+              model: settings.model,
+              customApiKey: settings.customApiKey,
+            }
+          : {
+              provider: 'gemini',
+              model: '',
+              customApiKey: '',
+            },
+        runCriticPass: isAdmin ? settings.runCriticPass : true,
         onProgress: setProgress,
       });
       setResult(res);
@@ -521,7 +538,7 @@ export default function App() {
         openAuthGate('register', msg);
       } else if (err instanceof ApiGateError && (err.code === 'QUOTA_EXCEEDED' || err.code === 'UPGRADE_REQUIRED')) {
         openUpgradeGate(msg);
-      } else if (/chưa cấu hình|api key/i.test(msg)) {
+      } else if (isAdmin && /chưa cấu hình|api key/i.test(msg)) {
         setShowSettings(true);
       }
     } finally {
@@ -556,64 +573,67 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Top Navbar */}
-      <header className="topbar">
+      {/* Niotech-Style Clean Pill Navbar */}
+      <header className="topbar anim-up">
         <div className="brand">
-          <img src="/favicon.svg" alt="Viet Humanizer Studio" />
+          <img src="/favicon.svg" alt="Viet Humanizer" />
           <div>
             <div className="brand-title">
-              Viet Humanizer Studio <span className="ver-pill">v6.0 · 0% AI · E-E-A-T · Đạo Văn · SERP</span>
+              Viet Humanizer
+              {isAdmin && <span className="ver-pill">Admin · v6.1</span>}
             </div>
             <div className="brand-sub">
-              Khử AI 5 trục · Brand Voice · Check Đạo Văn DeepSearch™ · Phân tích Đối thủ Top Google &amp; Query Fan-Out
+              {isAdmin
+                ? 'Chế độ Quản trị viên — Toàn quyền cấu hình AI, Model & SaaS'
+                : 'Viết lại tự nhiên · Kiểm tra Đạo văn · Phân tích SEO'}
             </div>
           </div>
         </div>
 
         <div className="topbar-actions">
-          <div className="status-chip" title="Trạng thái kết nối AI API & Google Search">
-            <span
-              className={`status-dot ${
-                hasValidKeyReady ? 'dot-green' : statusLoading ? 'dot-slate' : 'dot-amber'
-              }`}
-            />
-            {settings.customApiKey.trim()
-              ? `Key cá nhân · ${settings.model}`
-              : serverStatus?.serverKeyConfigured
-                ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model}${serverStatus.serperConfigured ? ' · Google SERP ✓' : ''}`
-                : statusLoading
-                  ? 'Đang kiểm tra kết nối...'
-                  : 'Chưa cấu hình API Key'}
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => openUpgradeGate()}
-          >
-            <Crown size={14} color="#5b46f6" /> Bảng giá
+          {isAdmin && (
+            <div className="status-chip" title="Thông số vận hành nội bộ (Chỉ Admin nhìn thấy)">
+              <span
+                className={`status-dot ${
+                  hasValidKeyReady ? 'dot-green' : statusLoading ? 'dot-slate' : 'dot-amber'
+                }`}
+              />
+              {settings.customApiKey.trim()
+                ? `Key cá nhân · ${settings.model}`
+                : serverStatus?.serverKeyConfigured
+                  ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model || serverStatus.defaultModels.gemini}${serverStatus.serperConfigured ? ' · Serper ✓' : ''}`
+                  : statusLoading
+                    ? 'Đang kiểm tra...'
+                    : 'Chưa cấu hình API Key'}
+            </div>
+          )}
+          <button type="button" className="nav-ghost-btn" onClick={() => openUpgradeGate()}>
+            <Crown size={15} color="#7444fd" /> Bảng giá
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowHistoryModal(true)}>
-            <Clock size={14} /> Lịch sử ({historyItems.length})
+          <button type="button" className="nav-ghost-btn" onClick={() => setShowHistoryModal(true)}>
+            <Clock size={15} /> Lịch sử ({historyItems.length})
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${activeBrandVoice ? 'btn-primary' : 'btn-secondary'}`}
+            className={`nav-ghost-btn ${activeBrandVoice ? 'active' : ''}`}
             onClick={() => setShowBrandModal(true)}
           >
-            <BookmarkCheck size={14} /> {activeBrandVoice ? `Brand: ${activeBrandVoice.name.slice(0, 18)}` : 'Brand Voice'}
+            <BookmarkCheck size={15} /> {activeBrandVoice ? `Brand: ${activeBrandVoice.name.slice(0, 16)}` : 'Brand Voice'}
           </button>
-          <button ref={settingsBtnRef} className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
-            <Settings size={15} /> Cài đặt AI
-          </button>
+          {isAdmin && (
+            <button ref={settingsBtnRef} className="nav-ghost-btn" onClick={() => setShowSettings(true)}>
+              <Settings size={15} /> Cài đặt AI
+            </button>
+          )}
           {currentUser ? (
             <button
               type="button"
               className="btn btn-secondary btn-sm user-nav-btn"
               onClick={() => setShowAccountModal(true)}
             >
-              {currentUser.role === 'admin' ? <Shield size={14} color="#5b46f6" /> : <User size={14} />}
-              <span className={`plan-mini-pill plan-pill-${currentUser.role === 'admin' ? 'admin' : currentUser.plan}`}>
-                {currentUser.role === 'admin'
+              {isAdmin ? <Shield size={14} color="#7444fd" /> : <User size={14} />}
+              <span className={`plan-mini-pill plan-pill-${isAdmin ? 'admin' : currentUser.plan}`}>
+                {isAdmin
                   ? 'ADMIN'
                   : currentUser.plan === 'trial'
                     ? `TRIAL ${currentUser.daysLeft ?? 7}N`
@@ -622,156 +642,173 @@ export default function App() {
               <span>{currentUser.fullName.slice(0, 16)}</span>
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => openAuthGate('register')}
-            >
-              <LogIn size={14} /> Đăng nhập / Dùng thử 7 ngày
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
+              Bắt đầu miễn phí <ArrowRight size={14} />
             </button>
           )}
         </div>
       </header>
 
-      {/* Hero + Primary 3-Tab Mode Switcher */}
-      <section className="hero">
-        <h1>
-          {activeAppTab === 'humanizer' ? (
-            <>
-              Tự nhiên hóa <span className="hero-highlight">0% AI &amp; Chuẩn SEO Google E-E-A-T</span>
-            </>
-          ) : activeAppTab === 'plagiarism' ? (
-            <>
-              Kiểm tra Đạo văn <span className="hero-highlight">DeepSearch™ &amp; ColorGrade™</span>
-            </>
-          ) : (
-            <>
-              Phân tích Đối thủ Top Google &amp; <span className="hero-highlight">Dàn ý Query Fan-Out</span>
-            </>
+      {/* Niotech Rounded Pastel Hero Showcase */}
+      <section className="hero anim-up anim-d1">
+        <div className="niotech-orb niotech-orb-1" aria-hidden="true" />
+        <div className="niotech-orb niotech-orb-2" aria-hidden="true" />
+        <svg className="niotech-star" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M18 1L20.8 15.2L35 18L20.8 20.8L18 35L15.2 20.8L1 18L15.2 15.2L18 1Z" fill="currentColor" />
+        </svg>
+        <svg className="niotech-star niotech-star-right" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M18 1L20.8 15.2L35 18L20.8 20.8L18 35L15.2 20.8L1 18L15.2 15.2L18 1Z" fill="currentColor" />
+        </svg>
+
+        <div className="hero-inner">
+          {!currentUser && saasAuthEnabled && (
+            <button type="button" className="niotech-badge" onClick={() => openAuthGate('register')}>
+              <span className="niotech-badge-tag">Mới!</span>
+              <span>Tặng ngay 7 ngày dùng thử Pro miễn phí — Không cần thẻ 🔥</span>
+            </button>
           )}
-        </h1>
-        <p>
-          {activeAppTab === 'humanizer'
-            ? 'Tải lên .docx/.pdf → Khóa Fact-Sheet & Brand Voice công ty → Viết mới cách ly Answer-First 5 trục → Xuất Word (.docx) & PDF Scorecard duyệt bài.'
-            : activeAppTab === 'plagiarism'
-              ? 'Phát hiện chính xác cả sao chép nguyên văn (Exact Match) lẫn diễn đạt gần giống (Fuzzy Paraphrase) trên Google Web & nguồn đối thủ — hỗ trợ tải .docx/.pdf, Fetch URL & Exclude URLs miễn phí.'
-              : 'Nhập 1 từ khóa → Quét Top 5 Google Việt Nam, bóc cấu trúc H1/H2/H3 thật → Chỉ ra Content Gap & 8–12 câu hỏi Query Fan-Out ăn Google AI Overviews.'}
-        </p>
 
-        <div className="main-mode-switcher" role="tablist" aria-label="Chế độ công cụ">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeAppTab === 'humanizer'}
-            className={`mode-switch-btn ${activeAppTab === 'humanizer' ? 'active' : ''}`}
-            onClick={() => switchAppTab('humanizer')}
-          >
-            <Wand2 size={15} /> Khử AI &amp; E-E-A-T (5 Trục)
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeAppTab === 'plagiarism'}
-            className={`mode-switch-btn ${activeAppTab === 'plagiarism' ? 'active' : ''}`}
-            onClick={() => switchAppTab('plagiarism')}
-          >
-            <FileSearch size={15} /> Check Đạo Văn (DeepSearch™)
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeAppTab === 'serp'}
-            className={`mode-switch-btn ${activeAppTab === 'serp' ? 'active' : ''}`}
-            onClick={() => switchAppTab('serp')}
-          >
-            <Compass size={15} /> Đối thủ Top Google &amp; Query Fan-Out
-          </button>
-        </div>
-
-        {saasAuthEnabled && (
-          <div className="saas-user-strip">
-            {currentUser ? (
+          <h1 className="anim-up anim-d1">
+            {activeAppTab === 'humanizer' ? (
               <>
-                <span>
-                  {currentUser.role === 'admin' ? (
-                    <>
-                      <strong>Chế độ Quản trị viên (Admin):</strong> Không giới hạn lượt API · Tháng{' '}
-                      {currentUser.usage.monthKey} đã chạy {currentUser.usage.humanizeRuns} Humanize /{' '}
-                      {currentUser.usage.plagiarismWebRuns} Đạo văn Web / {currentUser.usage.serpRuns} SERP.
-                    </>
-                  ) : currentUser.plan === 'trial' ? (
-                    <>
-                      <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                      <strong>Đang dùng thử Pro 7 ngày (còn {currentUser.daysLeft} ngày):</strong> Humanize{' '}
-                      <strong>
-                        {currentUser.usage.humanizeRuns}/{currentUser.limits.humanizeRunsPerMonth}
-                      </strong>{' '}
-                      · Đạo văn Web{' '}
-                      <strong>
-                        {currentUser.usage.plagiarismWebRuns}/{currentUser.limits.plagiarismWebRunsPerMonth}
-                      </strong>{' '}
-                      · SERP{' '}
-                      <strong>
-                        {currentUser.usage.serpRuns}/{currentUser.limits.serpRunsPerMonth}
-                      </strong>
-                    </>
-                  ) : (
-                    <>
-                      Gói <strong>{currentUser.planLabel}</strong>
-                      {currentUser.daysLeft !== null ? ` (còn ${currentUser.daysLeft} ngày)` : ''}: Humanize{' '}
-                      <strong>
-                        {currentUser.usage.humanizeRuns}/{currentUser.limits.humanizeRunsPerMonth}
-                      </strong>{' '}
-                      · Đạo văn Web{' '}
-                      <strong>
-                        {currentUser.usage.plagiarismWebRuns}/{currentUser.limits.plagiarismWebRunsPerMonth}
-                      </strong>{' '}
-                      · SERP{' '}
-                      <strong>
-                        {currentUser.usage.serpRuns}/{currentUser.limits.serpRunsPerMonth}
-                      </strong>
-                    </>
-                  )}
-                </span>
-                <div key="saas-auth-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button key="user-acct-btn" type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
-                    {currentUser.role === 'admin' ? 'Mở bảng Quản trị' : 'Chi tiết hạn mức'}
-                  </button>
-                  {currentUser.role !== 'admin' && currentUser.plan !== 'premium' && (
-                    <button key="user-upgrade-btn" type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
-                      <Crown size={13} /> Nâng cấp Pro
-                    </button>
-                  )}
-                </div>
+                Viết lại nội dung tự nhiên <span className="hero-highlight">chuẩn người thật &amp; SEO Google</span>
+              </>
+            ) : activeAppTab === 'plagiarism' ? (
+              <>
+                Kiểm tra Đạo văn &amp; <span className="hero-highlight">Độ độc bản trực tuyến</span>
               </>
             ) : (
               <>
-                <span>
-                  <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                  <strong>Miễn phí chấm 5 trục AI &amp; E-E-A-T cục bộ không giới hạn.</strong> Tạo tài khoản 15 giây để
-                  nhận ngay <strong>7 ngày Dùng thử Pro (0đ)</strong> — mở khóa Humanize AI, Check Đạo Văn Google &amp;
-                  SERP!
-                </span>
-                <div key="saas-guest-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button key="guest-trial-cta" type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
-                    Nhận 7 ngày Pro 0đ
-                  </button>
-                  <button key="guest-pricing-cta" type="button" className="btn btn-secondary btn-sm" onClick={() => openUpgradeGate()}>
-                    Xem bảng giá
-                  </button>
-                </div>
+                Phân tích Đối thủ Top Google &amp; <span className="hero-highlight">Lập Dàn Ý Chuẩn SEO</span>
               </>
             )}
+          </h1>
+          <p className="anim-up anim-d2">
+            {activeAppTab === 'humanizer'
+              ? 'Dán bài viết hoặc tải file Word/PDF để kiểm tra độ tự nhiên, viết lại mượt như người thật, giữ trọn số liệu và xuất báo cáo gửi duyệt ngay.'
+              : activeAppTab === 'plagiarism'
+                ? 'Phát hiện nhanh đoạn trùng lặp nguyên văn lẫn diễn đạt gần giống trên Internet hoặc so sánh trực tiếp với bài đối thủ chỉ trong vài giây.'
+                : 'Nhập từ khóa chính để xem cấu trúc bài viết Top 5 Google Việt Nam, tìm khoảng trống nội dung và nhận dàn ý hoàn chỉnh cho đội ngũ viết.'}
+          </p>
+
+          <div className="main-mode-switcher anim-up anim-d3" role="tablist" aria-label="Chọn chức năng">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeAppTab === 'humanizer'}
+              className={`mode-switch-btn ${activeAppTab === 'humanizer' ? 'active' : ''}`}
+              onClick={() => switchAppTab('humanizer')}
+            >
+              <Wand2 size={15} /> Viết lại tự nhiên
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeAppTab === 'plagiarism'}
+              className={`mode-switch-btn ${activeAppTab === 'plagiarism' ? 'active' : ''}`}
+              onClick={() => switchAppTab('plagiarism')}
+            >
+              <FileSearch size={15} /> Kiểm tra Đạo văn
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeAppTab === 'serp'}
+              className={`mode-switch-btn ${activeAppTab === 'serp' ? 'active' : ''}`}
+              onClick={() => switchAppTab('serp')}
+            >
+              <Compass size={15} /> Phân tích Đối thủ SEO
+            </button>
           </div>
-        )}
+
+          {saasAuthEnabled && (
+            <div className="saas-user-strip anim-up anim-d4">
+              {currentUser ? (
+                <>
+                  <span>
+                    {isAdmin ? (
+                      <>
+                        <strong>Quản trị viên (Admin):</strong> Không giới hạn lượt · Tháng {currentUser.usage.monthKey}{' '}
+                        đã dùng {currentUser.usage.humanizeRuns} Viết lại · {currentUser.usage.plagiarismWebRuns} Đạo văn ·{' '}
+                        {currentUser.usage.serpRuns} Đối thủ SEO.
+                      </>
+                    ) : currentUser.plan === 'trial' ? (
+                      <>
+                        <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 6, color: '#7444fd' }} />
+                        <strong>Đang dùng thử Pro 7 ngày (còn {currentUser.daysLeft} ngày):</strong> Viết lại{' '}
+                        <strong>
+                          {currentUser.usage.humanizeRuns}/{currentUser.limits.humanizeRunsPerMonth}
+                        </strong>{' '}
+                        · Đạo văn{' '}
+                        <strong>
+                          {currentUser.usage.plagiarismWebRuns}/{currentUser.limits.plagiarismWebRunsPerMonth}
+                        </strong>{' '}
+                        · Phân tích SEO{' '}
+                        <strong>
+                          {currentUser.usage.serpRuns}/{currentUser.limits.serpRunsPerMonth}
+                        </strong>
+                      </>
+                    ) : (
+                      <>
+                        Gói <strong>{currentUser.planLabel}</strong>
+                        {currentUser.daysLeft !== null ? ` (còn ${currentUser.daysLeft} ngày)` : ''}: Viết lại{' '}
+                        <strong>
+                          {currentUser.usage.humanizeRuns}/{currentUser.limits.humanizeRunsPerMonth}
+                        </strong>{' '}
+                        · Đạo văn{' '}
+                        <strong>
+                          {currentUser.usage.plagiarismWebRuns}/{currentUser.limits.plagiarismWebRunsPerMonth}
+                        </strong>{' '}
+                        · Phân tích SEO{' '}
+                        <strong>
+                          {currentUser.usage.serpRuns}/{currentUser.limits.serpRunsPerMonth}
+                        </strong>
+                      </>
+                    )}
+                  </span>
+                  <div key="saas-auth-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button key="user-acct-btn" type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
+                      {isAdmin ? 'Mở bảng Quản trị' : 'Xem hạn mức'}
+                    </button>
+                    {!isAdmin && currentUser.plan !== 'premium' && (
+                      <button key="user-upgrade-btn" type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
+                        <Crown size={13} /> Nâng cấp Pro
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 6, color: '#7444fd' }} />
+                    <strong>Kiểm tra độ tự nhiên miễn phí không giới hạn.</strong> Đăng ký 15 giây nhận ngay{' '}
+                    <strong>7 ngày Pro (0đ)</strong> để viết lại bài, quét đạo văn Internet &amp; phân tích Top Google!
+                  </span>
+                  <div key="saas-guest-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button key="guest-trial-cta" type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
+                      Nhận 7 ngày Pro 0đ <ArrowRight size={13} />
+                    </button>
+                    <button key="guest-pricing-cta" type="button" className="btn btn-secondary btn-sm" onClick={() => openUpgradeGate()}>
+                      Xem bảng giá
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </section>
 
-      <div style={{ display: activeAppTab === 'humanizer' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'humanizer'}>
+      <div
+        className={activeAppTab === 'humanizer' ? 'tab-stage' : undefined}
+        style={{ display: activeAppTab === 'humanizer' ? 'block' : 'none' }}
+        aria-hidden={activeAppTab !== 'humanizer'}
+      >
 
       {/* Controls Bar */}
-      <section className="controls-card">
+      <section className="controls-card anim-up anim-d2">
         <div>
-          <span className="field-label">1. Chọn giọng văn người thật (Voice Profile)</span>
+          <span className="field-label">1. Chọn phong cách viết phù hợp</span>
           <div className="voice-pills">
             {VOICE_PROFILES.map((vp) => (
               <button
@@ -790,7 +827,7 @@ export default function App() {
 
         <div>
           <label className="field-label" htmlFor="kwInput">
-            2. Từ khóa SEO bắt buộc giữ (phân cách bằng dấu phẩy)
+            2. Từ khóa SEO cần giữ nguyên (cách nhau dấu phẩy)
           </label>
           <input
             id="kwInput"
@@ -803,10 +840,10 @@ export default function App() {
 
         <div className="action-group">
           <button type="button" className="btn btn-secondary" onClick={handleAuditOnly} disabled={isRunning}>
-            <ScanSearch size={16} /> Chấm điểm 5 trục
+            <ScanSearch size={16} /> Kiểm tra nhanh
           </button>
           <button type="button" className="btn btn-primary" onClick={handleHumanize} disabled={isRunning}>
-            <Wand2 size={16} /> {isRunning ? 'Đang xử lý 5 pha...' : 'Humanize 0% AI'}
+            <Wand2 size={16} /> {isRunning ? 'Đang viết lại...' : 'Viết lại tự nhiên'}
           </button>
         </div>
       </section>
@@ -832,16 +869,16 @@ export default function App() {
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">
-              <FileText size={17} color="#5b46f6" /> Bản nháp AI gốc (ChatGPT / Gemini)
+              <FileText size={17} color="#7444fd" /> Nội dung gốc cần xử lý
             </div>
             <span className="meta-pill">{sourceWordCount} từ</span>
           </div>
 
           <textarea
             id="humanizer-source-textarea"
-            aria-label="Bản nháp AI gốc cần tự nhiên hóa"
+            aria-label="Nội dung gốc cần tối ưu"
             className="editor-textarea"
-            placeholder="Dán bài viết từ ChatGPT hoặc Gemini vào đây...&#10;&#10;Hoặc bấm 'Dùng bài mẫu' ở góc dưới để chạy thử ngay quy trình 6 pha."
+            placeholder="Dán bài viết của bạn vào đây hoặc bấm 'Tải .docx / .pdf' ở bên dưới...&#10;&#10;Mẹo: Bạn có thể bấm 'Dùng bài mẫu BĐS' để trải nghiệm ngay."
             value={sourceText}
             onChange={(e) => setSourceText(e.target.value)}
           />
@@ -913,11 +950,13 @@ export default function App() {
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">
-              <ShieldCheck size={17} color="#10b981" /> Kết quả &amp; Kiểm định 5 trục cục bộ (v4.0)
+              <ShieldCheck size={17} color="#10b981" /> Kết quả &amp; Đánh giá chất lượng bài viết
             </div>
             {result && (
               <span className="meta-pill">
-                {result.passesUsed} vòng tinh chỉnh · {result.criticVerdict}
+                {isAdmin
+                  ? `${result.passesUsed} vòng · ${result.criticVerdict}`
+                  : '✓ Đã tối ưu hoàn chỉnh'}
               </span>
             )}
           </div>
@@ -962,14 +1001,14 @@ export default function App() {
                       <strong style={{ color: '#10b981' }}>{displayScore}/100</strong> (Báo oan {displayFf}%)
                     </div>
                   )}
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                  <div style={{ fontSize: 13, color: '#64748b' }}>
                     {activeAudit.overallStatus === 'PASS' ? (
                       <span style={{ color: '#059669', fontWeight: 700 }}>
-                        ✓ ĐẠT CHUẨN XUẤT BẢN v4.0 (0% AI · Chuẩn Google E-E-A-T &amp; AI Overviews)
+                        ✓ Bài viết đạt chuẩn tự nhiên &amp; sẵn sàng xuất bản SEO Google
                       </span>
                     ) : (
                       <span style={{ color: '#b45309', fontWeight: 600 }}>
-                        Còn {activeAudit.gateFailures.length} mục chưa đạt ngưỡng xanh (xem chi tiết bên dưới).
+                        Còn {activeAudit.gateFailures.length} điểm nên tinh chỉnh thêm (xem gợi ý bên dưới).
                       </span>
                     )}
                   </div>
@@ -978,18 +1017,37 @@ export default function App() {
 
               <div className="axes-grid">
                 {[
-                  { name: '1. Trực diện & Dữ kiện', sub: 'Chuẩn Quetext (Zero-AI)', val: activeAudit.axes.quetextFactDirectness, wide: false },
-                  { name: '2. Nhịp câu & Đoạn đa tầng', sub: 'Chuẩn GPTZero (Zero-AI)', val: activeAudit.axes.gptzeroBurstinessRhythm, wide: false },
-                  { name: '3. Chống Lặp & Entropy', sub: 'Chuẩn Turnitin (Zero-AI)', val: activeAudit.axes.turnitinAntiEchoEntropy, wide: false },
                   {
-                    name: '4. Tín hiệu Người thật E-E-A-T',
-                    sub: `Google Raters (E1=${activeAudit.eeatBreakdown.experience} · E2=${activeAudit.eeatBreakdown.expertise} · A=${activeAudit.eeatBreakdown.authoritativeness} · T=${activeAudit.eeatBreakdown.trustworthiness})`,
+                    name: '1. Trực diện & Số liệu',
+                    sub: isAdmin ? 'Chuẩn Quetext (Zero-AI)' : 'Đi thẳng ý chính, rõ dữ kiện',
+                    val: activeAudit.axes.quetextFactDirectness,
+                    wide: false,
+                  },
+                  {
+                    name: '2. Nhịp câu & Phân đoạn',
+                    sub: isAdmin ? 'Chuẩn GPTZero (Zero-AI)' : 'Câu ngắn dài linh hoạt, dễ đọc',
+                    val: activeAudit.axes.gptzeroBurstinessRhythm,
+                    wide: false,
+                  },
+                  {
+                    name: '3. Tự nhiên & Chống lặp',
+                    sub: isAdmin ? 'Chuẩn Turnitin (Zero-AI)' : 'Từ ngữ đa dạng, không lặp ý',
+                    val: activeAudit.axes.turnitinAntiEchoEntropy,
+                    wide: false,
+                  },
+                  {
+                    name: '4. Độ tin cậy E-E-A-T',
+                    sub: isAdmin
+                      ? `Google Raters (E1=${activeAudit.eeatBreakdown.experience} · E2=${activeAudit.eeatBreakdown.expertise} · A=${activeAudit.eeatBreakdown.authoritativeness} · T=${activeAudit.eeatBreakdown.trustworthiness})`
+                      : 'Trải nghiệm thật & nguồn rõ ràng',
                     val: activeAudit.axes.googleEeatTrust,
                     wide: false,
                   },
                   {
-                    name: '5. Cấu trúc SEO & AI Overviews',
-                    sub: `Answer-First: ${activeAudit.seoAiSearch.answerFirstPassed ? 'ĐẠT' : 'Chưa đạt'} · H1=${activeAudit.seoAiSearch.h1Count} / H2=${activeAudit.seoAiSearch.h2Count} · Trích dẫn RAG ${activeAudit.seoAiSearch.citableParaRatioPct}%`,
+                    name: '5. Cấu trúc chuẩn SEO Google',
+                    sub: isAdmin
+                      ? `Answer-First: ${activeAudit.seoAiSearch.answerFirstPassed ? 'ĐẠT' : 'Chưa đạt'} · H1=${activeAudit.seoAiSearch.h1Count} / H2=${activeAudit.seoAiSearch.h2Count} · RAG ${activeAudit.seoAiSearch.citableParaRatioPct}%`
+                      : `Mở bài trực diện: ${activeAudit.seoAiSearch.answerFirstPassed ? 'Đạt' : 'Nên gọn hơn'} · Tiêu đề H1=${activeAudit.seoAiSearch.h1Count}, H2=${activeAudit.seoAiSearch.h2Count}`,
                     val: activeAudit.axes.googleSeoAiSearch,
                     wide: true,
                   },
@@ -1015,8 +1073,8 @@ export default function App() {
               </div>
             </>
           ) : (
-            <div style={{ padding: '18px 12px', color: '#64748b', fontSize: 13.5, background: '#f8fafc', borderRadius: 12, marginBottom: 12 }}>
-              Dán bài viết bên trái rồi bấm <strong>“Humanize 0% AI”</strong> (hoặc bấm <strong>“Chấm điểm 5 trục”</strong> để kiểm tra miễn phí 0% AI + Google E-E-A-T ngay tức thì).
+            <div style={{ padding: '22px 18px', color: '#5f6672', fontSize: 14.5, lineHeight: 1.75, background: '#fafbfe', borderRadius: 16, marginBottom: 12 }}>
+              Dán bài viết bên trái rồi bấm <strong>“Viết lại tự nhiên”</strong> (hoặc bấm <strong>“Kiểm tra nhanh”</strong> để chấm điểm miễn phí ngay lập tức).
             </div>
           )}
 
@@ -1035,7 +1093,7 @@ export default function App() {
                   className={`tab-btn ${activeRightTab === 'factsheet' ? 'active' : ''}`}
                   onClick={() => setActiveRightTab('factsheet')}
                 >
-                  Fact-Sheet đã khóa
+                  {isAdmin ? 'Fact-Sheet đã khóa' : 'Dữ liệu & số liệu đã giữ'}
                 </button>
               </div>
 
@@ -1118,7 +1176,11 @@ export default function App() {
           {/* NEW v4.0 Panel: Google E-E-A-T 4-Pillar + AI Overviews & Who-How-Why */}
           <div className="panel">
             <div className="panel-head">
-              <div className="panel-title">Chẩn đoán Google E-E-A-T &amp; Tối ưu AI Overviews (Search Central)</div>
+              <div className="panel-title">
+                {isAdmin
+                  ? 'Chẩn đoán Google E-E-A-T & Tối ưu AI Overviews (Search Central)'
+                  : 'Đánh giá Độ tin cậy nội dung (E-E-A-T) & Gợi ý cải thiện'}
+              </div>
               <span className="meta-pill">
                 E-E-A-T {activeAudit.axes.googleEeatTrust}/100 · SEO AI Search {activeAudit.axes.googleSeoAiSearch}/100
               </span>
@@ -1236,14 +1298,20 @@ export default function App() {
             )}
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Bản đồ Điểm yếu Cửa sổ Trượt &amp; Chỉ số Chuyên sâu</div>
-              <span className="meta-pill">
-                CV câu {activeAudit.burstiness.cv} · CV đoạn {activeAudit.burstiness.paragraphCv} · Entropy mở câu{' '}
-                {activeAudit.lexical.openerCategoryEntropy}
+          <details className="tech-details" open={isAdmin}>
+            <summary>
+              <span>
+                {isAdmin
+                  ? 'Bản đồ Điểm yếu Cửa sổ Trượt & Chỉ số Chuyên sâu (Admin)'
+                  : 'Xem biểu đồ nhịp câu & chỉ số phân tích chuyên sâu'}
               </span>
-            </div>
+              <span className="meta-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                {isAdmin
+                  ? `CV câu ${activeAudit.burstiness.cv} · CV đoạn ${activeAudit.burstiness.paragraphCv} · Entropy ${activeAudit.lexical.openerCategoryEntropy}`
+                  : 'Mở rộng chi tiết'}
+                <ChevronDown size={14} />
+              </span>
+            </summary>
 
             <div className="kpi-row" style={{ marginBottom: 14 }}>
               <div className="kpi-box">
@@ -1340,7 +1408,7 @@ export default function App() {
                 </div>
               </div>
             )}
-          </div>
+          </details>
 
           <div className="panel">
             <div className="panel-head">
@@ -1373,12 +1441,17 @@ export default function App() {
       )}
       </div>
 
-      <div style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'plagiarism'}>
+      <div
+        className={activeAppTab === 'plagiarism' ? 'tab-stage' : undefined}
+        style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }}
+        aria-hidden={activeAppTab !== 'plagiarism'}
+      >
         <PlagiarismChecker
           initialText={plagiarismSeedText}
           seedVersion={plagiarismSeedKey}
-          customGeminiKey={settings.customApiKey}
-          serperApiKey={settings.serperApiKey || ''}
+          customGeminiKey={isAdmin ? settings.customApiKey : ''}
+          serperApiKey={isAdmin ? settings.serperApiKey || '' : ''}
+          isAdmin={isAdmin}
           user={currentUser}
           saasAuthEnabled={saasAuthEnabled}
           onRequireAuth={(reason) => openAuthGate('register', reason)}
@@ -1391,18 +1464,23 @@ export default function App() {
             setManualAudit(null);
             setEditedOutput('');
             switchAppTab('humanizer');
-            showToast('Đã chuyển văn bản sang tab Khử AI để viết lại 0% đạo văn & 0% AI!');
+            showToast('Đã chuyển bài sang mục Viết lại tự nhiên!');
           }}
           onToast={showToast}
         />
       </div>
 
-      <div style={{ display: activeAppTab === 'serp' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'serp'}>
+      <div
+        className={activeAppTab === 'serp' ? 'tab-stage' : undefined}
+        style={{ display: activeAppTab === 'serp' ? 'block' : 'none' }}
+        aria-hidden={activeAppTab !== 'serp'}
+      >
         <SerpOutlineStudio
-          model={settings.model}
-          customGeminiKey={settings.customApiKey}
-          serperApiKey={settings.serperApiKey || ''}
+          model={isAdmin ? settings.model : ''}
+          customGeminiKey={isAdmin ? settings.customApiKey : ''}
+          serperApiKey={isAdmin ? settings.serperApiKey || '' : ''}
           serperConfiguredOnServer={Boolean(serverStatus?.serperConfigured)}
+          isAdmin={isAdmin}
           user={currentUser}
           saasAuthEnabled={saasAuthEnabled}
           onRequireAuth={(reason) => openAuthGate('register', reason)}
@@ -1415,14 +1493,14 @@ export default function App() {
             setManualAudit(null);
             setEditedOutput('');
             switchAppTab('humanizer');
-            showToast(`Đã đưa dàn ý & từ khóa "${kw}" sang tab Khử AI / Viết bài!`);
+            showToast(`Đã đưa dàn ý & từ khóa "${kw}" sang mục Viết lại tự nhiên!`);
           }}
           onToast={showToast}
         />
       </div>
 
-      {/* Settings Modal (Hybrid API Key + Live Model Discovery) */}
-      {showSettings && (
+      {/* Settings Modal — Strictly Admin Only */}
+      {isAdmin && showSettings && (
         <SettingsModal
           initial={settings}
           serverStatus={serverStatus}

@@ -228,8 +228,8 @@ export default function AuthModal({
           </button>
         </form>
 
-        <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>
-          Mật khẩu được băm PBKDF2-SHA256 và bảo vệ bằng HttpOnly Secure Cookie trên hạ tầng Cloudflare Edge.
+        <div style={{ fontSize: 12, color: '#667080', marginTop: 14, textAlign: 'center', lineHeight: 1.65 }}>
+          Thông tin tài khoản và dữ liệu bài viết của bạn được mã hóa và bảo vệ tuyệt đối.
         </div>
       </div>
     </div>

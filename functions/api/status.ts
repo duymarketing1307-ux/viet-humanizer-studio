@@ -1,5 +1,6 @@
-interface Env {
-  DB?: D1Database;
+import { getAuthenticatedUser, type SaasEnv } from '../_lib/saas';
+
+interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
   DEFAULT_PROVIDER?: string;
   GEMINI_API_KEY?: string;
@@ -13,7 +14,7 @@ interface Env {
   SERPER?: string;
 }
 
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const providers = {
     gemini: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10),
     openai: Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 10),
@@ -24,17 +25,48 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
     (env.DEFAULT_PROVIDER as 'gemini' | 'openai' | 'openrouter' | undefined) ||
     (providers.gemini ? 'gemini' : providers.openrouter ? 'openrouter' : providers.openai ? 'openai' : 'gemini');
 
+  const serperConfigured = Boolean(
+    (env.SERPER_API_KEY && env.SERPER_API_KEY.trim().length > 10) ||
+      (env.Serper && env.Serper.trim().length > 10) ||
+      (env.SERPER && env.SERPER.trim().length > 10)
+  );
+
+  const caller = env.DB ? await getAuthenticatedUser(request, env) : null;
+  const isAdmin = caller?.role === 'admin';
+
+  // White-label response for guests & normal customers: never leak internal AI models, providers, or relay names!
+  if (!isAdmin) {
+    return new Response(
+      JSON.stringify({
+        version: '6.1.0',
+        saasAuthEnabled: Boolean(env.DB),
+        ready: providers.gemini || providers.openai || providers.openrouter,
+        webSearchReady: serperConfigured,
+        serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
+        serperConfigured,
+        providers: { gemini: true, openai: false, openrouter: false },
+        defaultProvider: 'gemini',
+        defaultModels: { gemini: '', openai: '', openrouter: '' },
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        },
+      }
+    );
+  }
+
   return new Response(
     JSON.stringify({
-      version: '6.0.0',
+      version: '6.1.0',
       saasAuthEnabled: Boolean(env.DB),
+      ready: providers.gemini || providers.openai || providers.openrouter,
+      webSearchReady: serperConfigured,
       serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
       usRelayActive: Boolean(env.GEMINI_RELAY),
-      serperConfigured: Boolean(
-        (env.SERPER_API_KEY && env.SERPER_API_KEY.trim().length > 10) ||
-          (env.Serper && env.Serper.trim().length > 10) ||
-          (env.SERPER && env.SERPER.trim().length > 10)
-      ),
+      serperConfigured,
       providers,
       defaultProvider,
       defaultModels: {

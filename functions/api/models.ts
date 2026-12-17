@@ -1,4 +1,6 @@
-interface Env {
+import { getAuthenticatedUser, jsonResponse, type SaasEnv } from '../_lib/saas';
+
+interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -87,6 +89,13 @@ async function relayedFetch(env: Env, url: string): Promise<Response> {
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  // Admin-only endpoint: hide internal AI model inventory from regular customers & guests
+  if (env.DB) {
+    const caller = await getAuthenticatedUser(request, env);
+    if (!caller || caller.role !== 'admin') {
+      return jsonResponse({ error: 'Chỉ quản trị viên mới có quyền truy cập.' }, 403);
+    }
+  }
   const customKey = (request.headers.get('X-Custom-Api-Key') || '').trim();
   const apiKey = customKey || (env.GEMINI_API_KEY || '').trim();
 

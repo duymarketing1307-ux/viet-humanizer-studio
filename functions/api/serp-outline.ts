@@ -273,6 +273,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!gate.ok) {
     return gate.response;
   }
+  const isAdminUser = gate.user?.role === 'admin';
 
   const targetUrls: Array<{ url: string; title: string; snippet: string }> = [];
   const peopleAlsoAsk: string[] = [];
@@ -326,14 +327,24 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           if (rel.query && relatedSearches.length < 10) relatedSearches.push(rel.query.trim());
         }
       } else {
-        warnings.push(`Serper Google Search trả về HTTP ${sRes.status}; chuyển sang phân tích URL thủ công/kiến thức SERP.`);
+        warnings.push(
+          isAdminUser
+            ? `Serper Google Search trả về HTTP ${sRes.status}; chuyển sang phân tích URL thủ công/kiến thức SERP.`
+            : 'Hệ thống tìm kiếm đối thủ tạm chậm, đã tự động phân tích theo dữ liệu SERP tổng hợp.'
+        );
       }
     } catch {
-      warnings.push('Không kịp kết nối Serper Google Search; chuyển sang phân tích từ dữ liệu hiện có.');
+      warnings.push(
+        isAdminUser
+          ? 'Không kịp kết nối Serper Google Search; chuyển sang phân tích từ dữ liệu hiện có.'
+          : 'Không kịp tải đầy đủ trang đối thủ, đã tự động phân tích từ dữ liệu hiện có.'
+      );
     }
   } else if (targetUrls.length === 0) {
     warnings.push(
-      'Chưa phát hiện khóa Serper Google Search — bạn có thể dán 2–5 URL đối thủ Top Google vào ô tùy chọn bên dưới để quét cấu trúc H2/H3 trực tiếp, hoặc nhập Serper Key trong Cài đặt AI (⚙️).'
+      isAdminUser
+        ? 'Chưa phát hiện khóa Serper Google Search — hãy kiểm tra Secret Serper hoặc dán URL đối thủ trực tiếp.'
+        : 'Bạn có thể dán thêm 2–5 đường dẫn bài viết đối thủ cụ thể vào ô bên dưới để phân tích sâu hơn.'
     );
   }
 
@@ -408,8 +419,8 @@ Hãy tổng hợp JSON chiến lược đánh bại Top 5 đối thủ & tối �
 
     return jsonRes({
       keyword,
-      serpProvider,
-      modelUsed: aiRes.model,
+      serpProvider: isAdminUser ? serpProvider : 'Phân tích Top 5 Google Việt Nam',
+      modelUsed: isAdminUser ? aiRes.model : 'Viet Humanizer AI',
       avgCompetitorWords: avgCompWords,
       competitors,
       peopleAlsoAsk,
@@ -428,7 +439,9 @@ Hãy tổng hợp JSON chiến lược đánh bại Top 5 đối thủ & tối �
   } catch (err) {
     return jsonRes(
       {
-        error: `Lỗi tổng hợp dàn ý AI: ${err instanceof Error ? err.message : 'Không xác định'}`,
+        error: isAdminUser
+          ? `Lỗi tổng hợp dàn ý AI: ${err instanceof Error ? err.message : 'Không xác định'}`
+          : 'Hệ thống đang quá tải khi tổng hợp dàn ý. Vui lòng bấm thử lại sau vài giây.',
         competitors,
         peopleAlsoAsk,
         relatedSearches,

@@ -140,10 +140,10 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
         <div className="modal-head">
           <div>
             <h3 id="pricing-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Crown size={18} color="#5b46f6" /> Bảng giá Viet Humanizer Studio (v6.0)
+              <Crown size={19} color="#7444fd" /> Bảng giá gói dịch vụ Viet Humanizer
             </h3>
-            <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>
-              Tối ưu riêng cho SEOer &amp; Team Content Việt Nam — tiết kiệm ~70% so với Quetext (~400k–750k/tháng)
+            <div style={{ fontSize: 13.5, color: '#667080', marginTop: 4, lineHeight: 1.6 }}>
+              Linh hoạt theo nhu cầu cá nhân và đội ngũ Content SEO — tiết kiệm 20% khi chọn gói năm
             </div>
           </div>
           <button type="button" className="btn btn-secondary btn-sm" aria-label="Đóng bảng giá" onClick={onClose}>

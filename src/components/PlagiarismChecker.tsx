@@ -43,6 +43,7 @@ interface PlagiarismCheckerProps {
   seedVersion?: number;
   customGeminiKey?: string;
   serperApiKey?: string;
+  isAdmin?: boolean;
   user?: AuthUserProfile | null;
   saasAuthEnabled?: boolean;
   onRequireAuth?: (reason: string) => void;
@@ -62,6 +63,7 @@ export default function PlagiarismChecker({
   seedVersion = 0,
   customGeminiKey = '',
   serperApiKey = '',
+  isAdmin = false,
   user = null,
   saasAuthEnabled = false,
   onRequireAuth,
@@ -371,7 +373,7 @@ export default function PlagiarismChecker({
               }}
             >
               <Globe size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-              Quét Web Trực Tuyến (DeepSearch™)
+              Quét trên Internet
             </button>
             <button
               type="button"
@@ -382,24 +384,24 @@ export default function PlagiarismChecker({
               }}
             >
               <FileSearch size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-              So sánh Nguồn Trực Tiếp (Đối thủ / Bài gốc)
+              So sánh với bài mẫu / đối thủ
             </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <label htmlFor="plag-sensitivity" className="field-label" style={{ marginBottom: 0 }}>
-              Độ nhạy:
+              Mức kiểm tra:
             </label>
             <select
               id="plag-sensitivity"
               className="text-input"
-              style={{ width: 'auto', padding: '6px 10px', fontSize: 12.5 }}
+              style={{ width: 'auto', padding: '7px 12px', fontSize: 13 }}
               value={sensitivity}
               onChange={(e) => setSensitivity(e.target.value as PlagiarismSensitivity)}
             >
-              <option value="standard">Tiêu chuẩn (Quetext Balanced)</option>
-              <option value="strict">Nghiêm ngặt (Học thuật / Báo chí)</option>
-              <option value="relaxed">Nới lỏng (BĐS nhiều tên riêng)</option>
+              <option value="standard">Cân bằng (Khuyên dùng)</option>
+              <option value="strict">Chặt chẽ (Học thuật / Báo chí)</option>
+              <option value="relaxed">Linh hoạt (Nhiều tên riêng / BĐS)</option>
             </select>
           </div>
         </div>
@@ -463,8 +465,8 @@ export default function PlagiarismChecker({
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">
-              <FileSearch size={17} color="#5b46f6" />{' '}
-              {report ? 'Văn bản ColorGrade™ (Bấm vào câu bôi màu để soi nguồn)' : 'Văn bản cần kiểm tra đạo văn'}
+              <FileSearch size={17} color="#7444fd" />{' '}
+              {report ? 'Đoạn văn đã bôi màu (Bấm câu bôi màu để xem nguồn trùng)' : 'Nội dung cần kiểm tra đạo văn'}
             </div>
             <span className="meta-pill">{wordCount} từ</span>
           </div>
@@ -629,10 +631,10 @@ export default function PlagiarismChecker({
             >
               <FileSearch size={16} />{' '}
               {isScanning
-                ? 'Đang quét DeepSearch™...'
+                ? 'Đang quét đối chiếu...'
                 : scanMode === 'web'
-                  ? 'Check Đạo Văn (Quét Web)'
-                  : 'Đối chiếu Nguồn Ngay'}
+                  ? 'Kiểm tra Đạo văn ngay'
+                  : 'So sánh Nguồn ngay'}
             </button>
           </div>
         </div>
@@ -722,7 +724,7 @@ export default function PlagiarismChecker({
             <>
               <div className="panel-head">
                 <div className="panel-title">
-                  <ShieldAlert size={17} color={plagColor} /> Báo cáo Đạo văn DeepSearch™
+                  <ShieldAlert size={17} color={plagColor} /> Báo cáo Kiểm tra Đạo văn
                 </div>
                 <span className="meta-pill">
                   Đã đối chiếu {report.sourcesScannedCount} nguồn · {report.checkedSentences} câu
@@ -780,9 +782,11 @@ export default function PlagiarismChecker({
                     câu) · Paraphrase gần: <strong style={{ color: '#d97706' }}>{report.paraphraseMatchPct}%</strong> (
                     {report.paraphraseSentenceCount} câu)
                   </div>
-                  <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                    Động cơ quét: <strong>{report.webSearchProvider}</strong>
-                  </div>
+                  {isAdmin && (
+                    <div style={{ fontSize: 12, color: '#64748b' }}>
+                      Động cơ quét (Admin): <strong>{report.webSearchProvider}</strong>
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -106,6 +106,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         : incomingPipeToken
       : undefined;
 
+  const isAdminUser = gate.user?.role === 'admin';
   const provider =
     body.provider ||
     (env.DEFAULT_PROVIDER as 'gemini' | 'openai' | 'openrouter' | undefined) ||
@@ -118,8 +119,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const apiKey = customKey || (env.GEMINI_API_KEY || '').trim();
       if (!apiKey) {
         return jsonError(
-          'Chưa cấu hình GEMINI_API_KEY trên server Cloudflare. Bạn có thể tự nhập Gemini API Key miễn phí trong mục Cài đặt AI (⚙️).',
-          401
+          isAdminUser
+            ? 'Chưa cấu hình GEMINI_API_KEY trên server Cloudflare. Hãy kiểm tra biến môi trường hoặc nhập key trong Cài đặt AI.'
+            : 'Hệ thống xử lý AI đang tạm bảo trì. Vui lòng thử lại sau ít phút.',
+          503
         );
       }
       const requestedModel = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
@@ -239,18 +242,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         const rawErr = result.parsed?.error?.message || 'Không thể xử lý yêu cầu';
         if (result.status === 429) {
           return jsonError(
-            `Model "${requestedModel}" đang chạm giới hạn tốc độ hoặc chỉ dành cho gói trả phí (Billing) trên Google AI Studio. Hãy mở Cài đặt AI (⚙️) và chọn Gemini 4 Hydrogen hoặc Gemini 3 Flash Preview trong danh sách Free tier. (Chi tiết: ${rawErr})`,
+            isAdminUser
+              ? `Model "${requestedModel}" chạm giới hạn RPM/Billing (429): ${rawErr}`
+              : 'Hệ thống đang có lượng truy cập cao. Vui lòng chờ 15–30 giây rồi bấm thử lại.',
             429
           );
         }
-        return jsonError(`Lỗi Gemini API (${result.status}): ${rawErr}`, result.status);
+        return jsonError(
+          isAdminUser
+            ? `Lỗi Gemini API (${result.status}): ${rawErr}`
+            : 'Hệ thống AI tạm thời quá tải, vui lòng bấm thử lại sau vài giây.',
+          result.status
+        );
       }
 
       if (!result.text) {
         const reason = result.parsed.candidates?.[0]?.finishReason || 'UNKNOWN';
         const thoughtTok = result.parsed.usageMetadata?.thoughtsTokenCount ?? 0;
         return jsonError(
-          `Gemini API (${result.model}) trả về nội dung trống (finishReason=${reason}, thoughtsTokens=${thoughtTok}). Hãy thử lại hoặc chọn model khác trong Cài đặt AI (⚙️).`,
+          isAdminUser
+            ? `Gemini API (${result.model}) trả về nội dung trống (finishReason=${reason}, thoughtsTokens=${thoughtTok}).`
+            : 'Hệ thống chưa tạo được kết quả cho đoạn này. Vui lòng bấm thử lại.',
           502
         );
       }
@@ -258,11 +270,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       return new Response(
         JSON.stringify({
           text: result.text,
-          provider: 'gemini',
-          model: result.model,
-          fallbackFrom: result.model !== requestedModel ? requestedModel : undefined,
-          usedServerKey: !customKey,
-          usRelay: Boolean(env.GEMINI_RELAY),
+          ...(isAdminUser
+            ? {
+                provider: 'gemini',
+                model: result.model,
+                fallbackFrom: result.model !== requestedModel ? requestedModel : undefined,
+                usedServerKey: !customKey,
+                usRelay: Boolean(env.GEMINI_RELAY),
+              }
+            : {}),
           pipelineToken: issuedPipelineToken,
         }),
         { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
@@ -274,8 +290,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const apiKey = customKey || (isOpenRouter ? env.OPENROUTER_API_KEY || '' : env.OPENAI_API_KEY || '').trim();
       if (!apiKey) {
         return jsonError(
-          `Chưa cấu hình ${isOpenRouter ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY'} trên server. Vui lòng nhập key của bạn trong mục Cài đặt AI (⚙️).`,
-          401
+          isAdminUser
+            ? `Chưa cấu hình ${isOpenRouter ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY'} trên server.`
+            : 'Hệ thống xử lý AI đang tạm bảo trì. Vui lòng thử lại sau ít phút.',
+          503
         );
       }
       const model = (
@@ -316,21 +334,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       };
       if (!upstream.ok) {
         return jsonError(
-          `Lỗi ${isOpenRouter ? 'OpenRouter' : 'OpenAI'} API (${upstream.status}): ${data?.error?.message || 'Không thể xử lý yêu cầu'}`,
+          isAdminUser
+            ? `Lỗi ${isOpenRouter ? 'OpenRouter' : 'OpenAI'} API (${upstream.status}): ${data?.error?.message || 'Không thể xử lý yêu cầu'}`
+            : 'Hệ thống AI tạm thời quá tải, vui lòng thử lại sau vài giây.',
           upstream.status
         );
       }
       const text = (data.choices?.[0]?.message?.content || '').trim();
       if (!text) {
-        return jsonError('API trả về nội dung trống.', 502);
+        return jsonError('Hệ thống chưa tạo được kết quả. Vui lòng thử lại.', 502);
       }
       return new Response(
         JSON.stringify({
           text,
-          provider,
-          model,
-          usedServerKey: !customKey,
-          usRelay: Boolean(env.GEMINI_RELAY),
+          ...(isAdminUser
+            ? { provider, model, usedServerKey: !customKey, usRelay: Boolean(env.GEMINI_RELAY) }
+            : {}),
           pipelineToken: issuedPipelineToken,
         }),
         { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }

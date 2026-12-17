@@ -186,8 +186,8 @@ export async function runHumanizerPipeline(params: {
   // PHA 0: Audit gốc 5 trục
   onProgress({
     phase: 'audit',
-    label: 'Pha 0/5 — Audit 5 trục (Zero-AI + Google E-E-A-T)',
-    detail: 'Đang đo điểm AI nền, Burstiness, 4 trụ E-E-A-T, cấu trúc SEO/AI Overviews và khóa số liệu...',
+    label: 'Bước 1/5 — Đánh giá độ tự nhiên & cấu trúc bài gốc',
+    detail: 'Đang phân tích văn phong, số liệu quan trọng và các câu cần tối ưu...',
     percent: 12,
   });
   const beforeAudit = analyzeText(sourceText, undefined, keywords, customBanned);
@@ -195,8 +195,8 @@ export async function runHumanizerPipeline(params: {
   // PHA 1: Bóc Fact-Sheet cách ly + Bản đồ Query Fan-Out
   onProgress({
     phase: 'factsheet',
-    label: 'Pha 1/5 — Bóc Fact-Sheet & Bản đồ Search Intent',
-    detail: 'Đang tách sạch sự kiện, ranh giới pháp lý, câu trả lời Answer-First & dàn ý H2 khớp Query Fan-Out...',
+    label: 'Bước 2/5 — Giữ nguyên 100% số liệu & từ khóa SEO',
+    detail: 'Đang khóa toàn bộ con số, tên riêng, thông tin pháp lý và ý chính bài viết...',
     percent: 28,
   });
 
@@ -225,8 +225,8 @@ ${sourceText}
   // PHA 2: Viết mới cách ly hoàn toàn (Blind Rewrite từ Fact-Sheet — KHÔNG thấy sourceText!)
   onProgress({
     phase: 'draft',
-    label: 'Pha 2/5 — Viết mới cách ly 0% AI + Chuẩn Google E-E-A-T',
-    detail: `Đang viết mới hoàn toàn theo giọng "${activeVoiceName}" từ Fact-Sheet (Answer-First + 10 Luật Thép v5.0)...`,
+    label: 'Bước 3/5 — Viết lại tự nhiên như người thật',
+    detail: `Đang biên tập mới theo phong cách "${activeVoiceName}" chuẩn SEO Google...`,
     percent: 50,
   });
 
@@ -271,8 +271,8 @@ ${factSheet}`;
   for (let loop = 1; loop <= 3 && audit.overallStatus === 'FAIL'; loop++) {
     onProgress({
       phase: 'surgery',
-      label: `Pha 3/5 — Tự tinh chỉnh 5 trục (Vòng ${loop}/3)`,
-      detail: `Đang sửa ${audit.gateFailures.length} điểm chưa đạt ngưỡng xanh (Score ${audit.humanScore}/100, False-Flag ${audit.falseFlagRiskPct}%)...`,
+      label: `Bước 4/5 — Tinh chỉnh độ tự nhiên (Lượt ${loop}/3)`,
+      detail: `Đang hoàn thiện thêm ${audit.gateFailures.length} chi tiết để bài đọc mượt và tự nhiên hơn...`,
       percent: 58 + loop * 8,
     });
 
@@ -321,8 +321,8 @@ Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), khôn
   if (runCriticPass && audit.summary.totalWords >= 220) {
     onProgress({
       phase: 'critic',
-      label: 'Pha 4/5 — Phản biện độc lập (AI Critic)',
-      detail: 'Subagent phản biện đang đọc mù để săn nốt câu thắt nơ, lặp ý ngầm và cụm dịch cứng...',
+      label: 'Bước 4/5 — Rà soát độc lập chất lượng văn phong',
+      detail: 'Đang kiểm tra lần cuối câu chốt đoạn, nhịp đọc và độ tin cậy nội dung...',
       percent: 84,
     });
 
@@ -355,8 +355,8 @@ ${draft}`;
       } else {
         onProgress({
           phase: 'surgery',
-          label: 'Pha 4.5/5 — Phẫu thuật theo AI Critic',
-          detail: 'Đang tinh chỉnh các điểm yếu tinh vi do AI Critic chỉ ra...',
+          label: 'Bước 5/5 — Hoàn thiện lần cuối',
+          detail: 'Đang chuốt lại các chi tiết cuối cùng trước khi bàn giao...',
           percent: 92,
         });
 
@@ -394,8 +394,8 @@ Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
 
   onProgress({
     phase: 'done',
-    label: 'Hoàn tất 5/5 — Sẵn sàng xuất bản',
-    detail: `Đạt ${audit.humanScore}/100 điểm tự nhiên · Nguy cơ báo oan ${audit.falseFlagRiskPct}%`,
+    label: 'Hoàn tất — Bài viết đã sẵn sàng xuất bản',
+    detail: `Độ tự nhiên đạt ${audit.humanScore}/100 · Rủi ro nhận diện máy chỉ còn ${audit.falseFlagRiskPct}%`,
     percent: 100,
   });
 

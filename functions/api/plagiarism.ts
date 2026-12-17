@@ -407,6 +407,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!gate.ok) {
     return gate.response;
   }
+  const isAdminUser = gate.user?.role === 'admin';
 
   const discoveredRaw: DiscoveredCandidate[] = [];
   const activeEngines: string[] = [];
@@ -429,11 +430,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       activeEngines.push(`Google Search Grounding (${geminiRes.modelUsed})`);
       discoveredRaw.push(...geminiRes.candidates);
     } else if (geminiRes.error) {
-      const reasonVi = /quota|billing|limit|429/i.test(geminiRes.error)
-        ? 'khóa Gemini Free-tier hiện chưa mở hạn mức Google Search Grounding'
-        : 'máy chủ Google Search Grounding tạm không phản hồi';
       warnings.push(
-        `Google Search Grounding qua Gemini API tạm chưa khả dụng (${reasonVi}). Đã tự động quét qua kho Wikipedia VI/EN mở; để quét toàn bộ Google Web với tốc độ cao nhất, bạn có thể nhập Serper.dev Key miễn phí (2.500 lượt) trong Cài đặt AI (⚙️) hoặc dùng chế độ "So sánh Nguồn Trực Tiếp".`
+        isAdminUser
+          ? `Google Search Grounding qua Gemini API tạm chưa khả dụng (${geminiRes.error}). Đã tự động quét qua kho Wikipedia VI/EN.`
+          : 'Hệ thống tìm kiếm mở rộng đang tạm quá tải nhẹ, đã tự động đối chiếu trên kho dữ liệu mở.'
       );
     }
   }
@@ -515,7 +515,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     mode: 'web',
     sensitivity,
     excludedUrls: excludeUrls,
-    webSearchProvider: activeEngines.length ? activeEngines.join(' + ') : 'Chưa kết nối nguồn Web Search',
+    webSearchProvider: isAdminUser
+      ? activeEngines.length
+        ? activeEngines.join(' + ')
+        : 'Chưa kết nối nguồn Web Search'
+      : 'Hệ thống Quét Đạo Văn Trực Tuyến Viet Humanizer',
     warningNote: warnings.length ? warnings.join(' ') : undefined,
   });
 
