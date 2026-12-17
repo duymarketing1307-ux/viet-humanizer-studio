@@ -16,7 +16,7 @@ export const VOICE_PROFILES: VoiceProfile[] = [
   {
     id: 'bds-thuc-dia',
     name: 'Thực địa BĐS',
-    tagline: 'Mặc định cho BĐS & Dự án',
+    tagline: 'Mặc định cho dự án BĐS',
     description: 'Phóng viên địa ốc / chuyên viên khảo sát thực tế — trực diện, dày dữ kiện, chuẩn pháp lý.',
     promptRule:
       'Viết như phóng viên địa ốc thực địa 10 năm kinh nghiệm: đặt cơ quan, doanh nghiệp, khu đất, hồ sơ lên làm chủ ngữ + động từ hành động trực diện. Mô tả đường sá, dân cư, thông số quy hoạch và ranh giới pháp lý khách quan, tuyệt đối không giọng quảng cáo hay khuyên bảo độc giả.',
@@ -24,7 +24,7 @@ export const VOICE_PROFILES: VoiceProfile[] = [
   {
     id: 'bao-chi-seo',
     name: 'Báo chí SEO',
-    tagline: 'Chuẩn VnExpress / CafeF',
+    tagline: 'Chuẩn VnExpress & CafeF',
     description: 'Biên tập viên báo kinh tế — khách quan, thông tin dày, tối ưu Google E-E-A-T.',
     promptRule:
       'Viết như phóng viên kinh tế - đô thị VnExpress / CafeF: trung lập, lạnh, bám chặt mốc ngày/năm và nguồn tin công khai, mỗi câu đều mang thông tin mới, tuyệt đối không cảm thán hay tính từ tâng bốc.',
@@ -32,7 +32,7 @@ export const VOICE_PROFILES: VoiceProfile[] = [
   {
     id: 'review-trai-nghiem',
     name: 'Review Thực tế',
-    tagline: 'Blog / Chia sẻ trải nghiệm',
+    tagline: 'Blog & chia sẻ trải nghiệm',
     description: 'Ghi chép thực tế người đi khảo sát khu vực — mộc mạc, gần gũi nhưng không gồng khẩu ngữ.',
     promptRule:
       'Viết như người trực tiếp đi khảo sát thực địa ghi chép lại đường sá, tiện ích và giấy tờ cần kiểm tra. Mộc mạc, tự nhiên, tránh hẳn khẩu ngữ AI cố gồng và tránh câu hỏi tu từ giả tạo.',
@@ -40,7 +40,7 @@ export const VOICE_PROFILES: VoiceProfile[] = [
   {
     id: 'chuyen-gia-phan-tich',
     name: 'Phân tích Đầu tư',
-    tagline: 'Báo cáo cho Doanh nhân',
+    tagline: 'Báo cáo cho nhà đầu tư',
     description: 'Chuyên viên phân tích quỹ đầu tư — tách bạch dữ kiện đã duyệt với đề xuất, đánh giá rủi ro.',
     promptRule:
       'Viết như báo cáo phân tích đầu tư gửi doanh nhân: rành mạch, tách biệt dữ kiện pháp lý đã xác nhận với chỉ tiêu đề xuất, phân tích trực diện ưu nhược điểm hạ tầng và thanh khoản mà không dùng khung Thứ nhất/Thứ hai/Thứ ba/Thứ tư.',

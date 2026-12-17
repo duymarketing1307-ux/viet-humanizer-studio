@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { importDocumentFile } from '../engine/docFiles';
 import type { AuthUserProfile } from '../engine/plans';
+import { PenBotGuide, PenBotProgress, useSimulatedProgress, type ProgressStage } from './PenBotMascot';
 import {
   extractDomain,
   formatCitation,
@@ -57,6 +58,13 @@ interface PlagiarismCheckerProps {
 const SAMPLE_PLAGIARISM_TEXT = `Thành phố Hồ Chí Minh là thành phố lớn nhất Việt Nam về dân số và quy mô kinh tế, đồng thời là một trong những trung tâm kinh tế, văn hóa và giáo dục quan trọng nhất cả nước. Nằm ở khu vực miền Nam, thành phố đóng vai trò là đầu tàu giao thương kết nối vùng Đông Nam Bộ với đồng bằng sông Cửu Long.
 
 Trong khảo sát thực địa sáng thứ Hai tại đoạn đường 3 Tháng 2 gần nút giao Lê Hồng Phong, lượng xe máy dồn cục bộ từ 7h30 đến 8h15 nhưng thoát nhanh về hướng Lý Thường Kiệt nhờ mặt cắt đường rộng.`;
+
+const PLAG_SCAN_STAGES: ProgressStage[] = [
+  { atPct: 10, label: 'Đang đọc và phân tích câu văn...', detail: 'Bút Bot đang tách câu và lập bản đồ nội dung bài viết của bạn.' },
+  { atPct: 34, label: 'Đang quét đối chiếu trên Internet...', detail: 'Đang tìm kiếm các trang web công khai có đoạn văn tương đồng.' },
+  { atPct: 64, label: 'Đang so khớp chi tiết từng câu...', detail: 'Đối chiếu cả câu trùng nguyên văn lẫn câu diễn đạt gần giống.' },
+  { atPct: 86, label: 'Đang tổng hợp báo cáo độ độc bản...', detail: 'Hoàn thiện tỷ lệ % trùng lặp, nguồn khớp và trích dẫn chuẩn.' },
+];
 
 export default function PlagiarismChecker({
   initialText = '',
@@ -104,6 +112,7 @@ export default function PlagiarismChecker({
 
   const [isFetchingUrl, setIsFetchingUrl] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const scanProg = useSimulatedProgress(isScanning, PLAG_SCAN_STAGES, 420);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<PlagiarismReport | null>(null);
   const [selectedSentIdx, setSelectedSentIdx] = useState<number | null>(null);
@@ -605,8 +614,8 @@ export default function PlagiarismChecker({
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handlePasteClipboard()}>
                     <ClipboardPaste size={14} /> Dán (Paste)
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
-                    <Sparkles size={14} /> Dùng bài mẫu đạo văn
+                  <button type="button" className="btn btn-secondary btn-sm suggest-pill" onClick={handleLoadSample}>
+                    <Sparkles size={14} className="suggest-spark" /> Dùng bài mẫu đạo văn
                   </button>
                   <button
                     type="button"
@@ -631,7 +640,7 @@ export default function PlagiarismChecker({
             >
               <FileSearch size={16} />{' '}
               {isScanning
-                ? 'Đang quét đối chiếu...'
+                ? `Đang quét (${scanProg.percent}%)...`
                 : scanMode === 'web'
                   ? 'Kiểm tra Đạo văn ngay'
                   : 'So sánh Nguồn ngay'}
@@ -798,12 +807,12 @@ export default function PlagiarismChecker({
                       Câu #{activeSentence.sentenceIndex} —{' '}
                       {activeSentence.kind === 'EXACT' ? 'Trùng nguyên văn' : 'Paraphrase gần'} ({activeSentence.similarityPct}%)
                     </strong>
-                    <span className="meta-pill">
+                    <span className="status-tick-pill">
                       {activeSentence.verification === 'FULL_PAGE'
                         ? '✓ Đối chiếu toàn văn trang gốc'
                         : activeSentence.verification === 'LOCAL_SOURCE'
                           ? '✓ Đối chiếu nguồn nội bộ'
-                          : 'Đối chiếu snippet Google'}
+                          : 'Đối chiếu trích đoạn web'}
                     </span>
                   </div>
                   <div className="plag-side-grid">
@@ -922,23 +931,20 @@ export default function PlagiarismChecker({
                 </div>
               )}
             </>
+          ) : isScanning ? (
+            <PenBotProgress
+              title={scanProg.label}
+              detail={scanProg.detail}
+              percent={scanProg.percent}
+              etaText="Dự kiến ~8–15 giây"
+              milestones={['Phân tích câu', 'Quét Internet', 'So khớp nguồn', 'Báo cáo']}
+              activeMilestoneIdx={scanProg.stageIndex}
+            />
           ) : (
-            <div style={{ padding: '22px 18px', color: '#47505e', fontSize: 14, lineHeight: 1.78, background: '#fafbfe', borderRadius: 16 }}>
-              <div style={{ fontWeight: 800, color: '#282c32', marginBottom: 10, fontSize: 15 }}>
-                Cách hệ thống kiểm tra đạo văn trong 3 bước:
-              </div>
-              <ul className="rec-list" style={{ marginTop: 0 }}>
-                <li>
-                  <strong>Bước 1 — Phân tích cấu trúc câu:</strong> Tự động chọn lọc các câu đặc trưng trải đều đầu, giữa và cuối bài viết để không bỏ sót đoạn sao chép nào.
-                </li>
-                <li>
-                  <strong>Bước 2 — Quét &amp; đối chiếu trực tiếp trên Internet:</strong> Tìm các trang web có nội dung tương đồng, tải toàn văn trang nguồn để so khớp thực tế và cho phép loại trừ website của chính bạn.
-                </li>
-                <li>
-                  <strong>Bước 3 — Bôi màu trực quan theo 2 mức độ:</strong> Bôi đỏ câu trùng nguyên văn, bôi cam câu viết lại gần giống, kèm nút lấy trích dẫn nguồn chuẩn APA và chuyển 1 chạm sang viết lại hoàn toàn độc bản.
-                </li>
-              </ul>
-            </div>
+            <PenBotGuide
+              headline="Sẵn sàng kiểm tra độ độc bản"
+              tip="Dán bài viết hoặc tải tệp Word/PDF bên trái, sau đó bấm “Kiểm tra Đạo văn ngay” — kết quả bôi màu & nguồn trùng sẽ hiện ngay tại đây."
+            />
           )}
         </div>
       </div>

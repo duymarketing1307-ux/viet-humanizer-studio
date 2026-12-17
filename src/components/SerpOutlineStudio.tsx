@@ -16,6 +16,14 @@ import {
 } from 'lucide-react';
 import { exportSerpBriefToDocx } from '../engine/docFiles';
 import type { AuthUserProfile } from '../engine/plans';
+import { PenBotGuide, PenBotProgress, useSimulatedProgress, type ProgressStage } from './PenBotMascot';
+
+const SERP_SCAN_STAGES: ProgressStage[] = [
+  { atPct: 12, label: 'Đang tìm Top 5 bài nổi bật trên Google...', detail: 'Bút Bot đang thu thập danh sách bài viết đứng đầu theo từ khóa của bạn.' },
+  { atPct: 38, label: 'Đang đọc cấu trúc H1/H2/H3 đối thủ...', detail: 'Phân tích độ dài, hệ thống đề mục và các phần đối thủ đang triển khai.' },
+  { atPct: 68, label: 'Đang tìm khoảng trống nội dung & câu hỏi mở rộng...', detail: 'Chỉ ra những ý quan trọng đối thủ bỏ sót để bài của bạn nổi bật hơn.' },
+  { atPct: 88, label: 'Đang hoàn thiện dàn ý chuẩn SEO...', detail: 'Hoàn tất gợi ý đoạn mở bài trực diện và dàn ý chi tiết.' },
+];
 
 interface CompetitorItem {
   position: number;
@@ -87,6 +95,7 @@ export default function SerpOutlineStudio({
   const [targetIntent, setTargetIntent] = useState('Tự động phát hiện theo SERP Google');
   const [extraUrlsText, setExtraUrlsText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const serpProg = useSimulatedProgress(isLoading, SERP_SCAN_STAGES, 480);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<SerpOutlineResponse | null>(null);
   const [expandedComp, setExpandedComp] = useState<number | null>(1);
@@ -181,7 +190,7 @@ export default function SerpOutlineStudio({
             <input
               id="serp-keyword-input"
               className="text-input"
-              placeholder='Ví dụ: "Vinhomes Kỳ Hòa", "căn hộ đường 3 Tháng 2", "quy hoạch quận 10"...'
+              placeholder='Ví dụ: "Vinhomes Kỳ Hòa", "căn hộ quận 10"'
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               onKeyDown={(e) => {
@@ -216,7 +225,7 @@ export default function SerpOutlineStudio({
               onClick={() => void handleAnalyze()}
             >
               <Search size={16} />
-              {isLoading ? 'Đang quét Top Google & bóc H2/H3...' : 'Phân tích Đối thủ & Lập Dàn Ý'}
+              {isLoading ? `Đang phân tích (${serpProg.percent}%)...` : 'Phân tích Đối thủ & Lập Dàn Ý'}
             </button>
           </div>
         </div>
@@ -226,7 +235,7 @@ export default function SerpOutlineStudio({
             <label htmlFor="serp-extra-urls" className="field-label" style={{ marginBottom: 4 }}>
               URL đối thủ cụ thể muốn bóc H2/H3 bổ sung (tùy chọn — mỗi dòng 1 URL)
             </label>
-            <span className="meta-pill">
+            <span className="status-tick-pill">
               {isAdmin
                 ? serperConfiguredOnServer || serperApiKey.trim()
                   ? '✓ Google Search Việt Nam (Serper) sẵn sàng'
@@ -242,28 +251,29 @@ export default function SerpOutlineStudio({
             value={extraUrlsText}
             onChange={(e) => setExtraUrlsText(e.target.value)}
           />
-          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#667080' }}>Gợi ý dùng thử nhanh:</span>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm suggest-pill"
               onClick={() => {
                 setKeyword('Vinhomes Kỳ Hòa');
                 setTargetIntent('Phân tích thực địa & pháp lý dự án BĐS');
                 setErrorMsg(null);
               }}
             >
-              <Sparkles size={13} /> Thử mẫu: Vinhomes Kỳ Hòa
+              <Sparkles size={13} className="suggest-spark" /> Thử mẫu: Vinhomes Kỳ Hòa
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm suggest-pill suggest-pill-alt"
               onClick={() => {
                 setKeyword('Google E-E-A-T là gì');
                 setTargetIntent('Hướng dẫn chuyên sâu (How-to / Checklist)');
                 setErrorMsg(null);
               }}
             >
-              <Sparkles size={13} /> Thử mẫu: Google E-E-A-T
+              <Sparkles size={13} className="suggest-spark" /> Thử mẫu: Google E-E-A-T
             </button>
           </div>
         </div>
@@ -271,7 +281,16 @@ export default function SerpOutlineStudio({
 
       {errorMsg && <div className="error-box">{errorMsg}</div>}
 
-      {data ? (
+      {isLoading ? (
+        <PenBotProgress
+          title={serpProg.label}
+          detail={serpProg.detail}
+          percent={serpProg.percent}
+          etaText="Dự kiến ~10–20 giây"
+          milestones={['Quét Top 5', 'Đọc mục lục H2/H3', 'Tìm điểm thiếu', 'Lập dàn ý']}
+          activeMilestoneIdx={serpProg.stageIndex}
+        />
+      ) : data ? (
         <div className="workspace-grid">
           {/* Left Panel: Scraped Top 5 Competitors + Real H2/H3 + PAA */}
           <div className="panel">
@@ -516,22 +535,10 @@ export default function SerpOutlineStudio({
         </div>
       ) : (
         <section className="panel">
-          <div style={{ padding: '14px 8px', color: '#475569', fontSize: 13.5 }}>
-            <div style={{ fontWeight: 800, color: '#282c32', marginBottom: 10, fontSize: 15 }}>
-              Cách hoạt động đơn giản trong 3 bước:
-            </div>
-            <ul className="rec-list" style={{ marginTop: 0 }}>
-              <li>
-                <strong>Bước 1 — Quét Top 5 Google Việt Nam:</strong> Tự động tìm các bài viết đang đứng đầu Google cho từ khóa bạn nhập cùng danh sách câu hỏi người dùng quan tâm nhất.
-              </li>
-              <li>
-                <strong>Bước 2 — Đọc cấu trúc mục lục đối thủ:</strong> Xem độ dài trung bình và các đề mục H2/H3 đối thủ đang triển khai để biết bài của bạn cần phủ những ý gì.
-              </li>
-              <li>
-                <strong>Bước 3 — Nhận dàn ý chi tiết &amp; xuất file Word:</strong> Tự động chỉ ra phần đối thủ viết còn thiếu, gợi ý đoạn mở bài trực diện và tải xuống file Word (<code>.docx</code>) giao cho đội ngũ viết ngay.
-              </li>
-            </ul>
-          </div>
+          <PenBotGuide
+            headline="Nhập từ khóa để Bút Bot phân tích Top Google ngay!"
+            tip="Bạn có thể chọn 1 gợi ý dùng thử ở trên hoặc gõ từ khóa SEO của bạn rồi bấm “Phân tích Đối thủ & Lập Dàn Ý”."
+          />
         </section>
       )}
     </div>

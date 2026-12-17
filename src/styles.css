@@ -454,28 +454,39 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.78;
 }
 
-/* Control Bar */
+/* Control Bar — 2 spacious rows so every Voice Style card shows 100% full text (0 truncation) */
 .controls-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 22px;
-  padding: 22px 24px;
+  padding: 20px 24px;
   box-shadow: var(--shadow);
   margin-bottom: 22px;
-  display: grid;
-  grid-template-columns: 1.55fr 1fr auto;
-  gap: 18px;
-  align-items: end;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.controls-row-voices {
+  width: 100%;
+  min-width: 0;
+}
+
+.controls-row-bottom {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
 .controls-card > * {
   min-width: 0;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 720px) {
   .controls-card {
-    grid-template-columns: 1fr;
-    padding: 18px;
+    padding: 16px;
+    border-radius: 18px;
   }
 }
 
@@ -492,19 +503,20 @@ h1, h2, h3, h4, h5, h6 {
 .voice-pills {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 820px) {
   .voice-pills {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 
 .voice-btn {
   text-align: left;
-  padding: 11px 13px;
-  border-radius: 14px;
+  padding: 12px 14px;
+  border-radius: 15px;
   border: 1.5px solid var(--border);
   background: #fafbfe;
   cursor: pointer;
@@ -512,7 +524,9 @@ h1, h2, h3, h4, h5, h6 {
   font-family: inherit;
   min-width: 0;
   width: 100%;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .voice-btn:focus-visible,
@@ -529,26 +543,27 @@ h1, h2, h3, h4, h5, h6 {
 
 .voice-btn.active {
   border-color: var(--accent);
-  background: #f5f1ff;
+  background: linear-gradient(135deg, #f6f2ff 0%, #f1f7ff 100%);
   box-shadow: 0 4px 14px rgba(116, 68, 253, 0.14);
 }
 
 .voice-btn .v-name {
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink);
   line-height: 1.38;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .voice-btn .v-tag {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
-  line-height: 1.45;
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.48;
+  margin-top: 3px;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .text-input {
@@ -819,9 +834,10 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ff-ok {
-  background: var(--green-soft);
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 55%, #e6fcf5 100%);
   color: #047857;
-  border: 1px solid #a7f3d0;
+  border: 1px solid #86efac;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.12);
 }
 
 .ff-warn {
@@ -1322,9 +1338,9 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .seo-ok {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #a7f3d0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 60%, #e6fcf5 100%);
+  color: #047857;
+  border-color: #86efac;
 }
 
 .seo-warn {
@@ -2294,5 +2310,558 @@ h1, h2, h3, h4, h5, h6 {
 @media (max-width: 720px) {
   .pay-cfg-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   v6.3 UX/UI Upgrade — Soft Mint Tick Gradient, Looping Suggestions,
+   Virtual Pen Robot (PenBot) + Live % Progress & Mobile iPhone/Android Polish
+   ============================================================================ */
+
+/* Soft Mint-Emerald Gradient Pill for all Checkmark (✓) / Ready statuses */
+.status-tick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #047857;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 52%, #dcfce7 100%);
+  border: 1px solid #86efac;
+  padding: 5px 13px;
+  border-radius: 999px;
+  box-shadow: 0 3px 12px rgba(16, 185, 129, 0.13);
+  line-height: 1.4;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Looping Attention Effect on Quick-Try / Suggested Feature Pills */
+@keyframes suggestGlow {
+  0%, 100% {
+    border-color: #c4b5fd;
+    box-shadow: 0 2px 10px rgba(116, 68, 253, 0.12);
+    transform: translateY(0);
+  }
+  50% {
+    border-color: #7444fd;
+    box-shadow: 0 5px 18px rgba(116, 68, 253, 0.24);
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes suggestSheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  45%, 100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes sparkTwinkle {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.22) rotate(18deg);
+    opacity: 1;
+  }
+}
+
+.suggest-pill {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f6f3ff 0%, #ffffff 55%, #ecfdf5 100%);
+  color: #4c2ac8;
+  border-color: #c4b5fd;
+  animation: suggestGlow 2.8s ease-in-out infinite;
+}
+
+.suggest-pill-alt {
+  animation-delay: 1.4s;
+}
+
+.suggest-pill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  pointer-events: none;
+  animation: suggestSheen 3.2s ease-in-out infinite;
+}
+
+.suggest-pill-alt::after {
+  animation-delay: 1.6s;
+}
+
+.suggest-pill:hover {
+  animation-play-state: paused;
+  background: linear-gradient(135deg, #ede9fe 0%, #f5f3ff 100%);
+  border-color: #7444fd;
+  color: #5e2ce8;
+}
+
+.suggest-spark {
+  color: #7444fd;
+  animation: sparkTwinkle 2.2s ease-in-out infinite;
+}
+
+/* PenBot Virtual Pen Robot Mascot Animations */
+@keyframes penbotFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes penbotWrite {
+  0%, 100% {
+    transform: translateY(0px) rotate(-6deg);
+  }
+  25% {
+    transform: translateY(-4px) rotate(5deg);
+  }
+  50% {
+    transform: translateY(-1px) rotate(-4deg);
+  }
+  75% {
+    transform: translateY(-5px) rotate(6deg);
+  }
+}
+
+@keyframes penbotShadowPulse {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scaleX(0.84);
+    opacity: 0.42;
+  }
+}
+
+@keyframes penbotBlink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes penbotScan {
+  0%, 100% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes penbotInkDash {
+  0% {
+    stroke-dashoffset: 40;
+    opacity: 0.4;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -40;
+    opacity: 0.4;
+  }
+}
+
+@keyframes barStripeMove {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 36px 0;
+  }
+}
+
+.penbot-avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.penbot-body {
+  transform-origin: 55px 60px;
+  animation: penbotFloat 3.2s ease-in-out infinite;
+}
+
+.penbot-mood-working .penbot-body {
+  animation: penbotWrite 1.45s ease-in-out infinite;
+}
+
+.penbot-shadow {
+  transform-origin: 55px 102px;
+  animation: penbotShadowPulse 3.2s ease-in-out infinite;
+}
+
+.penbot-eyes-blink {
+  transform-origin: 55px 48.5px;
+  animation: penbotBlink 4.2s ease-in-out infinite;
+}
+
+.penbot-eyes-scan {
+  animation: penbotScan 1.1s ease-in-out infinite;
+}
+
+.penbot-ink-line {
+  stroke-dasharray: 26 14;
+  animation: penbotInkDash 1.4s linear infinite;
+}
+
+.penbot-orb-tip {
+  animation: sparkTwinkle 1.8s ease-in-out infinite;
+  transform-origin: 55px 12px;
+}
+
+/* Animated PenBot Live Progress Card */
+.penbot-progress-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: linear-gradient(135deg, #f8f5ff 0%, #ffffff 55%, #f0fdf8 100%);
+  border: 1.5px solid rgba(116, 68, 253, 0.25);
+  border-radius: 22px;
+  padding: 20px 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 12px 32px rgba(116, 68, 253, 0.10);
+  animation: panelFadeIn 0.3s ease both;
+}
+
+.penbot-progress-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.penbot-prog-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.penbot-prog-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.penbot-pct-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  font-weight: 800;
+  color: #7444fd;
+  background: rgba(116, 68, 253, 0.11);
+  padding: 3px 12px;
+  border-radius: 999px;
+}
+
+.penbot-prog-detail {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.65;
+  margin-bottom: 12px;
+}
+
+.penbot-bar-track {
+  height: 11px;
+  background: #ece8fb;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(40, 44, 50, 0.08);
+}
+
+.penbot-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: #7444fd;
+  background-image: linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.22) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.22) 75%,
+    transparent 75%,
+    transparent
+  ),
+  linear-gradient(90deg, #7444fd 0%, #4f46e5 52%, #10b981 100%);
+  background-size: 28px 28px, 100% 100%;
+  animation: barStripeMove 0.9s linear infinite;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.penbot-prog-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.penbot-steps-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.penbot-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f3f8;
+  color: #667080;
+  border: 1px solid transparent;
+}
+
+.penbot-step-chip.is-done {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  color: #047857;
+  border-color: #86efac;
+}
+
+.penbot-step-chip.is-active {
+  background: #ede9fe;
+  color: #5e2ce8;
+  border-color: #c4b5fd;
+}
+
+.penbot-eta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #667080;
+}
+
+/* Minimalist PenBot Empty Companion Card (replaces verbose how-it-works boxes) */
+.penbot-guide-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(135deg, #faf8ff 0%, #ffffff 60%, #f3fdf9 100%);
+  border: 1px solid rgba(116, 68, 253, 0.14);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 12px;
+}
+
+.penbot-guide-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.penbot-guide-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+
+.penbot-guide-sub {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggest-pill,
+  .suggest-pill::after,
+  .suggest-spark,
+  .penbot-body,
+  .penbot-shadow,
+  .penbot-eyes-blink,
+  .penbot-eyes-scan,
+  .penbot-ink-line,
+  .penbot-orb-tip,
+  .penbot-bar-fill {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   Dedicated Mobile iPhone (390x844 / 375x812) & Android (360x800) UX Polish
+   ============================================================================ */
+@media (max-width: 640px) {
+  .topbar {
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+
+  .brand img {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-title {
+    font-size: 16px;
+  }
+
+  .brand-sub {
+    font-size: 11.5px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    gap: 6px;
+    justify-content: space-between;
+  }
+
+  .nav-ghost-btn {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+
+  .hero {
+    padding: 20px 14px 18px;
+    margin-bottom: 16px;
+    border-radius: 22px;
+  }
+
+  .niotech-badge {
+    font-size: 11.5px;
+    padding: 4px 11px 4px 5px;
+    margin-bottom: 12px;
+    gap: 6px;
+  }
+
+  .niotech-badge-tag {
+    font-size: 11px;
+    padding: 2px 9px;
+  }
+
+  .hero h1 {
+    font-size: 22px;
+    line-height: 1.32;
+  }
+
+  .hero p {
+    font-size: 13.5px;
+    line-height: 1.68;
+    margin-top: 10px;
+  }
+
+  .main-mode-switcher {
+    margin-top: 16px;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 18px;
+  }
+
+  .mode-switch-btn {
+    padding: 9px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .saas-user-strip {
+    margin-top: 12px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    border-radius: 14px;
+    gap: 10px;
+  }
+
+  .controls-row-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .action-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .action-group .btn {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .voice-btn {
+    padding: 10px 11px;
+  }
+
+  .voice-btn .v-name {
+    font-size: 12.5px;
+  }
+
+  .voice-btn .v-tag {
+    font-size: 11.5px;
+  }
+
+  .editor-textarea {
+    min-height: 250px;
+    padding: 13px 14px;
+    font-size: 14.5px;
+    line-height: 1.75;
+  }
+
+  .penbot-progress-card,
+  .penbot-guide-card {
+    flex-direction: column;
+    text-align: center;
+    padding: 16px 14px;
+    gap: 12px;
+  }
+
+  .penbot-prog-top,
+  .penbot-prog-meta,
+  .penbot-steps-row {
+    justify-content: center;
+  }
+
+  .modal-card {
+    padding: 18px 15px;
+    border-radius: 20px;
+  }
+
+  .panel-foot .btn {
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 390px) {
+  .app-shell {
+    padding: 10px 10px 48px;
+  }
+
+  .action-group {
+    grid-template-columns: 1fr;
+  }
+
+  .mode-switch-btn {
+    font-size: 11.5px;
+    padding: 8px 8px;
   }
 }

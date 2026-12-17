@@ -66,6 +66,7 @@ import SerpOutlineStudio from './components/SerpOutlineStudio';
 import AuthModal from './components/AuthModal';
 import PricingModal from './components/PricingModal';
 import AccountModal from './components/AccountModal';
+import { PenBotGuide, PenBotProgress } from './components/PenBotMascot';
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
@@ -215,7 +216,22 @@ export default function App() {
 
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState<PipelineProgress | null>(null);
+  const [smoothPct, setSmoothPct] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Smoothly interpolate % between real pipeline phases so user always sees live movement
+  useEffect(() => {
+    if (!isRunning || !progress) {
+      setSmoothPct(0);
+      return;
+    }
+    setSmoothPct((prev) => Math.max(prev, progress.percent));
+    const ceiling = Math.min(96, progress.percent + 18);
+    const t = window.setInterval(() => {
+      setSmoothPct((prev) => (prev < ceiling ? prev + 1 : prev));
+    }, 900);
+    return () => window.clearInterval(t);
+  }, [isRunning, progress]);
 
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [editedOutput, setEditedOutput] = useState<string>('');
@@ -775,7 +791,7 @@ export default function App() {
                     </button>
                     {!isAdmin && currentUser.plan !== 'premium' && (
                       <button key="user-upgrade-btn" type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
-                        <Crown size={13} /> Nâng cấp Pro
+                        <Crown size={13} /> {currentUser.plan === 'pro' ? 'Nâng cấp Premium' : 'Nâng cấp Pro'}
                       </button>
                     )}
                   </div>
@@ -808,9 +824,9 @@ export default function App() {
         aria-hidden={activeAppTab !== 'humanizer'}
       >
 
-      {/* Controls Bar */}
+      {/* Controls Bar (2 balanced rows so all 4 voice cards display full text with 0 truncation) */}
       <section className="controls-card anim-up anim-d2">
-        <div>
+        <div className="controls-row-voices">
           <span className="field-label">1. Chọn phong cách viết phù hợp</span>
           <div className="voice-pills">
             {VOICE_PROFILES.map((vp) => (
@@ -828,42 +844,50 @@ export default function App() {
           </div>
         </div>
 
-        <div>
-          <label className="field-label" htmlFor="kwInput">
-            2. Từ khóa SEO cần giữ nguyên (cách nhau dấu phẩy)
-          </label>
-          <input
-            id="kwInput"
-            className="text-input"
-            placeholder="Ví dụ: Vinhomes Kỳ Hòa, đường 3 Tháng 2"
-            value={keywordsInput}
-            onChange={(e) => setKeywordsInput(e.target.value)}
-          />
-        </div>
+        <div className="controls-row-bottom">
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <label className="field-label" htmlFor="kwInput">
+              2. Từ khóa SEO cần giữ nguyên (cách nhau dấu phẩy)
+            </label>
+            <input
+              id="kwInput"
+              className="text-input"
+              placeholder="Ví dụ: Vinhomes Kỳ Hòa, đường 3 Tháng 2"
+              value={keywordsInput}
+              onChange={(e) => setKeywordsInput(e.target.value)}
+            />
+          </div>
 
-        <div className="action-group">
-          <button type="button" className="btn btn-secondary" onClick={handleAuditOnly} disabled={isRunning}>
-            <ScanSearch size={16} /> Kiểm tra nhanh
-          </button>
-          <button type="button" className="btn btn-primary" onClick={handleHumanize} disabled={isRunning}>
-            <Wand2 size={16} /> {isRunning ? 'Đang viết lại...' : 'Viết lại tự nhiên'}
-          </button>
+          <div className="action-group">
+            <button type="button" className="btn btn-secondary" onClick={handleAuditOnly} disabled={isRunning}>
+              <ScanSearch size={16} /> Kiểm tra nhanh
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleHumanize} disabled={isRunning}>
+              <Wand2 size={16} /> {isRunning ? `Đang viết lại (${smoothPct}%)...` : 'Viết lại tự nhiên'}
+            </button>
+          </div>
         </div>
       </section>
 
       {errorMsg && <div className="error-box">{errorMsg}</div>}
 
       {isRunning && progress && (
-        <div className="progress-banner">
-          <div className="prog-head">
-            <span>{progress.label}</span>
-            <span>{progress.percent}%</span>
-          </div>
-          <div className="prog-detail">{progress.detail}</div>
-          <div className="prog-track">
-            <div className="prog-fill" style={{ width: `${progress.percent}%` }} />
-          </div>
-        </div>
+        <PenBotProgress
+          title={progress.label}
+          detail={progress.detail}
+          percent={smoothPct || progress.percent}
+          etaText="Dự kiến ~15–30 giây"
+          milestones={['Đánh giá', 'Khóa dữ kiện', 'Viết mới', 'Rà soát & Hoàn thiện']}
+          activeMilestoneIdx={
+            progress.phase === 'audit'
+              ? 0
+              : progress.phase === 'factsheet'
+                ? 1
+                : progress.phase === 'draft'
+                  ? 2
+                  : 3
+          }
+        />
       )}
 
       {/* Main 2-Column Workspace */}
@@ -906,8 +930,8 @@ export default function App() {
                 {!saasAuthEnabled || effectiveLimits.allowUploadDocxPdf ? <FileUp size={14} /> : <Lock size={13} />}{' '}
                 {isImportingDoc ? 'Đang đọc tệp...' : 'Tải .docx / .pdf'}
               </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
-                <Sparkles size={14} /> Dùng bài mẫu BĐS
+              <button type="button" className="btn btn-secondary btn-sm suggest-pill" onClick={handleLoadSample}>
+                <Sparkles size={14} className="suggest-spark" /> Dùng bài mẫu BĐS
               </button>
               <button
                 type="button"
@@ -956,7 +980,7 @@ export default function App() {
               <ShieldCheck size={17} color="#10b981" /> Kết quả &amp; Đánh giá chất lượng bài viết
             </div>
             {result && (
-              <span className="meta-pill">
+              <span className="status-tick-pill">
                 {isAdmin
                   ? `${result.passesUsed} vòng · ${result.criticVerdict}`
                   : '✓ Đã tối ưu hoàn chỉnh'}
@@ -1076,9 +1100,10 @@ export default function App() {
               </div>
             </>
           ) : (
-            <div style={{ padding: '22px 18px', color: '#5f6672', fontSize: 14.5, lineHeight: 1.75, background: '#fafbfe', borderRadius: 16, marginBottom: 12 }}>
-              Dán bài viết bên trái rồi bấm <strong>“Viết lại tự nhiên”</strong> (hoặc bấm <strong>“Kiểm tra nhanh”</strong> để chấm điểm miễn phí ngay lập tức).
-            </div>
+            <PenBotGuide
+              headline="Bút Bot sẵn sàng hỗ trợ bạn!"
+              tip="Dán bài viết bên trái (hoặc bấm thử bài mẫu), sau đó chọn “Viết lại tự nhiên” để nhận kết quả ngay."
+            />
           )}
 
           {result && (
