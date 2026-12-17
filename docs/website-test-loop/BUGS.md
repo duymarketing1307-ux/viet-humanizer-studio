@@ -23,6 +23,11 @@
 | BUG-019 | Thẻ `.brand-item` trong `BrandVoiceModal` bị bóp cột chữ còn 1–2 chữ/dòng trên Mobile `390x844` | P2 | VERIFIED | Chromium Mobile `390x844` (Mô phỏng viewport, `597f65a`) | 2026-12-17 (round-005-retest) | [round-005-retest.md](./round-005-retest.md) |
 | BUG-020 | Vi phạm từ cấm Brand Voice vẫn hiện nhãn xanh `Báo oan 12%`, file Word xuất còn ghi `-v5.docx` và nhập trùng JSON tạo bản sao | P2 | VERIFIED | Chromium Desktop `1440x900` (`597f65a`) | 2026-12-17 (round-005-retest) | [round-005-retest.md](./round-005-retest.md) |
 | BUG-021 | Tab ẩn `#plagiarism` đứng trước `#humanizer` trong DOM (thiếu `id` riêng cho input upload) và nút `.saas-user-strip` nháy trắng sau đăng xuất | P3 | VERIFIED | Chromium Desktop `1440x900` (`597f65a`) | 2026-12-17 (round-005-retest) | [round-005-retest.md](./round-005-retest.md) |
+| BUG-022 | Nhãn ưu đãi `.niotech-badge` bị cắt mất phần đầu `"Mới!"` ở mép trên `.hero` trên Mobile iPhone `390x844` & Android `360x800` | P1 | VERIFIED | Chromium Mobile `390x844` & `360x800` (Mô phỏng, `f4aebf7`) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-023 | Thanh `.topbar` trên Mobile phình cao `175–192px` thành 3 hàng rời rạc, lệch khoảng trống lớn, cắt dấu `…` nút Brand & còn nhãn `Admin · v6.1` | P2 | VERIFIED | Chromium Mobile `390x844` & `360x800` (Mô phỏng, `f4aebf7`) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-024 | Vùng chạm `< 36px` trên Mobile, thanh 3 tab rớt lệch `2+1`, khung `.saas-user-strip` & toggle `PricingModal` vỡ 2 dòng ở `360px` | P2 | VERIFIED | Chromium Mobile `390x844` & `360x800` (Mô phỏng, `f4aebf7`) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-025 | Nhóm 2 nút hành động chính (`.action-group`) bị ép xuống 2 hàng trên Android `360x800` và ô checkbox lọc URL nhỏ (`13px`) | P3 | VERIFIED | Chromium Mobile `360x800` (Mô phỏng, `f4aebf7`) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-026 | Khối `.hero` dùng `overflow: hidden` bị cuộn ngầm nội bộ (`scrollTop > 0`) trên Desktop `1440x900`, cắt nhẹ viền trên `.niotech-badge` và `.niotech-star` | P2 | VERIFIED | Chromium Desktop `1440x900` & Mobile `360x800` (`bf70435`) | 2026-12-17 (round-008-retest) | [round-008-retest.md](./round-008-retest.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -47,3 +52,8 @@
 - **BUG-019**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code, `597f65a`) → `VERIFIED` (round-005-retest).
 - **BUG-020**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code, `597f65a`) → `VERIFIED` (round-005-retest).
 - **BUG-021**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code, `597f65a`) → `VERIFIED` (round-005-retest).
+- **BUG-022**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code, `f4aebf7`) → `VERIFIED` (round-007-retest).
+- **BUG-023**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code, `f4aebf7`) → `VERIFIED` (round-007-retest).
+- **BUG-024**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code, `f4aebf7`) → `VERIFIED` (round-007-retest).
+- **BUG-025**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code, `f4aebf7`) → `VERIFIED` (round-007-retest).
+- **BUG-026**: `OPEN` (round-008-tester) → `PLANNED` (round-008-planner) → `READY_FOR_RETEST` (round-008-code, `bf70435`) → `VERIFIED` (round-008-retest).
