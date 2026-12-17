@@ -1,5 +1,6 @@
 import type { PlanId } from '../../../src/engine/plans';
-import { getAuthenticatedUser, getMonthKey, jsonResponse, type SaasEnv } from '../../_lib/saas';
+import { loadBankPaymentConfig, saveBankPaymentConfig, type PaymentEnv } from '../../_lib/payment';
+import { getAuthenticatedUser, getMonthKey, jsonResponse } from '../../_lib/saas';
 
 interface AdminUserRow {
   id: string;
@@ -25,29 +26,49 @@ interface AdminOrderRow {
   requested_plan: string;
   billing_cycle: string;
   amount_vnd: number;
+  paid_amount_vnd: number;
+  sepay_tx_id: string;
   note: string;
   status: string;
   created_at: string;
   resolved_at: string | null;
 }
 
+interface PaymentTxRow {
+  sepay_tx_id: string;
+  order_code: string;
+  gateway: string;
+  account_number: string;
+  transfer_amount: number;
+  transfer_type: string;
+  reference_code: string;
+  content: string;
+  transaction_date: string;
+  match_status: string;
+  created_at: string;
+}
+
 interface AdminActionBody {
-  action?: 'set_plan' | 'resolve_order';
+  action?: 'set_plan' | 'resolve_order' | 'save_payment_config';
   userId?: string;
   plan?: PlanId;
   durationDays?: number;
   orderId?: string;
   approve?: boolean;
+  bankCode?: string;
+  accountNumber?: string;
+  accountName?: string;
+  webhookKey?: string;
 }
 
-export const onRequestGet: PagesFunction<SaasEnv> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) => {
   if (!env.DB) return jsonResponse({ error: 'D1 Database chưa sẵn sàng.' }, 503);
   const caller = await getAuthenticatedUser(request, env);
   if (!caller) return jsonResponse({ error: 'Chưa đăng nhập.', code: 'AUTH_REQUIRED' }, 401);
   if (caller.role !== 'admin') return jsonResponse({ error: 'Chỉ Quản trị viên (Admin) mới có quyền truy cập.' }, 403);
 
   const monthKey = getMonthKey();
-  const [usersRes, ordersRes] = await Promise.all([
+  const [usersRes, ordersRes, txRes, bankCfg] = await Promise.all([
     env.DB.prepare(
       `SELECT u.id, u.email, u.full_name, u.role, u.plan, u.plan_expires_at, u.created_at, u.last_login_at,
               m.humanize_runs, m.plagiarism_web_runs, m.serp_runs, m.words_processed
@@ -60,12 +81,22 @@ export const onRequestGet: PagesFunction<SaasEnv> = async ({ request, env }) => 
       .all<AdminUserRow>(),
     env.DB.prepare(
       `SELECT r.id, r.order_code, r.user_id, u.email, u.full_name, r.requested_plan, r.billing_cycle,
-              r.amount_vnd, r.note, r.status, r.created_at, r.resolved_at
+              r.amount_vnd, r.paid_amount_vnd, r.sepay_tx_id, r.note, r.status, r.created_at, r.resolved_at
        FROM upgrade_requests r
        INNER JOIN users u ON u.id = r.user_id
-       ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC
+       ORDER BY CASE WHEN r.status IN ('pending', 'underpaid') THEN 0 ELSE 1 END, r.created_at DESC
        LIMIT 100`
     ).all<AdminOrderRow>(),
+    env.DB.prepare(
+      `SELECT sepay_tx_id, order_code, gateway, account_number, transfer_amount, transfer_type,
+              reference_code, content, transaction_date, match_status, created_at
+       FROM payment_transactions
+       ORDER BY created_at DESC
+       LIMIT 20`
+    )
+      .all<PaymentTxRow>()
+      .catch(() => ({ results: [] as PaymentTxRow[] })),
+    loadBankPaymentConfig(env),
   ]);
 
   const users = (usersRes.results || []).map((u) => ({
@@ -94,10 +125,26 @@ export const onRequestGet: PagesFunction<SaasEnv> = async ({ request, env }) => 
     requestedPlan: o.requested_plan,
     billingCycle: o.billing_cycle,
     amountVnd: o.amount_vnd,
+    paidAmountVnd: o.paid_amount_vnd ?? 0,
+    sepayTxId: o.sepay_tx_id || '',
     note: o.note,
     status: o.status,
     createdAt: o.created_at,
     resolvedAt: o.resolved_at,
+  }));
+
+  const recentTransactions = (txRes.results || []).map((t) => ({
+    sepayTxId: t.sepay_tx_id,
+    orderCode: t.order_code,
+    gateway: t.gateway,
+    accountNumber: t.account_number,
+    transferAmount: t.transfer_amount,
+    transferType: t.transfer_type,
+    referenceCode: t.reference_code,
+    content: t.content,
+    transactionDate: t.transaction_date,
+    matchStatus: t.match_status,
+    createdAt: t.created_at,
   }));
 
   const summary = {
@@ -105,16 +152,36 @@ export const onRequestGet: PagesFunction<SaasEnv> = async ({ request, env }) => 
     totalUsers: users.length,
     trialUsers: users.filter((u) => u.plan === 'trial').length,
     paidUsers: users.filter((u) => u.plan === 'pro' || u.plan === 'premium').length,
-    pendingOrders: orders.filter((o) => o.status === 'pending').length,
+    pendingOrders: orders.filter((o) => o.status === 'pending' || o.status === 'underpaid').length,
     totalHumanizeMonth: users.reduce((s, u) => s + u.usage.humanizeRuns, 0),
     totalPlagiarismWebMonth: users.reduce((s, u) => s + u.usage.plagiarismWebRuns, 0),
     totalSerpMonth: users.reduce((s, u) => s + u.usage.serpRuns, 0),
   };
 
-  return jsonResponse({ summary, users, orders }, 200);
+  const origin = new URL(request.url).origin;
+
+  return jsonResponse(
+    {
+      summary,
+      users,
+      orders,
+      recentTransactions,
+      paymentConfig: {
+        bankCode: bankCfg.bankCode,
+        accountNumber: bankCfg.accountNumber,
+        accountName: bankCfg.accountName,
+        webhookKey: bankCfg.webhookKey,
+        webhookConfigured: bankCfg.webhookConfigured,
+        configured: bankCfg.configured,
+        webhookUrl: `${origin}/api/billing/webhook`,
+        envSecretOverride: Boolean(env.SEPAY_WEBHOOK_API_KEY && env.SEPAY_WEBHOOK_API_KEY.trim().length > 0),
+      },
+    },
+    200
+  );
 };
 
-export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env }) => {
   if (!env.DB) return jsonResponse({ error: 'D1 Database chưa sẵn sàng.' }, 503);
   const caller = await getAuthenticatedUser(request, env);
   if (!caller) return jsonResponse({ error: 'Chưa đăng nhập.', code: 'AUTH_REQUIRED' }, 401);
@@ -125,6 +192,23 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
     body = (await request.json()) as AdminActionBody;
   } catch {
     return jsonResponse({ error: 'Payload JSON không hợp lệ.' }, 400);
+  }
+
+  if (body.action === 'save_payment_config') {
+    const bankCode = (body.bankCode || 'VPBank').trim();
+    const accountNumber = (body.accountNumber || '').replace(/\s+/g, '').trim();
+    const accountName = (body.accountName || '').trim().toUpperCase();
+    const webhookKey = typeof body.webhookKey === 'string' ? body.webhookKey.trim() : undefined;
+
+    if (accountNumber.length < 5 || accountNumber.length > 32) {
+      return jsonResponse({ error: 'Số tài khoản ngân hàng không hợp lệ (5–32 ký tự).' }, 400);
+    }
+    if (webhookKey !== undefined && webhookKey.length > 0 && webhookKey.length < 8) {
+      return jsonResponse({ error: 'SePay Webhook API Key cần tối thiểu 8 ký tự để bảo mật.' }, 400);
+    }
+
+    await saveBankPaymentConfig(env.DB, { bankCode, accountNumber, accountName, webhookKey });
+    return jsonResponse({ ok: true, message: 'Đã lưu cấu hình Thanh toán VietQR & SePay Webhook!' }, 200);
   }
 
   if (body.action === 'set_plan') {
@@ -159,7 +243,7 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
       .first<{ id: string; user_id: string; requested_plan: string; billing_cycle: string; status: string }>();
 
     if (!order) return jsonResponse({ error: 'Không tìm thấy đơn nâng cấp.' }, 404);
-    if (order.status !== 'pending') {
+    if (order.status !== 'pending' && order.status !== 'underpaid') {
       return jsonResponse({ error: `Đơn này đã được xử lý trước đó (${order.status}).` }, 409);
     }
 

@@ -19,11 +19,26 @@ export interface UpgradeOrderItem {
   billingCycle?: string;
   amount_vnd?: number;
   amountVnd?: number;
+  paid_amount_vnd?: number;
+  paidAmountVnd?: number;
+  remainingVnd?: number;
   note?: string;
-  status: 'pending' | 'approved' | 'rejected' | string;
+  status: 'pending' | 'underpaid' | 'approved' | 'rejected' | string;
   created_at?: string;
   createdAt?: string;
   resolved_at?: string | null;
+  resolvedAt?: string | null;
+}
+
+export interface PaymentInstruction {
+  configured: boolean;
+  autoApproveActive: boolean;
+  bankCode: string;
+  bankLabel: string;
+  accountNumber: string;
+  accountName: string;
+  qrUrl: string;
+  fallbackQrUrl: string;
 }
 
 export interface AdminUserItem {
@@ -52,10 +67,37 @@ export interface AdminOrderItem {
   requestedPlan: string;
   billingCycle: string;
   amountVnd: number;
+  paidAmountVnd?: number;
+  sepayTxId?: string;
   note: string;
   status: string;
   createdAt: string;
   resolvedAt: string | null;
+}
+
+export interface PaymentConfigAdmin {
+  bankCode: string;
+  accountNumber: string;
+  accountName: string;
+  webhookKey: string;
+  webhookConfigured: boolean;
+  configured: boolean;
+  webhookUrl: string;
+  envSecretOverride?: boolean;
+}
+
+export interface PaymentTransactionItem {
+  sepayTxId: string;
+  orderCode: string;
+  gateway: string;
+  accountNumber: string;
+  transferAmount: number;
+  transferType: string;
+  referenceCode: string;
+  content: string;
+  transactionDate: string;
+  matchStatus: string;
+  createdAt: string;
 }
 
 export interface AdminDashboardData {
@@ -71,6 +113,8 @@ export interface AdminDashboardData {
   };
   users: AdminUserItem[];
   orders: AdminOrderItem[];
+  paymentConfig?: PaymentConfigAdmin;
+  recentTransactions?: PaymentTransactionItem[];
 }
 
 export async function fetchCurrentUser(): Promise<AuthResponse> {
@@ -121,18 +165,37 @@ export async function createUpgradeRequest(payload: {
   requestedPlan: 'pro' | 'premium';
   billingCycle: BillingCycle;
   note?: string;
-}): Promise<{ order: UpgradeOrderItem; message: string }> {
+}): Promise<{ order: UpgradeOrderItem; payment?: PaymentInstruction; message: string }> {
   const res = await fetch('/api/billing/request', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = (await res.json()) as { order?: UpgradeOrderItem; message?: string; error?: string };
+  const data = (await res.json()) as {
+    order?: UpgradeOrderItem;
+    payment?: PaymentInstruction;
+    message?: string;
+    error?: string;
+  };
   if (!res.ok || !data.order) {
     throw new Error(data.error || `Không thể tạo yêu cầu nâng cấp (HTTP ${res.status})`);
   }
-  return { order: data.order, message: data.message || 'Đã tạo mã đơn nâng cấp!' };
+  return { order: data.order, payment: data.payment, message: data.message || 'Đã tạo mã đơn thanh toán!' };
+}
+
+export async function checkUpgradeOrderStatus(orderCode: string): Promise<{
+  order: UpgradeOrderItem;
+  user?: AuthUserProfile;
+}> {
+  const res = await fetch(`/api/billing/status?orderCode=${encodeURIComponent(orderCode)}`, {
+    credentials: 'same-origin',
+  });
+  const data = (await res.json()) as { order?: UpgradeOrderItem; user?: AuthUserProfile; error?: string };
+  if (!res.ok || !data.order) {
+    throw new Error(data.error || `Không kiểm tra được trạng thái đơn (HTTP ${res.status})`);
+  }
+  return { order: data.order, user: data.user };
 }
 
 export async function fetchMyUpgradeOrders(): Promise<UpgradeOrderItem[]> {
@@ -149,6 +212,25 @@ export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
     throw new Error(data.error || `Không thể tải bảng quản trị (HTTP ${res.status})`);
   }
   return data;
+}
+
+export async function adminSavePaymentConfig(payload: {
+  bankCode: string;
+  accountNumber: string;
+  accountName: string;
+  webhookKey?: string;
+}): Promise<string> {
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'save_payment_config', ...payload }),
+  });
+  const data = (await res.json()) as { message?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Không thể lưu cấu hình thanh toán (HTTP ${res.status})`);
+  }
+  return data.message || 'Đã lưu cấu hình thanh toán!';
 }
 
 export async function adminSetUserPlan(payload: {

@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Crown, Gift, Lock, Sparkles, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Crown,
+  Gift,
+  Lock,
+  QrCode,
+  RefreshCw,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import {
   PLAN_CATALOG,
   formatVnd,
@@ -7,12 +19,18 @@ import {
   type BillingCycle,
   type PlanId,
 } from '../engine/plans';
-import { createUpgradeRequest, type UpgradeOrderItem } from '../engine/authClient';
+import {
+  checkUpgradeOrderStatus,
+  createUpgradeRequest,
+  type PaymentInstruction,
+  type UpgradeOrderItem,
+} from '../engine/authClient';
 
 interface PricingModalProps {
   user: AuthUserProfile | null;
   reason?: string | null;
   onOpenAuth: (mode: 'login' | 'register', reason?: string) => void;
+  onPlanActivated?: (updatedUser: AuthUserProfile) => void;
   onToast: (msg: string) => void;
   onClose: () => void;
 }
@@ -35,15 +53,25 @@ const COMPARE_ROWS: Array<{
   { label: 'Lưu lịch sử bài viết', free: '5 bài', trial: '15 bài', pro: '30 bài', premium: '100 bài' },
 ];
 
-export default function PricingModal({ user, reason, onOpenAuth, onToast, onClose }: PricingModalProps) {
+export default function PricingModal({
+  user,
+  reason,
+  onOpenAuth,
+  onPlanActivated,
+  onToast,
+  onClose,
+}: PricingModalProps) {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
   const [checkoutPlan, setCheckoutPlan] = useState<'pro' | 'premium' | null>(null);
-  const [contactNote, setContactNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [creatingOrder, setCreatingOrder] = useState(false);
+  const [checkingNow, setCheckingNow] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<UpgradeOrderItem | null>(null);
+  const [paymentInfo, setPaymentInfo] = useState<PaymentInstruction | null>(null);
+  const [useFallbackQr, setUseFallbackQr] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const checkoutBoxRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -85,11 +113,38 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
     };
   }, []);
 
+  const orderCode = createdOrder?.orderCode || createdOrder?.order_code || '';
+  const orderStatus = createdOrder?.status || '';
+
+  // Auto-poll every 4s while payment QR is waiting for bank transfer confirmation
+  useEffect(() => {
+    if (!orderCode || (orderStatus !== 'pending' && orderStatus !== 'underpaid')) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await checkUpgradeOrderStatus(orderCode);
+        if (cancelled) return;
+        setCreatedOrder((prev) => (prev ? { ...prev, ...res.order } : res.order));
+        if (res.order.status === 'approved' && res.user) {
+          onPlanActivated?.(res.user);
+          onToast(`Thanh toán thành công! Gói ${res.user.planLabel} đã tự động kích hoạt.`);
+        }
+      } catch {
+        // Ignore transient network hiccups during polling
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderCode, orderStatus]);
+
   const plansToShow: PlanId[] = ['free', 'pro', 'premium'];
 
-  const handleSelectPlan = (planId: PlanId) => {
+  const handleSelectPlan = async (planId: PlanId) => {
     setError(null);
-    setCreatedOrder(null);
     if (planId === 'free') {
       if (!user) {
         onOpenAuth('register', 'Đăng ký miễn phí để nhận ngay gói Dùng thử Pro 7 ngày (sau 7 ngày tự chuyển về gói Free 0đ).');
@@ -104,27 +159,61 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
       );
       return;
     }
-    setCheckoutPlan(planId);
-  };
 
-  const handleCreateOrder = async () => {
-    if (!checkoutPlan) return;
-    setSubmitting(true);
-    setError(null);
+    setCheckoutPlan(planId);
+    setCreatingOrder(true);
+    setUseFallbackQr(false);
+    setCreatedOrder(null);
+    setPaymentInfo(null);
     try {
       const res = await createUpgradeRequest({
-        requestedPlan: checkoutPlan,
+        requestedPlan: planId,
         billingCycle,
-        note: contactNote.trim(),
       });
       setCreatedOrder(res.order);
-      onToast(res.message);
+      setPaymentInfo(res.payment || null);
+      window.setTimeout(() => checkoutBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tạo đơn nâng cấp.');
+      setError(err instanceof Error ? err.message : 'Không thể khởi tạo mã thanh toán VietQR.');
     } finally {
-      setSubmitting(false);
+      setCreatingOrder(false);
     }
   };
+
+  const handleManualCheckNow = async () => {
+    if (!orderCode) return;
+    setCheckingNow(true);
+    try {
+      const res = await checkUpgradeOrderStatus(orderCode);
+      setCreatedOrder((prev) => (prev ? { ...prev, ...res.order } : res.order));
+      if (res.order.status === 'approved' && res.user) {
+        onPlanActivated?.(res.user);
+        onToast(`Đã xác nhận thanh toán! Gói ${res.user.planLabel} đã mở khóa ngay.`);
+      } else if (res.order.status === 'underpaid') {
+        onToast(`Đã nhận ${formatVnd(res.order.paidAmountVnd || 0)} — còn thiếu ${formatVnd(res.order.remainingVnd || 0)}.`);
+      } else {
+        onToast('Chưa ghi nhận giao dịch về tài khoản. Nếu bạn vừa chuyển, vui lòng đợi thêm 5–10 giây nhé!');
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Không kiểm tra được trạng thái lúc này.');
+    } finally {
+      setCheckingNow(false);
+    }
+  };
+
+  const copyValue = (val: string, label: string) => {
+    void navigator.clipboard.writeText(val);
+    onToast(`Đã sao chép ${label}: ${val}`);
+  };
+
+  const activeQrUrl = paymentInfo
+    ? useFallbackQr
+      ? paymentInfo.fallbackQrUrl
+      : paymentInfo.qrUrl
+    : '';
+  const totalAmount = createdOrder?.amountVnd ?? createdOrder?.amount_vnd ?? 0;
+  const paidAmount = createdOrder?.paidAmountVnd ?? createdOrder?.paid_amount_vnd ?? 0;
+  const remainingAmount = Math.max(0, totalAmount - paidAmount);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -143,7 +232,7 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
               <Crown size={19} color="#7444fd" /> Bảng giá gói dịch vụ Viet Humanizer
             </h3>
             <div style={{ fontSize: 13.5, color: '#667080', marginTop: 4, lineHeight: 1.6 }}>
-              Linh hoạt theo nhu cầu cá nhân và đội ngũ Content SEO — tiết kiệm 20% khi chọn gói năm
+              Linh hoạt theo nhu cầu cá nhân và đội ngũ Content SEO — thanh toán VietQR tự động kích hoạt trong vài giây
             </div>
           </div>
           <button type="button" className="btn btn-secondary btn-sm" aria-label="Đóng bảng giá" onClick={onClose}>
@@ -185,7 +274,11 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
               role="tab"
               aria-selected={billingCycle === 'monthly'}
               className={`tab-btn ${billingCycle === 'monthly' ? 'active' : ''}`}
-              onClick={() => setBillingCycle('monthly')}
+              onClick={() => {
+                setBillingCycle('monthly');
+                setCreatedOrder(null);
+                setCheckoutPlan(null);
+              }}
             >
               Trả theo Tháng
             </button>
@@ -194,7 +287,11 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
               role="tab"
               aria-selected={billingCycle === 'yearly'}
               className={`tab-btn ${billingCycle === 'yearly' ? 'active' : ''}`}
-              onClick={() => setBillingCycle('yearly')}
+              onClick={() => {
+                setBillingCycle('yearly');
+                setCreatedOrder(null);
+                setCheckoutPlan(null);
+              }}
             >
               Trả theo Năm <span className="save-pill">-20%</span>
             </button>
@@ -240,7 +337,7 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
                 <ul className="plan-feature-list">
                   {def.highlights.map((h, i) => (
                     <li key={i}>
-                      <Check size={14} color="#10b981" style={{ flexShrink: 0, marginTop: 2 }} />
+                      <Check size={14} color="#10b981" style={{ flexShrink: 0, marginTop: 3 }} />
                       <span>{h}</span>
                     </li>
                   ))}
@@ -250,94 +347,186 @@ export default function PricingModal({ user, reason, onOpenAuth, onToast, onClos
                   type="button"
                   className={`btn ${def.highlight ? 'btn-primary' : 'btn-secondary'}`}
                   style={{ width: '100%', marginTop: 'auto' }}
-                  disabled={isCurrent}
-                  onClick={() => handleSelectPlan(planId)}
+                  disabled={isCurrent || (creatingOrder && checkoutPlan === planId)}
+                  onClick={() => void handleSelectPlan(planId)}
                 >
-                  {isCurrent
-                    ? 'Đang sử dụng gói này'
-                    : planId === 'free'
-                      ? user
-                        ? 'Gói cơ bản sau dùng thử'
-                        : 'Bắt đầu miễn phí (Tặng 7 ngày Pro)'
-                      : def.ctaLabel}
+                  {creatingOrder && checkoutPlan === planId
+                    ? 'Đang tạo mã VietQR...'
+                    : isCurrent
+                      ? 'Đang sử dụng gói này'
+                      : planId === 'free'
+                        ? user
+                          ? 'Gói cơ bản sau dùng thử'
+                          : 'Bắt đầu miễn phí (Tặng 7 ngày Pro)'
+                        : def.ctaLabel}
                 </button>
               </div>
             );
           })}
         </div>
 
-        {/* Inline Upgrade Order Creation Box */}
-        {checkoutPlan && user && (
-          <div className="checkout-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: 14, color: '#0f172a' }}>
-                Đăng ký nâng cấp: {PLAN_CATALOG[checkoutPlan].name} —{' '}
-                {billingCycle === 'yearly'
-                  ? `${formatVnd(PLAN_CATALOG[checkoutPlan].yearlyTotalVnd)} / năm`
-                  : `${formatVnd(PLAN_CATALOG[checkoutPlan].monthlyPriceVnd)} / tháng`}
-              </strong>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCheckoutPlan(null)}>
+        {error && <div className="error-box" style={{ marginTop: 14, marginBottom: 0 }}>{error}</div>}
+
+        {/* Instant VietQR Dynamic Checkout Box */}
+        {checkoutPlan && createdOrder && user && (
+          <div ref={checkoutBoxRef} className="checkout-box anim-up">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <QrCode size={18} color="#7444fd" />
+                <strong style={{ fontSize: 15, color: '#282c32' }}>
+                  Thanh toán VietQR tự động — {PLAN_CATALOG[checkoutPlan].name} (
+                  {billingCycle === 'yearly' ? '1 năm' : '1 tháng'})
+                </strong>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setCheckoutPlan(null);
+                  setCreatedOrder(null);
+                }}
+              >
                 Đổi gói khác
               </button>
             </div>
 
-            {error && <div className="error-box" style={{ marginTop: 10, marginBottom: 0 }}>{error}</div>}
-
-            {!createdOrder ? (
-              <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
-                <div>
-                  <label className="field-label" htmlFor="upgrade-contact-note">
-                    Số Zalo / SĐT liên hệ hoặc yêu cầu xuất hóa đơn (tùy chọn)
-                  </label>
-                  <input
-                    id="upgrade-contact-note"
-                    className="text-input"
-                    placeholder="Ví dụ: Zalo 09xx.xxx.xxx — kích hoạt cho team content 5 người"
-                    value={contactNote}
-                    onChange={(e) => setContactNote(e.target.value)}
-                  />
+            {orderStatus === 'approved' ? (
+              <div className="order-success-box" style={{ textAlign: 'center', padding: '22px 18px' }}>
+                <CheckCircle2 size={36} color="#059669" style={{ marginBottom: 8 }} />
+                <div style={{ fontSize: 17, fontWeight: 800, color: '#065f46', marginBottom: 6 }}>
+                  Thanh toán thành công! Gói {PLAN_CATALOG[checkoutPlan].name} đã được kích hoạt tự động!
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={submitting}
-                    onClick={() => void handleCreateOrder()}
-                  >
-                    {submitting ? 'Đang tạo mã đơn...' : 'Xác nhận tạo mã đơn nâng cấp'}
-                  </button>
-                  <span style={{ fontSize: 12, color: '#64748b' }}>
-                    Tài khoản nhận gói: <strong>{user.email}</strong>
-                  </span>
+                <div style={{ fontSize: 13.5, color: '#334155', marginBottom: 14 }}>
+                  Mã đơn <strong className="mono-code">{orderCode}</strong> đã được đối soát hoàn tất cho tài khoản{' '}
+                  <strong>{user.email}</strong>.
                 </div>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+                  Bắt đầu sử dụng ngay
+                </button>
               </div>
             ) : (
-              <div className="order-success-box">
-                <div style={{ fontWeight: 800, color: '#065f46', marginBottom: 4 }}>
-                  ✓ Đã tạo đơn nâng cấp thành công!
+              <div className="qr-pay-grid">
+                {/* Left: VietQR Image */}
+                <div className="qr-card-frame">
+                  {paymentInfo?.configured && activeQrUrl ? (
+                    <>
+                      <img
+                        src={activeQrUrl}
+                        alt={`Mã VietQR thanh toán đơn ${orderCode}`}
+                        className="qr-img"
+                        onError={() => {
+                          if (!useFallbackQr) setUseFallbackQr(true);
+                        }}
+                      />
+                      <div style={{ fontSize: 12, color: '#667080', marginTop: 8, textAlign: 'center', lineHeight: 1.5 }}>
+                        Mở App Ngân hàng bất kỳ và quét mã — đã tự điền sẵn số tiền &amp; nội dung
+                      </div>
+                    </>
+                  ) : (
+                    <div className="empty-box" style={{ textAlign: 'center', padding: 18 }}>
+                      Quản trị viên chưa nhập số tài khoản ngân hàng nhận tiền trong bảng Quản trị. Bạn vẫn có thể giữ mã
+                      đơn <strong className="mono-code">{orderCode}</strong> để được hỗ trợ kích hoạt.
+                    </div>
+                  )}
                 </div>
-                <div style={{ fontSize: 13, color: '#1e293b', lineHeight: 1.6 }}>
-                  Mã đơn của bạn:{' '}
-                  <strong className="mono-code">{createdOrder.orderCode || createdOrder.order_code}</strong> · Số tiền:{' '}
-                  <strong>{formatVnd(createdOrder.amountVnd ?? createdOrder.amount_vnd ?? 0)}</strong>
-                </div>
-                <div style={{ fontSize: 12, color: '#475569', marginTop: 4, lineHeight: 1.5 }}>
-                  Ghi đúng nội dung chuyển khoản là mã đơn trên và gửi cho Admin. Ngay khi Admin bấm <strong>Duyệt</strong>{' '}
-                  trong bảng Quản trị, hạn mức gói <strong>{PLAN_CATALOG[checkoutPlan].name}</strong> sẽ mở tự động trên
-                  tài khoản <strong>{user.email}</strong>!
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      const code = createdOrder.orderCode || createdOrder.order_code || '';
-                      void navigator.clipboard.writeText(code);
-                      onToast(`Đã sao chép mã đơn ${code}!`);
-                    }}
-                  >
-                    <Copy size={13} /> Copy mã đơn {createdOrder.orderCode || createdOrder.order_code}
-                  </button>
+
+                {/* Right: Copyable Bank Details + Live Polling Status */}
+                <div className="qr-info-col">
+                  {orderStatus === 'underpaid' && (
+                    <div className="auth-reason-box" style={{ marginBottom: 10 }}>
+                      <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                      <div>
+                        Đã nhận <strong>{formatVnd(paidAmount)}</strong> — còn thiếu{' '}
+                        <strong>{formatVnd(remainingAmount)}</strong>. Vui lòng chuyển bổ sung đúng{' '}
+                        <strong>{formatVnd(remainingAmount)}</strong> với cùng nội dung{' '}
+                        <strong className="mono-code">{orderCode}</strong> để hệ thống tự kích hoạt!
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="qr-detail-list">
+                    {paymentInfo?.configured && (
+                      <>
+                        <div className="qr-detail-row">
+                          <span>Ngân hàng</span>
+                          <strong>{paymentInfo.bankCode}</strong>
+                        </div>
+                        <div className="qr-detail-row">
+                          <span>Số tài khoản</span>
+                          <div className="qr-copy-inline">
+                            <strong className="mono-code">{paymentInfo.accountNumber}</strong>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              style={{ padding: '4px 10px', fontSize: 11.5 }}
+                              onClick={() => copyValue(paymentInfo.accountNumber, 'số tài khoản')}
+                            >
+                              <Copy size={12} /> Copy
+                            </button>
+                          </div>
+                        </div>
+                        {paymentInfo.accountName && (
+                          <div className="qr-detail-row">
+                            <span>Chủ tài khoản</span>
+                            <strong>{paymentInfo.accountName}</strong>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    <div className="qr-detail-row">
+                      <span>{orderStatus === 'underpaid' ? 'Số tiền cần chuyển thêm' : 'Số tiền chính xác'}</span>
+                      <div className="qr-copy-inline">
+                        <strong style={{ color: '#7444fd', fontSize: 16 }}>
+                          {formatVnd(orderStatus === 'underpaid' ? remainingAmount : totalAmount)}
+                        </strong>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '4px 10px', fontSize: 11.5 }}
+                          onClick={() =>
+                            copyValue(String(orderStatus === 'underpaid' ? remainingAmount : totalAmount), 'số tiền')
+                          }
+                        >
+                          <Copy size={12} /> Copy
+                        </button>
+                      </div>
+                    </div>
+                    <div className="qr-detail-row">
+                      <span>Nội dung CK (Bắt buộc)</span>
+                      <div className="qr-copy-inline">
+                        <strong className="mono-code" style={{ color: '#b91c1c', borderColor: '#fca5a5' }}>
+                          {orderCode}
+                        </strong>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '4px 10px', fontSize: 11.5 }}
+                          onClick={() => copyValue(orderCode, 'nội dung chuyển khoản')}
+                        >
+                          <Copy size={12} /> Copy
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="qr-status-bar">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: '#4c2ac8', fontWeight: 700 }}>
+                      <span className="pulse-dot" />
+                      <span>
+                        {paymentInfo?.autoApproveActive
+                          ? 'Đang chờ nhận chuyển khoản (tự động kiểm tra mỗi 4 giây — mở gói ngay sau 5–15 giây)...'
+                          : 'Sau khi chuyển khoản đúng mã đơn trên, gói sẽ được kích hoạt cho tài khoản của bạn.'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={checkingNow}
+                      onClick={() => void handleManualCheckNow()}
+                    >
+                      <RefreshCw size={13} /> {checkingNow ? 'Đang kiểm tra...' : 'Tôi đã chuyển khoản — Kiểm tra ngay'}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

@@ -1582,6 +1582,7 @@ export default function App() {
           user={currentUser}
           reason={pricingReason}
           onOpenAuth={(mode, reason) => openAuthGate(mode, reason)}
+          onPlanActivated={(updatedUser) => setCurrentUser(updatedUser)}
           onToast={showToast}
           onClose={() => {
             setShowPricingModal(false);

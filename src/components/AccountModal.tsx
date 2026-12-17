@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Crown, LogOut, RefreshCw, Shield, User as UserIcon, X } from 'lucide-react';
+import { Check, Copy, Crown, KeyRound, LogOut, QrCode, RefreshCw, Shield, User as UserIcon, X } from 'lucide-react';
 import {
   adminResolveOrder,
+  adminSavePaymentConfig,
   adminSetUserPlan,
   fetchAdminDashboard,
   fetchMyUpgradeOrders,
@@ -50,6 +51,11 @@ export default function AccountModal({
   const [adminErr, setAdminErr] = useState<string | null>(null);
   const [planDraftByUser, setPlanDraftByUser] = useState<Record<string, PlanId>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [payBankCode, setPayBankCode] = useState('VPBank');
+  const [payAccountNumber, setPayAccountNumber] = useState('');
+  const [payAccountName, setPayAccountName] = useState('');
+  const [payWebhookKey, setPayWebhookKey] = useState('');
+  const [savingPayCfg, setSavingPayCfg] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -106,6 +112,12 @@ export default function AccountModal({
       const drafts: Record<string, PlanId> = {};
       for (const u of data.users) drafts[u.id] = u.plan;
       setPlanDraftByUser(drafts);
+      if (data.paymentConfig) {
+        setPayBankCode(data.paymentConfig.bankCode || 'VPBank');
+        setPayAccountNumber(data.paymentConfig.accountNumber || '');
+        setPayAccountName(data.paymentConfig.accountName || '');
+        setPayWebhookKey(data.paymentConfig.webhookKey || '');
+      }
     } catch (err) {
       setAdminErr(err instanceof Error ? err.message : 'Không tải được dữ liệu quản trị.');
     } finally {
@@ -147,6 +159,37 @@ export default function AccountModal({
       setAdminErr(err instanceof Error ? err.message : 'Lỗi xử lý đơn.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleGenerateWebhookKey = () => {
+    const arr = new Uint8Array(20);
+    crypto.getRandomValues(arr);
+    const key =
+      'vh_sepay_' +
+      Array.from(arr)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    setPayWebhookKey(key);
+    onToast('Đã sinh khóa bảo mật SePay Webhook mới — nhớ bấm "Lưu cấu hình"!');
+  };
+
+  const handleSavePaymentCfg = async () => {
+    setSavingPayCfg(true);
+    setAdminErr(null);
+    try {
+      const msg = await adminSavePaymentConfig({
+        bankCode: payBankCode,
+        accountNumber: payAccountNumber,
+        accountName: payAccountName,
+        webhookKey: payWebhookKey,
+      });
+      onToast(msg);
+      await loadAdmin();
+    } catch (err) {
+      setAdminErr(err instanceof Error ? err.message : 'Không thể lưu cấu hình thanh toán.');
+    } finally {
+      setSavingPayCfg(false);
     }
   };
 
@@ -345,6 +388,138 @@ export default function AccountModal({
                   </div>
                 </div>
 
+                {/* SePay VPBank Auto-Approve Payment Settings */}
+                <details className="tech-details" style={{ padding: '14px 16px', borderRadius: 16, boxShadow: 'none' }} open={!adminData.paymentConfig?.configured || !adminData.paymentConfig?.webhookConfigured}>
+                  <summary style={{ fontSize: 13.5 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                      <QrCode size={15} color="#7444fd" />
+                      Cấu hình Thanh toán VietQR Tự Duyệt (SePay · {payBankCode})
+                    </span>
+                    <span
+                      className={`seo-chip ${
+                        adminData.paymentConfig?.configured && adminData.paymentConfig?.webhookConfigured
+                          ? 'seo-ok'
+                          : 'seo-warn'
+                      }`}
+                    >
+                      {adminData.paymentConfig?.configured && adminData.paymentConfig?.webhookConfigured
+                        ? '✓ Tự duyệt SePay ĐANG BẬT'
+                        : 'Cần nhập TK & Webhook Key'}
+                    </span>
+                  </summary>
+
+                  <div className="form-stack" style={{ gap: 10 }}>
+                    <div className="pay-cfg-grid">
+                      <div>
+                        <label className="field-label" htmlFor="adm-bank-code">Ngân hàng nhận tiền</label>
+                        <select
+                          id="adm-bank-code"
+                          className="text-input"
+                          value={payBankCode}
+                          onChange={(e) => setPayBankCode(e.target.value)}
+                        >
+                          <option value="VPBank">VPBank</option>
+                          <option value="MBBank">MB Bank</option>
+                          <option value="Vietcombank">Vietcombank</option>
+                          <option value="ACB">ACB</option>
+                          <option value="Techcombank">Techcombank</option>
+                          <option value="BIDV">BIDV</option>
+                          <option value="VietinBank">VietinBank</option>
+                          <option value="TPBank">TPBank</option>
+                          <option value="OCB">OCB</option>
+                          <option value="MSB">MSB</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="adm-bank-acc">Số tài khoản (hoặc TK ảo VA SePay) *</label>
+                        <input
+                          id="adm-bank-acc"
+                          className="text-input"
+                          placeholder="Ví dụ: 0912345678 hoặc số TK VPBank"
+                          value={payAccountNumber}
+                          onChange={(e) => setPayAccountNumber(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="adm-bank-name">Tên chủ tài khoản (IN HOA KHÔNG DẤU)</label>
+                        <input
+                          id="adm-bank-name"
+                          className="text-input"
+                          placeholder="NGUYEN QUOC DUY"
+                          value={payAccountName}
+                          onChange={(e) => setPayAccountName(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="field-label" htmlFor="adm-sepay-key">
+                        SePay Webhook API Key (dán trùng khớp vào mục Webhook trên my.sepay.vn)
+                      </label>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <input
+                          id="adm-sepay-key"
+                          className="text-input"
+                          style={{ flex: '1 1 220px' }}
+                          placeholder="Bấm 'Tạo khóa' để sinh mã bảo mật ngẫu nhiên"
+                          value={payWebhookKey}
+                          onChange={(e) => setPayWebhookKey(e.target.value)}
+                        />
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={handleGenerateWebhookKey}>
+                          <KeyRound size={13} /> Tạo khóa
+                        </button>
+                        {payWebhookKey && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(payWebhookKey);
+                              onToast('Đã sao chép SePay Webhook API Key!');
+                            }}
+                          >
+                            <Copy size={13} /> Copy Key
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="info-box" style={{ fontSize: 12.5 }}>
+                      <div>
+                        <strong>Webhook URL để dán vào my.sepay.vn:</strong>{' '}
+                        <span className="mono-code">{adminData.paymentConfig?.webhookUrl || 'https://viethumanizer.io.vn/api/billing/webhook'}</span>{' '}
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '2px 9px', fontSize: 11.5, marginLeft: 4 }}
+                          onClick={() => {
+                            void navigator.clipboard.writeText(
+                              adminData.paymentConfig?.webhookUrl || 'https://viethumanizer.io.vn/api/billing/webhook'
+                            );
+                            onToast('Đã sao chép Webhook URL!');
+                          }}
+                        >
+                          Copy URL
+                        </button>
+                      </div>
+                      <div style={{ marginTop: 4, color: '#334155' }}>
+                        Trên <strong>my.sepay.vn → Tích hợp Webhooks → Thêm Webhook</strong>: Chọn sự kiện{' '}
+                        <strong>Có tiền vào</strong> · Kiểu chứng thực: <strong>API Key</strong> · Dán đúng API Key ở trên.
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={savingPayCfg}
+                        onClick={() => void handleSavePaymentCfg()}
+                      >
+                        {savingPayCfg ? 'Đang lưu...' : 'Lưu cấu hình VietQR & SePay'}
+                      </button>
+                    </div>
+                  </div>
+                </details>
+
                 {/* Orders Queue */}
                 <div>
                   <div className="field-label">Yêu cầu nâng cấp gói ({adminData.orders.length})</div>
@@ -364,11 +539,14 @@ export default function AccountModal({
                               Gói <strong>{ord.requestedPlan.toUpperCase()}</strong> (
                               {ord.billingCycle === 'yearly' ? '1 năm' : '1 tháng'}) ·{' '}
                               <strong>{formatVnd(ord.amountVnd)}</strong>
-                              {ord.note ? ` · Ghi chú: ${ord.note}` : ''}
+                              {ord.paidAmountVnd ? ` · Đã nhận: ${formatVnd(ord.paidAmountVnd)}` : ''}
+                              {ord.sepayTxId ? ` · SePay #${ord.sepayTxId}` : ''}
+                              {ord.note ? ` · ${ord.note}` : ''}
                             </div>
                           </div>
-                          {ord.status === 'pending' ? (
-                            <div style={{ display: 'flex', gap: 6 }}>
+                          {ord.status === 'pending' || ord.status === 'underpaid' ? (
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                              {ord.status === 'underpaid' && <span className="seo-chip seo-warn">Chuyển thiếu</span>}
                               <button
                                 type="button"
                                 className="btn btn-primary btn-sm"
@@ -388,7 +566,7 @@ export default function AccountModal({
                             </div>
                           ) : (
                             <span className={`seo-chip ${ord.status === 'approved' ? 'seo-ok' : 'seo-bad'}`}>
-                              {ord.status === 'approved' ? 'Đã duyệt' : 'Từ chối'}
+                              {ord.status === 'approved' ? 'Đã kích hoạt' : 'Từ chối'}
                             </span>
                           )}
                         </div>
@@ -396,6 +574,39 @@ export default function AccountModal({
                     </div>
                   )}
                 </div>
+
+                {/* Recent SePay Webhook Log */}
+                {adminData.recentTransactions && adminData.recentTransactions.length > 0 && (
+                  <div>
+                    <div className="field-label">Lịch sử giao dịch SePay Webhook ({adminData.recentTransactions.length})</div>
+                    <div className="brand-list" style={{ maxHeight: 150 }}>
+                      {adminData.recentTransactions.map((tx) => (
+                        <div key={tx.sepayTxId} className="brand-item" style={{ padding: '8px 12px' }}>
+                          <div style={{ fontSize: 12 }}>
+                            <strong>+{formatVnd(tx.transferAmount)}</strong> ({tx.gateway || 'Bank'}) ·{' '}
+                            {tx.orderCode ? <span className="mono-code">{tx.orderCode}</span> : 'Không có mã đơn'} ·{' '}
+                            <span style={{ color: '#64748b' }}>{tx.content.slice(0, 60)}</span>
+                          </div>
+                          <span
+                            className={`seo-chip ${
+                              tx.matchStatus === 'matched'
+                                ? 'seo-ok'
+                                : tx.matchStatus === 'underpaid'
+                                  ? 'seo-warn'
+                                  : 'seo-bad'
+                            }`}
+                          >
+                            {tx.matchStatus === 'matched'
+                              ? 'Khớp tự động'
+                              : tx.matchStatus === 'underpaid'
+                                ? 'Thiếu tiền'
+                                : tx.matchStatus}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Users Management */}
                 <div>

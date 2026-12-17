@@ -2177,3 +2177,122 @@ h1, h2, h3, h4, h5, h6 {
   color: #334155;
   flex-wrap: wrap;
 }
+
+/* v6.2 SePay VietQR Dynamic Checkout & Admin Payment Settings */
+.qr-pay-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .qr-pay-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.qr-card-frame {
+  background: #ffffff;
+  border: 1.5px solid #e2dcf9;
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-img {
+  width: 210px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  display: block;
+}
+
+.qr-info-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qr-detail-list {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 6px 14px;
+}
+
+.qr-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f1f3f8;
+  font-size: 13.5px;
+  flex-wrap: wrap;
+}
+
+.qr-detail-row:last-child {
+  border-bottom: none;
+}
+
+.qr-detail-row > span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.qr-copy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qr-status-bar {
+  background: #ffffff;
+  border: 1px dashed #c4b5fd;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@keyframes pulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(116, 68, 253, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(116, 68, 253, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(116, 68, 253, 0);
+  }
+}
+
+.pulse-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  animation: pulseRing 1.8s infinite;
+}
+
+.pay-cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .pay-cfg-grid {
+    grid-template-columns: 1fr;
+  }
+}
