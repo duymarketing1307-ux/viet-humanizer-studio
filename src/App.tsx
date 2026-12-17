@@ -1830,6 +1830,118 @@ export default function App() {
         />
       </div>
 
+      {/* SEO Product Overview, FAQ & Footer (consistent with pre-rendered initial HTML & JSON-LD) */}
+      <section className="seo-overview-section" aria-label="Giới thiệu bộ công cụ Viet Humanizer">
+        <div className="seo-overview-head">
+          <h2>Bộ công cụ tối ưu nội dung toàn diện cho đội ngũ Content &amp; SEO Việt Nam</h2>
+          <p>
+            Viet Humanizer kết hợp viết lại văn phong người thật, kiểm tra đạo văn trực tuyến và phân tích đối thủ Top 5
+            Google trong một không gian làm việc thống nhất.
+          </p>
+        </div>
+
+        <div className="seo-feature-grid">
+          <article className="seo-feature-card">
+            <div className="seo-feature-icon" aria-hidden="true">
+              <Wand2 size={18} />
+            </div>
+            <h3>Viết lại nội dung tự nhiên (Viet Humanizer)</h3>
+            <p>
+              Chuyển đổi bài viết khô cứng thành văn phong tự nhiên như người viết, khóa chặt số liệu và từ khóa SEO
+              quan trọng, hỗ trợ 4 giọng văn chuyên biệt cùng Brand Voice riêng của doanh nghiệp.
+            </p>
+          </article>
+
+          <article className="seo-feature-card">
+            <div className="seo-feature-icon" aria-hidden="true">
+              <FileSearch size={18} />
+            </div>
+            <h3>Kiểm tra Đạo văn &amp; Độ độc bản trực tuyến</h3>
+            <p>
+              Quét đối chiếu đoạn trùng lặp nguyên văn và diễn đạt gần giống trên Internet hoặc so sánh trực tiếp với
+              bài đối thủ, kèm công cụ sửa nhanh từng câu trùng lặp chỉ với một chạm.
+            </p>
+          </article>
+
+          <article className="seo-feature-card">
+            <div className="seo-feature-icon" aria-hidden="true">
+              <Compass size={18} />
+            </div>
+            <h3>Phân tích Đối thủ Top Google &amp; Lập dàn ý SEO</h3>
+            <p>
+              Quét cấu trúc H1–H3 của Top 5 kết quả Google Việt Nam theo từ khóa mục tiêu, phát hiện khoảng trống nội
+              dung và gợi ý dàn ý hoàn chỉnh sẵn sàng triển khai bài viết chuẩn E-E-A-T.
+            </p>
+          </article>
+        </div>
+
+        <div className="seo-faq-block">
+          <h2>Câu hỏi thường gặp về Viet Humanizer</h2>
+          <div className="seo-faq-list">
+            <details className="seo-faq-item" open>
+              <summary>Viet Humanizer là gì và dành cho ai?</summary>
+              <p>
+                Viet Humanizer là nền tảng tối ưu nội dung tiếng Việt tích hợp viết lại văn phong tự nhiên, chấm điểm
+                chất lượng 5 trục chuẩn SEO Google, kiểm tra đạo văn trực tuyến và phân tích đối thủ Top Google. Công cụ
+                phù hợp cho chuyên viên Content SEO, Freelancer, đội ngũ Marketing bất động sản và Agency.
+              </p>
+            </details>
+            <details className="seo-faq-item">
+              <summary>Viet Humanizer có giữ nguyên số liệu và từ khóa SEO khi viết lại không?</summary>
+              <p>
+                Có. Hệ thống khóa dữ kiện (Fact-Sheet) trước khi viết lại giúp giữ nguyên số liệu, tên riêng, thông số
+                kỹ thuật và danh sách từ khóa SEO bạn chỉ định, đồng thời cải thiện nhịp câu và độ tự nhiên cho toàn
+                bài.
+              </p>
+            </details>
+            <details className="seo-faq-item">
+              <summary>Tôi có thể dùng thử miễn phí Viet Humanizer không?</summary>
+              <p>
+                Có. Bạn có thể kiểm tra độ tự nhiên miễn phí không giới hạn ngay trên trang chủ, và khi đăng ký tài
+                khoản mới sẽ được tặng ngay 7 ngày dùng thử gói Pro miễn phí (0đ, không cần thẻ tín dụng) gồm 15 lượt
+                viết lại tự nhiên, 10 lượt kiểm tra đạo văn trực tuyến và 5 lượt phân tích đối thủ SEO.
+              </p>
+            </details>
+            <details className="seo-faq-item">
+              <summary>Viet Humanizer hỗ trợ những định dạng tệp và xuất bản nào?</summary>
+              <p>
+                Công cụ hỗ trợ tải trực tiếp tệp Word (.docx), PDF, .txt, .md và xuất báo cáo hoàn chỉnh ra Word
+                (.docx), PDF, link báo cáo duyệt bài chia sẻ công khai, cũng như đăng bản nháp trực tiếp lên WordPress.
+              </p>
+            </details>
+            <details className="seo-faq-item">
+              <summary>Kiểm tra đạo văn trên Viet Humanizer hoạt động như thế nào?</summary>
+              <p>
+                Tính năng Kiểm tra Đạo văn đối chiếu nội dung của bạn với các nguồn công khai trên Internet (hỗ trợ loại
+                trừ URL tên miền của chính bạn) hoặc so sánh trực tiếp với bài mẫu đối thủ để phát hiện cả đoạn trùng
+                nguyên văn lẫn câu viết lại gần nghĩa.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <footer className="site-footer">
+        <div className="site-footer-brand">
+          <strong>Viet Humanizer</strong> · <span>viethumanizer.io.vn</span>
+          <p>Nền tảng viết lại nội dung tự nhiên, kiểm tra đạo văn trực tuyến &amp; phân tích đối thủ SEO Việt Nam.</p>
+        </div>
+        <nav className="site-footer-links" aria-label="Điều hướng nhanh">
+          <button type="button" onClick={() => switchAppTab('humanizer')}>
+            Viết lại tự nhiên
+          </button>
+          <button type="button" onClick={() => switchAppTab('plagiarism')}>
+            Kiểm tra Đạo văn
+          </button>
+          <button type="button" onClick={() => switchAppTab('serp')}>
+            Phân tích Đối thủ SEO
+          </button>
+          <button type="button" onClick={() => openUpgradeGate()}>
+            Bảng giá
+          </button>
+        </nav>
+      </footer>
+
       {/* Settings Modal — Strictly Admin Only */}
       {isAdmin && showSettings && (
         <SettingsModal

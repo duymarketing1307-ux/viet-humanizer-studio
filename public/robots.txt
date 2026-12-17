@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://viethumanizer.io.vn/
+Sitemap: https://viethumanizer.io.vn/sitemap.xml
