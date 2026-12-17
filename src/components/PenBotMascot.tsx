@@ -179,7 +179,7 @@ function formatClock(totalSec: number): string {
 }
 
 function formatRemainingVi(sec: number): string {
-  const s = Math.max(5, Math.round(sec));
+  const s = Math.max(2, Math.round(sec));
   if (s < 60) return `~${s} giây`;
   const m = Math.floor(s / 60);
   const rem = s % 60;
@@ -199,6 +199,7 @@ export function PenBotProgress({
   estimatedTotalSec,
   milestones,
   activeMilestoneIdx = 0,
+  compact = false,
 }: {
   title: string;
   detail: string;
@@ -208,6 +209,7 @@ export function PenBotProgress({
   estimatedTotalSec?: number;
   milestones?: string[];
   activeMilestoneIdx?: number;
+  compact?: boolean;
 }) {
   const safePct = Math.max(0, Math.min(100, Math.round(percent)));
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -226,14 +228,16 @@ export function PenBotProgress({
   let computedEta = etaText || '';
   if (startedAt && safePct < 100) {
     const baseTotal = estimatedTotalSec && estimatedTotalSec > 0 ? estimatedTotalSec : 60;
-    // Dynamically calibrate remaining time using real progress pace once >= 28% and >= 12s elapsed
+    // Dynamically calibrate remaining time using real progress pace
     let dynamicTotal = baseTotal;
-    if (safePct >= 28 && elapsedSec >= 12) {
+    const minCalibrateSec = baseTotal <= 20 ? 5 : 12;
+    if (safePct >= 28 && elapsedSec >= minCalibrateSec) {
       const paceProjected = Math.round((elapsedSec / safePct) * 100);
       dynamicTotal = Math.round(baseTotal * 0.45 + Math.min(260, paceProjected) * 0.55);
     }
     const remaining = dynamicTotal - elapsedSec;
-    if (remaining > 6) {
+    const minRemainThreshold = baseTotal <= 20 ? 2 : 6;
+    if (remaining > minRemainThreshold) {
       computedEta = `Đã chạy ${formatClock(elapsedSec)} · Còn ước tính ${formatRemainingVi(remaining)}`;
     } else {
       computedEta = `Đã chạy ${formatClock(elapsedSec)} · Đang chốt bước hoàn thiện cuối...`;
@@ -243,8 +247,12 @@ export function PenBotProgress({
   }
 
   return (
-    <div className="penbot-progress-card" role="status" aria-live="polite">
-      <PenBotAvatar mood={safePct >= 100 ? 'happy' : 'working'} size={82} />
+    <div
+      className={`penbot-progress-card ${compact ? 'penbot-progress-compact' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
+      <PenBotAvatar mood={safePct >= 100 ? 'happy' : 'working'} size={compact ? 56 : 82} />
       <div className="penbot-progress-body">
         <div className="penbot-prog-top">
           <div className="penbot-prog-title">{title}</div>

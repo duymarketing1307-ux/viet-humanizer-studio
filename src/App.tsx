@@ -72,7 +72,19 @@ import PricingModal from './components/PricingModal';
 import AccountModal from './components/AccountModal';
 import PublishKitModal from './components/PublishKitModal';
 import PublicReportView from './components/PublicReportView';
-import { estimateHumanizeSeconds, PenBotGuide, PenBotProgress } from './components/PenBotMascot';
+import {
+  estimateHumanizeSeconds,
+  PenBotGuide,
+  PenBotProgress,
+  useSimulatedProgress,
+  type ProgressStage,
+} from './components/PenBotMascot';
+
+const AI_FIX_SENT_STAGES: ProgressStage[] = [
+  { atPct: 15, label: 'Bút Bot đang phân tích lỗi câu này...', detail: 'Nhận diện cấu trúc sáo rỗng, lặp ý và khóa chặt số liệu gốc.' },
+  { atPct: 48, label: 'Đang viết lại tự nhiên như người thật...', detail: 'Điều chỉnh nhịp câu mượt mà đúng giọng văn bạn đang chọn.' },
+  { atPct: 82, label: 'Đang ghép vào bài & chấm lại điểm 5 trục...', detail: 'Tự động cập nhật độ tự nhiên và nguy cơ báo oan AI cho toàn bài.' },
+];
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
@@ -249,6 +261,8 @@ export default function App() {
   const [smoothPct, setSmoothPct] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fixingAiSentIdx, setFixingAiSentIdx] = useState<number | null>(null);
+  const [fixAiStartedAt, setFixAiStartedAt] = useState<number | null>(null);
+  const fixAiProg = useSimulatedProgress(fixingAiSentIdx !== null, AI_FIX_SENT_STAGES, 320);
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [creatingShareLink, setCreatingShareLink] = useState(false);
   const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
@@ -643,6 +657,7 @@ export default function App() {
       openUpgradeGate('Tính năng Sửa riêng từng câu mùi AI 1 chạm dành cho gói Dùng thử Pro / Pro / Premium / Agency.');
       return;
     }
+    setFixAiStartedAt(Date.now());
     setFixingAiSentIdx(sentIndex);
     setErrorMsg(null);
     try {
@@ -683,6 +698,7 @@ export default function App() {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể sửa câu này lúc này.');
     } finally {
       setFixingAiSentIdx(null);
+      setFixAiStartedAt(null);
     }
   };
 
@@ -1709,18 +1725,34 @@ export default function App() {
                     </div>
                     <div>{s.text}</div>
                     {s.flags.length > 0 && (
-                      <div className="sent-flag-row">
-                        <div className="sent-flag">{s.flags.join(' · ')}</div>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm sent-fix-btn"
-                          disabled={fixingAiSentIdx === s.index}
-                          onClick={() => void handleSurgicalFixAiSentence(s.index, s.text, s.flags)}
-                        >
-                          {!saasAuthEnabled || effectiveLimits.allowSurgicalFix ? <Wand2 size={12} /> : <Lock size={12} />}{' '}
-                          {fixingAiSentIdx === s.index ? 'Đang sửa...' : 'Sửa riêng câu này (~4s)'}
-                        </button>
-                      </div>
+                      <>
+                        <div className="sent-flag-row">
+                          <div className="sent-flag">{s.flags.join(' · ')}</div>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm sent-fix-btn"
+                            disabled={fixingAiSentIdx !== null}
+                            onClick={() => void handleSurgicalFixAiSentence(s.index, s.text, s.flags)}
+                          >
+                            {!saasAuthEnabled || effectiveLimits.allowSurgicalFix ? <Wand2 size={12} /> : <Lock size={12} />}{' '}
+                            {fixingAiSentIdx === s.index
+                              ? `Đang viết lại (${fixAiProg.percent}%)...`
+                              : 'Sửa riêng câu này'}
+                          </button>
+                        </div>
+                        {fixingAiSentIdx === s.index && (
+                          <PenBotProgress
+                            compact
+                            title={fixAiProg.label}
+                            detail={fixAiProg.detail}
+                            percent={fixAiProg.percent}
+                            startedAt={fixAiStartedAt ?? undefined}
+                            estimatedTotalSec={12}
+                            milestones={['Bắt lỗi câu', 'Viết lại tự nhiên', 'Chấm điểm lại']}
+                            activeMilestoneIdx={fixAiProg.stageIndex}
+                          />
+                        )}
+                      </>
                     )}
                   </div>
                 );

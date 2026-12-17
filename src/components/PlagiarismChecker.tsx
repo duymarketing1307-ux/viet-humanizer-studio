@@ -70,6 +70,12 @@ const PLAG_SCAN_STAGES: ProgressStage[] = [
   { atPct: 86, label: 'Đang tổng hợp báo cáo độ độc bản...', detail: 'Hoàn thiện tỷ lệ % trùng lặp, nguồn khớp và trích dẫn chuẩn.' },
 ];
 
+const PLAG_FIX_SENT_STAGES: ProgressStage[] = [
+  { atPct: 14, label: 'Bút Bot đang đọc câu trùng & đoạn nguồn...', detail: 'Giữ nguyên toàn bộ số liệu, tên riêng và mạch nghĩa gốc của câu.' },
+  { atPct: 48, label: 'Đang viết lại câu mới tự nhiên, sạch đạo văn...', detail: 'Đảo hoàn toàn cấu trúc diễn đạt để tách biệt với nguồn gốc.' },
+  { atPct: 82, label: 'Đang cập nhật trực tiếp vào bài viết...', detail: 'Cập nhật lại tỷ lệ độc bản và giữ nguyên 100% phần còn lại của bài.' },
+];
+
 export default function PlagiarismChecker({
   initialText = '',
   seedVersion = 0,
@@ -121,8 +127,10 @@ export default function PlagiarismChecker({
   const [isScanning, setIsScanning] = useState(false);
   const [scanStartedAt, setScanStartedAt] = useState<number | null>(null);
   const [fixingSentIdx, setFixingSentIdx] = useState<number | null>(null);
+  const [fixStartedAt, setFixStartedAt] = useState<number | null>(null);
   const [fixedSentIndices, setFixedSentIndices] = useState<number[]>([]);
   const scanProg = useSimulatedProgress(isScanning, PLAG_SCAN_STAGES, 480);
+  const fixProg = useSimulatedProgress(fixingSentIdx !== null, PLAG_FIX_SENT_STAGES, 320);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<PlagiarismReport | null>(null);
   const [selectedSentIdx, setSelectedSentIdx] = useState<number | null>(null);
@@ -384,6 +392,7 @@ export default function PlagiarismChecker({
         return;
       }
     }
+    setFixStartedAt(Date.now());
     setFixingSentIdx(sent.sentenceIndex);
     setErrorMsg(null);
     try {
@@ -454,6 +463,7 @@ export default function PlagiarismChecker({
       setErrorMsg(err instanceof Error ? err.message : 'Không thể sửa câu này lúc này.');
     } finally {
       setFixingSentIdx(null);
+      setFixStartedAt(null);
     }
   };
 
@@ -941,15 +951,27 @@ export default function PlagiarismChecker({
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      disabled={fixingSentIdx === activeSentence.sentenceIndex}
+                      disabled={fixingSentIdx !== null}
                       onClick={() => void handleSurgicalFixSentence(activeSentence)}
                     >
                       {allowSurgicalFix ? <Wand2 size={13} /> : <Lock size={13} />}{' '}
                       {fixingSentIdx === activeSentence.sentenceIndex
-                        ? 'Bút Bot đang viết lại câu này...'
-                        : 'Sửa riêng câu đạo văn này (~4 giây)'}
+                        ? `Đang viết lại câu #${activeSentence.sentenceIndex} (${fixProg.percent}%)...`
+                        : 'Sửa riêng câu đạo văn này'}
                     </button>
                   </div>
+                  {fixingSentIdx === activeSentence.sentenceIndex && (
+                    <PenBotProgress
+                      compact
+                      title={fixProg.label}
+                      detail={fixProg.detail}
+                      percent={fixProg.percent}
+                      startedAt={fixStartedAt ?? undefined}
+                      estimatedTotalSec={12}
+                      milestones={['Phân tích câu', 'Viết lại mới', 'Cập nhật bài']}
+                      activeMilestoneIdx={fixProg.stageIndex}
+                    />
+                  )}
                 </div>
               )}
 
