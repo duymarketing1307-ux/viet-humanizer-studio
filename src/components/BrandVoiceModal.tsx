@@ -1,22 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Plus, Sparkles, Trash2, X } from 'lucide-react';
-import { createStarterBrandVoice, type BrandVoiceProfile } from '../engine/studioStorage';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Check, Download, Lock, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import {
+  createStarterBrandVoice,
+  exportBrandVoicesJson,
+  parseImportedBrandVoices,
+  type BrandVoiceProfile,
+} from '../engine/studioStorage';
 
 interface BrandVoiceModalProps {
   profiles: BrandVoiceProfile[];
   activeBrandId: string;
+  maxBrandVoices?: number;
+  allowBrandExport?: boolean;
   onSelectBrand: (id: string) => void;
   onSaveProfile: (profile: BrandVoiceProfile) => void;
+  onImportProfiles?: (imported: BrandVoiceProfile[]) => void;
   onDeleteProfile: (id: string) => void;
+  onRequestUpgrade?: (reason: string) => void;
   onClose: () => void;
 }
 
 export default function BrandVoiceModal({
   profiles,
   activeBrandId,
+  maxBrandVoices = 20,
+  allowBrandExport = true,
   onSelectBrand,
   onSaveProfile,
+  onImportProfiles,
   onDeleteProfile,
+  onRequestUpgrade,
   onClose,
 }: BrandVoiceModalProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -27,8 +40,10 @@ export default function BrandVoiceModal({
   const [preferredInput, setPreferredInput] = useState('');
   const [sampleExcerpt, setSampleExcerpt] = useState('');
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -63,7 +78,18 @@ export default function BrandVoiceModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const ensureQuotaForNew = (): boolean => {
+    if (profiles.length >= maxBrandVoices) {
+      const msg = `Gói hiện tại giới hạn tối đa ${maxBrandVoices} Brand Voice. Nâng cấp gói Pro (3 hồ sơ) hoặc Premium (20 hồ sơ) để tạo thêm!`;
+      setImportNotice(msg);
+      onRequestUpgrade?.(msg);
+      return false;
+    }
+    return true;
+  };
+
   const startCreate = () => {
+    if (!ensureQuotaForNew()) return;
     setEditingId('new');
     setName('');
     setTagline('');
@@ -75,6 +101,7 @@ export default function BrandVoiceModal({
   };
 
   const loadStarter = () => {
+    if (!ensureQuotaForNew()) return;
     const starter = createStarterBrandVoice();
     setEditingId('new');
     setName(starter.name);
@@ -84,6 +111,57 @@ export default function BrandVoiceModal({
     setPreferredInput(starter.preferredTerms.join('\n'));
     setSampleExcerpt(starter.sampleExcerpt);
     setFormErr(null);
+  };
+
+  const handleExportJson = () => {
+    if (!allowBrandExport) {
+      onRequestUpgrade?.('Xuất/Nhập tệp Brand Voice JSON để chia sẻ cho cả team là tính năng của gói Dùng thử Pro / Pro / Premium.');
+      return;
+    }
+    if (!profiles.length) {
+      setImportNotice('Chưa có Brand Voice nào để xuất JSON.');
+      return;
+    }
+    exportBrandVoicesJson(profiles);
+    setImportNotice(`Đã xuất ${profiles.length} Brand Voice ra tệp JSON để gửi đồng bộ cho team.`);
+  };
+
+  const handleImportJsonFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!allowBrandExport) {
+      onRequestUpgrade?.('Nhập Brand Voice JSON cho nhóm chỉ mở từ gói Dùng thử Pro / Pro / Premium.');
+      return;
+    }
+    try {
+      const raw = await file.text();
+      const imported = parseImportedBrandVoices(raw);
+      if (!imported.length) {
+        setImportNotice('Tệp JSON không có Brand Voice hợp lệ (cần trường name và toneRule).');
+        return;
+      }
+      const remainingSlots = Math.max(0, maxBrandVoices - profiles.length);
+      if (remainingSlots <= 0) {
+        const msg = `Bạn đã đạt giới hạn ${maxBrandVoices} Brand Voice của gói hiện tại. Hãy xóa bớt hoặc nâng cấp gói!`;
+        setImportNotice(msg);
+        onRequestUpgrade?.(msg);
+        return;
+      }
+      const allowed = imported.slice(0, remainingSlots);
+      if (onImportProfiles) {
+        onImportProfiles(allowed);
+      } else {
+        for (const p of allowed) onSaveProfile(p);
+      }
+      setImportNotice(
+        allowed.length < imported.length
+          ? `Đã nhập ${allowed.length}/${imported.length} Brand Voice (chạm giới hạn ${maxBrandVoices} hồ sơ của gói hiện tại).`
+          : `Đã nhập thành công ${allowed.length} Brand Voice từ tệp JSON!`
+      );
+    } catch {
+      setImportNotice('Không thể đọc tệp JSON — vui lòng kiểm tra lại định dạng tệp đã xuất từ Viet Humanizer.');
+    }
   };
 
   const startEdit = (p: BrandVoiceProfile) => {
@@ -151,19 +229,54 @@ export default function BrandVoiceModal({
 
         {editingId === null ? (
           <>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={startCreate}>
-                <Plus size={14} /> Tạo Brand Voice mới
+                <Plus size={14} /> Tạo Brand Voice mới ({profiles.length}/{maxBrandVoices})
               </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={loadStarter}>
                 <Sparkles size={14} /> Dùng mẫu BĐS chuẩn công ty
               </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleExportJson}
+                title="Xuất toàn bộ Brand Voice ra tệp JSON để chia sẻ cho cả team"
+              >
+                {allowBrandExport ? <Download size={14} /> : <Lock size={13} />} Xuất JSON
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  if (!allowBrandExport) {
+                    onRequestUpgrade?.('Nhập Brand Voice JSON chia sẻ từ team là tính năng của gói Dùng thử Pro / Pro / Premium.');
+                    return;
+                  }
+                  jsonInputRef.current?.click();
+                }}
+                title="Nhập bộ Brand Voice JSON từ quản lý/đồng nghiệp"
+              >
+                {allowBrandExport ? <Upload size={14} /> : <Lock size={13} />} Nhập JSON
+              </button>
+              <input
+                ref={jsonInputRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                aria-label="Chọn tệp Brand Voice JSON"
+                onChange={handleImportJsonFile}
+              />
               {activeBrandId && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSelectBrand('')}>
                   Tắt Brand Voice (dùng 4 giọng mặc định)
                 </button>
               )}
             </div>
+            {importNotice && (
+              <div className="info-box" style={{ marginBottom: 12, fontSize: 12.5 }}>
+                {importNotice}
+              </div>
+            )}
 
             {profiles.length === 0 ? (
               <div className="empty-box">

@@ -1,7 +1,8 @@
 import { extractDomain, normTokens } from '../../src/engine/plagiarism';
+import { enforceServerQuota, type SaasEnv } from '../_lib/saas';
 import { extractArticleFromHtml, isSafePublicUrl } from './fetch-url';
 
-interface Env {
+interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -259,6 +260,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const customSerperKey = (request.headers.get('X-Serper-Api-Key') || '').trim();
   const serperKey = customSerperKey || (env.SERPER_API_KEY || env.Serper || env.SERPER || '').trim();
+
+  // SaaS Auth & Quota Metering (only bypass if user supplies their own keys for all server services used)
+  const usingByok = Boolean(customGeminiKey && (!serperKey || customSerperKey));
+  const gate = await enforceServerQuota({
+    request,
+    env,
+    kind: 'serp',
+    consume: true,
+    usingByok,
+  });
+  if (!gate.ok) {
+    return gate.response;
+  }
 
   const targetUrls: Array<{ url: string; title: string; snippet: string }> = [];
   const peopleAlsoAsk: string[] = [];

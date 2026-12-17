@@ -6,8 +6,8 @@ set "SILENT_MODE=0"
 if /i "%~1"=="--silent" set "SILENT_MODE=1"
 
 echo ========================================================================
-echo   VIET HUMANIZER STUDIO v4.2.0 - TRINH CAI DAT 1 CHAM (WINDOWS)
-echo   Plugin Antigravity 0%% AI + Google E-E-A-T (5 truc) + Check Dao Van
+echo   VIET HUMANIZER STUDIO v5.0.0 - TRINH CAI DAT 1 CHAM (WINDOWS)
+echo   Plugin Antigravity 0%% AI + Google E-E-A-T + Check Dao Van (viethumanizer.io.vn)
 echo ========================================================================
 echo.
 
@@ -31,7 +31,7 @@ echo       "%DEST_DIR%"
 if not exist "%DEST_ROOT%" mkdir "%DEST_ROOT%"
 
 if exist "%DEST_DIR%" (
-    echo       Phat hien ban cu - dang cap nhat de sach se len v4.2.0...
+    echo       Phat hien ban cu - dang cap nhat de sach se len v5.0.0...
     rmdir /s /q "%DEST_DIR%"
 )
 
@@ -78,13 +78,13 @@ if defined PY_CMD (
 
 echo.
 echo ========================================================================
-echo   CAI DAT HOAN TAT - VIET HUMANIZER STUDIO v4.2.0 DA SAN SANG
+echo   CAI DAT HOAN TAT - VIET HUMANIZER STUDIO v5.0.0 DA SAN SANG
 echo ========================================================================
-echo   Cach dung ngay trong Antigravity:
+echo   Cach dung ngay trong Antigravity ^(hoac Web App: https://viethumanizer.io.vn^):
 echo   1. Mo ^(hoac khoi dong lai^) ung dung Antigravity tren may cua ban.
 echo   2. Vao muc Customizations / Plugins kiem tra "Viet Humanizer Studio" dang BAT.
 echo   3. Dan bai viet tu ChatGPT/Gemini vao khung chat va nhan:
-echo      "Humanize bai nay theo giong bds-thuc-dia v4.2, giu tu khoa chinh: [Tu khoa]"
+echo      "Humanize bai nay theo giong bds-thuc-dia v5.0, giu tu khoa chinh: [Tu khoa]"
 echo      hoac: "Check dao van bai nay (DeepSearch Web / so sanh nguon)"
 echo ========================================================================
 echo.

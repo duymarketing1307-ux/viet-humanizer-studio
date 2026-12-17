@@ -9,6 +9,7 @@ import {
   FileUp,
   Globe,
   Link2,
+  Lock,
   Plus,
   Quote,
   ShieldAlert,
@@ -17,6 +18,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { importDocumentFile } from '../engine/docFiles';
+import type { AuthUserProfile } from '../engine/plans';
 import {
   extractDomain,
   formatCitation,
@@ -41,6 +43,11 @@ interface PlagiarismCheckerProps {
   seedVersion?: number;
   customGeminiKey?: string;
   serperApiKey?: string;
+  user?: AuthUserProfile | null;
+  saasAuthEnabled?: boolean;
+  onRequireAuth?: (reason: string) => void;
+  onRequireUpgrade?: (reason: string) => void;
+  onQuotaUsed?: () => void;
   onReportReady?: (report: PlagiarismReport) => void;
   onSendToHumanizer: (text: string) => void;
   onToast: (msg: string) => void;
@@ -55,10 +62,19 @@ export default function PlagiarismChecker({
   seedVersion = 0,
   customGeminiKey = '',
   serperApiKey = '',
+  user = null,
+  saasAuthEnabled = false,
+  onRequireAuth,
+  onRequireUpgrade,
+  onQuotaUsed,
   onReportReady,
   onSendToHumanizer,
   onToast,
 }: PlagiarismCheckerProps) {
+  const allowFetchUrl = !saasAuthEnabled || Boolean(user?.limits.allowFetchUrl);
+  const allowExcludeUrls = !saasAuthEnabled || Boolean(user?.limits.allowExcludeUrls);
+  const allowDocxPdf = !saasAuthEnabled || Boolean(user?.limits.allowUploadDocxPdf);
+  const maxCompareSources = !saasAuthEnabled ? 25 : user ? user.limits.maxCompareSources : 1;
   const [scanMode, setScanMode] = useState<'web' | 'compare'>('web');
   const [text, setText] = useState<string>(initialText);
   const [urlInput, setUrlInput] = useState<string>('');
@@ -119,6 +135,14 @@ export default function PlagiarismChecker({
   };
 
   const handleFetchMainUrl = async () => {
+    if (saasAuthEnabled && !user) {
+      onRequireAuth?.('Đăng nhập hoặc đăng ký 15 giây (tặng ngay 7 ngày Pro 0đ) để dùng tính năng Lấy bài tự động từ URL!');
+      return;
+    }
+    if (saasAuthEnabled && user && !user.limits.allowFetchUrl) {
+      onRequireUpgrade?.('Tính năng Lấy bài tự động từ URL dành cho gói Dùng thử Pro / Pro / Premium.');
+      return;
+    }
     if (!urlInput.trim()) {
       setErrorMsg('Vui lòng nhập đường dẫn URL (ví dụ https://...) trước khi bấm Lấy bài.');
       return;
@@ -128,6 +152,7 @@ export default function PlagiarismChecker({
     try {
       const res = await fetch('/api/fetch-url', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: urlInput.trim(), skipBoilerplate }),
       });
@@ -138,8 +163,12 @@ export default function PlagiarismChecker({
         wordCount?: number;
         truncated?: boolean;
         error?: string;
+        code?: string;
       };
       if (!res.ok || !data.text) {
+        if (data.code === 'AUTH_REQUIRED') onRequireAuth?.(data.error || 'Vui lòng đăng nhập.');
+        else if (data.code === 'UPGRADE_REQUIRED' || data.code === 'QUOTA_EXCEEDED')
+          onRequireUpgrade?.(data.error || 'Vui lòng nâng cấp gói.');
         throw new Error(data.error || `Không thể tải URL (HTTP ${res.status})`);
       }
       setText(data.text);
@@ -159,17 +188,28 @@ export default function PlagiarismChecker({
   };
 
   const handleFetchCompareSourceUrl = async (srcId: string, rawUrl: string) => {
+    if (saasAuthEnabled && !user) {
+      onRequireAuth?.('Đăng nhập miễn phí (tặng ngay 7 ngày Pro 0đ) để lấy nội dung bài đối thủ từ URL!');
+      return;
+    }
+    if (saasAuthEnabled && user && !user.limits.allowFetchUrl) {
+      onRequireUpgrade?.('Tính năng Lấy bài đối thủ từ URL dành cho gói Pro / Premium.');
+      return;
+    }
     if (!rawUrl.trim()) return;
     setFetchingSourceId(srcId);
     setErrorMsg(null);
     try {
       const res = await fetch('/api/fetch-url', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: rawUrl.trim(), skipBoilerplate: true }),
       });
-      const data = (await res.json()) as { text?: string; title?: string; finalUrl?: string; error?: string };
+      const data = (await res.json()) as { text?: string; title?: string; finalUrl?: string; error?: string; code?: string };
       if (!res.ok || !data.text) {
+        if (data.code === 'AUTH_REQUIRED') onRequireAuth?.(data.error || 'Vui lòng đăng nhập.');
+        else if (data.code === 'UPGRADE_REQUIRED') onRequireUpgrade?.(data.error || 'Vui lòng nâng cấp gói.');
         throw new Error(data.error || `Không tải được nguồn đối chiếu (HTTP ${res.status})`);
       }
       setCompareSources((prev) =>
@@ -249,6 +289,19 @@ export default function PlagiarismChecker({
       return;
     }
 
+    if (saasAuthEnabled && !serperApiKey.trim()) {
+      if (!user) {
+        onRequireAuth?.(
+          'Đăng nhập hoặc tạo tài khoản miễn phí (15 giây — tặng ngay 7 ngày Pro với 10 lượt Check Đạo Văn Google Web!) để quét Google Việt Nam.'
+        );
+        return;
+      }
+      if (!user.limits.allowExcludeUrls && excludeList.length > 0) {
+        onRequireUpgrade?.('Tính năng Loại trừ URL (Exclude URLs) chỉ mở từ gói Dùng thử Pro / Pro / Premium.');
+        return;
+      }
+    }
+
     setIsScanning(true);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -257,6 +310,7 @@ export default function PlagiarismChecker({
 
       const res = await fetch('/api/plagiarism', {
         method: 'POST',
+        credentials: 'same-origin',
         headers,
         body: JSON.stringify({
           text,
@@ -265,12 +319,16 @@ export default function PlagiarismChecker({
           maxQueries: 8,
         }),
       });
-      const data = (await res.json()) as PlagiarismReport & { error?: string };
+      const data = (await res.json()) as PlagiarismReport & { error?: string; code?: string };
       if (!res.ok) {
+        if (data.code === 'AUTH_REQUIRED') onRequireAuth?.(data.error || 'Vui lòng đăng nhập để quét đạo văn Google Web.');
+        else if (data.code === 'QUOTA_EXCEEDED' || data.code === 'UPGRADE_REQUIRED')
+          onRequireUpgrade?.(data.error || 'Bạn đã chạm hạn mức gói hiện tại.');
         throw new Error(data.error || `Lỗi máy chủ quét đạo văn (HTTP ${res.status})`);
       }
       setReport(data);
       onReportReady?.(data);
+      onQuotaUsed?.();
       onToast(
         `Đã quét ${data.sourcesScannedCount} nguồn web: ${data.overallPlagiarismPct}% trùng lặp · ${data.uniquePct}% độc bản!`
       );
@@ -360,13 +418,13 @@ export default function PlagiarismChecker({
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
               />
-              <button
+                <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => void handleFetchMainUrl()}
                 disabled={isFetchingUrl || isScanning}
               >
-                <Link2 size={14} /> {isFetchingUrl ? 'Đang lấy...' : 'Lấy bài'}
+                {allowFetchUrl ? <Link2 size={14} /> : <Lock size={13} />} {isFetchingUrl ? 'Đang lấy...' : 'Lấy bài'}
               </button>
             </div>
             <label className="plag-check-line">
@@ -381,7 +439,7 @@ export default function PlagiarismChecker({
 
           <div style={{ flex: 1, minWidth: 220 }}>
             <label className="field-label" htmlFor="plag-exclude-urls">
-              Loại trừ URL / Tên miền (Exclude URLs — miễn phí)
+              Loại trừ URL / Tên miền (Exclude URLs {!allowExcludeUrls ? '· Pro / Trial 7 ngày' : ''})
             </label>
             <input
               id="plag-exclude-urls"
@@ -510,6 +568,14 @@ export default function PlagiarismChecker({
                       const file = e.target.files?.[0];
                       e.target.value = '';
                       if (!file) return;
+                      const isRichDoc = /\.(docx|pdf)$/i.test(file.name);
+                      if (isRichDoc && !allowDocxPdf) {
+                        const msg =
+                          'Tải tệp Word (.docx) và PDF mở từ gói Dùng thử Pro 7 ngày (0đ) / Pro / Premium. Gói Free hỗ trợ tải .txt/.md.';
+                        if (!user) onRequireAuth?.(msg);
+                        else onRequireUpgrade?.(msg);
+                        return;
+                      }
                       setIsImportingFile(true);
                       setErrorMsg(null);
                       try {
@@ -530,7 +596,8 @@ export default function PlagiarismChecker({
                     disabled={isImportingFile}
                     onClick={() => plagFileRef.current?.click()}
                   >
-                    <FileUp size={14} /> {isImportingFile ? 'Đang đọc...' : 'Tải .docx / .pdf'}
+                    {allowDocxPdf ? <FileUp size={14} /> : <Lock size={13} />}{' '}
+                    {isImportingFile ? 'Đang đọc...' : 'Tải .docx / .pdf'}
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handlePasteClipboard()}>
                     <ClipboardPaste size={14} /> Dán (Paste)
@@ -580,14 +647,20 @@ export default function PlagiarismChecker({
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() =>
+                  onClick={() => {
+                    if (compareSources.length >= maxCompareSources) {
+                      const msg = `Gói hiện tại hỗ trợ đối chiếu tối đa ${maxCompareSources} nguồn cùng lúc. Nâng cấp gói Pro (10 nguồn) hoặc Premium (25 nguồn) để so sánh nhiều đối thủ hơn!`;
+                      if (saasAuthEnabled && !user) onRequireAuth?.(msg);
+                      else onRequireUpgrade?.(msg);
+                      return;
+                    }
                     setCompareSources((prev) => [
                       ...prev,
                       { id: `ref-${Date.now()}`, title: `Bài nguồn đối chiếu #${prev.length + 1}`, url: '', text: '' },
-                    ])
-                  }
+                    ]);
+                  }}
                 >
-                  <Plus size={14} /> Thêm nguồn
+                  <Plus size={14} /> Thêm nguồn ({compareSources.length}/{maxCompareSources})
                 </button>
               </div>
               <div className="compare-src-list">

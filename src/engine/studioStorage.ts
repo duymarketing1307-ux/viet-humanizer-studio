@@ -65,6 +65,59 @@ export function upsertBrandVoice(profile: BrandVoiceProfile): BrandVoiceProfile[
   return next;
 }
 
+export function parseImportedBrandVoices(rawJson: string): BrandVoiceProfile[] {
+  const parsed = JSON.parse(rawJson) as unknown;
+  const arr = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { profiles?: unknown[] }).profiles)
+      ? (parsed as { profiles: unknown[] }).profiles
+      : [];
+
+  const clean: BrandVoiceProfile[] = [];
+  for (const item of arr) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const name = String(obj.name || '').trim().slice(0, 100);
+    const toneRule = String(obj.toneRule || '').trim().slice(0, 1500);
+    if (!name || !toneRule) continue;
+    const bannedPhrases = Array.isArray(obj.bannedPhrases)
+      ? obj.bannedPhrases.map((s) => String(s).trim()).filter(Boolean).slice(0, 60)
+      : [];
+    const preferredTerms = Array.isArray(obj.preferredTerms)
+      ? obj.preferredTerms.map((s) => String(s).trim()).filter(Boolean).slice(0, 40)
+      : [];
+    clean.push({
+      id: `brand-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      tagline: String(obj.tagline || 'Nhập từ tệp Brand Voice JSON').trim().slice(0, 140),
+      toneRule,
+      bannedPhrases,
+      preferredTerms,
+      sampleExcerpt: String(obj.sampleExcerpt || '').trim().slice(0, 1200),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  return clean;
+}
+
+export function exportBrandVoicesJson(profiles: BrandVoiceProfile[]): void {
+  const payload = {
+    schema: 'viet-humanizer-brand-voices/v1',
+    exportedAt: new Date().toISOString(),
+    source: 'https://viethumanizer.io.vn',
+    profiles,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `viet-humanizer-brand-voices-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function deleteBrandVoice(id: string): BrandVoiceProfile[] {
   const next = loadBrandVoices().filter((p) => p.id !== id);
   saveBrandVoices(next);
@@ -108,9 +161,9 @@ export function loadArticleHistory(): ArticleHistoryItem[] {
   }
 }
 
-export function saveArticleHistory(list: ArticleHistoryItem[]): void {
+export function saveArticleHistory(list: ArticleHistoryItem[], maxItems = MAX_HISTORY_ITEMS): void {
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, MAX_HISTORY_ITEMS)));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, maxItems)));
   } catch {
     // If localStorage is full, trim oldest entries and retry once
     try {
@@ -121,14 +174,17 @@ export function saveArticleHistory(list: ArticleHistoryItem[]): void {
   }
 }
 
-export function pushArticleHistory(item: Omit<ArticleHistoryItem, 'id' | 'savedAt'>): ArticleHistoryItem[] {
+export function pushArticleHistory(
+  item: Omit<ArticleHistoryItem, 'id' | 'savedAt'>,
+  maxItems = MAX_HISTORY_ITEMS
+): ArticleHistoryItem[] {
   const entry: ArticleHistoryItem = {
     ...item,
     id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     savedAt: new Date().toISOString(),
   };
-  const next = [entry, ...loadArticleHistory()].slice(0, MAX_HISTORY_ITEMS);
-  saveArticleHistory(next);
+  const next = [entry, ...loadArticleHistory()].slice(0, maxItems);
+  saveArticleHistory(next, maxItems);
   return next;
 }
 

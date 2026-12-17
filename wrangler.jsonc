@@ -8,5 +8,12 @@
       "binding": "GEMINI_RELAY",
       "service": "viet-humanizer-relay"
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "viet-humanizer-db",
+      "database_id": "0cd4c88e-dca7-49f9-9070-c6d61f535af0"
+    }
   ]
 }

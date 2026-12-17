@@ -1,4 +1,12 @@
-interface Env {
+import {
+  createPipelineToken,
+  enforceServerQuota,
+  getAuthenticatedUser,
+  verifyPipelineToken,
+  type SaasEnv,
+} from '../_lib/saas';
+
+interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
   DEFAULT_PROVIDER?: string;
   GEMINI_API_KEY?: string;
@@ -63,6 +71,41 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const customKey = (request.headers.get('X-Custom-Api-Key') || '').trim();
+  const usingByok = Boolean(customKey);
+  const billingPhase = (request.headers.get('X-Billing-Phase') || 'start').trim().toLowerCase();
+  const incomingPipeToken = (request.headers.get('X-Pipeline-Token') || '').trim();
+  const wordCountHeader = Number(request.headers.get('X-Word-Count') || '0');
+  const approxWords =
+    Number.isFinite(wordCountHeader) && wordCountHeader > 0
+      ? Math.round(wordCountHeader)
+      : Math.max(1, Math.round(userPrompt.split(/\s+/).length));
+
+  let consumeCredit = true;
+  if (!usingByok && env.DB && billingPhase === 'continue' && incomingPipeToken) {
+    const curUser = await getAuthenticatedUser(request, env);
+    if (curUser && (await verifyPipelineToken(request, curUser.id, incomingPipeToken))) {
+      consumeCredit = false;
+    }
+  }
+
+  const gate = await enforceServerQuota({
+    request,
+    env,
+    kind: 'humanize',
+    wordCount: approxWords,
+    consume: consumeCredit,
+    usingByok,
+  });
+  if (!gate.ok) {
+    return gate.response;
+  }
+  const issuedPipelineToken =
+    !usingByok && gate.user
+      ? consumeCredit
+        ? await createPipelineToken(request, gate.user.id)
+        : incomingPipeToken
+      : undefined;
+
   const provider =
     body.provider ||
     (env.DEFAULT_PROVIDER as 'gemini' | 'openai' | 'openrouter' | undefined) ||
@@ -181,6 +224,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           'gemini-3-flash-preview',
           'gemini-3.5-flash-lite',
           'gemini-flash-latest',
+          'gemini-3.1-flash-lite',
         ].filter((m) => m !== requestedModel);
         for (const fbModel of fallbackChain) {
           const fbRes = await runModelAttempt(fbModel, 20000);
@@ -219,6 +263,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           fallbackFrom: result.model !== requestedModel ? requestedModel : undefined,
           usedServerKey: !customKey,
           usRelay: Boolean(env.GEMINI_RELAY),
+          pipelineToken: issuedPipelineToken,
         }),
         { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
       );
@@ -246,8 +291,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         Authorization: `Bearer ${apiKey}`,
       };
       if (isOpenRouter) {
-        headers['HTTP-Referer'] = request.headers.get('Origin') || 'https://viet-humanizer-studio.pages.dev';
-        headers['X-Title'] = 'Viet Humanizer Studio v3.1';
+        headers['HTTP-Referer'] = request.headers.get('Origin') || 'https://viethumanizer.io.vn';
+        headers['X-Title'] = 'Viet Humanizer Studio v6.0';
       }
 
       const upstream = await relayedPost(
@@ -280,7 +325,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         return jsonError('API trả về nội dung trống.', 502);
       }
       return new Response(
-        JSON.stringify({ text, provider, model, usedServerKey: !customKey, usRelay: Boolean(env.GEMINI_RELAY) }),
+        JSON.stringify({
+          text,
+          provider,
+          model,
+          usedServerKey: !customKey,
+          usRelay: Boolean(env.GEMINI_RELAY),
+          pipelineToken: issuedPipelineToken,
+        }),
         { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
       );
     }

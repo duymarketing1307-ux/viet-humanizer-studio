@@ -2,8 +2,8 @@
 set -euo pipefail
 
 echo "========================================================================"
-echo "  VIET HUMANIZER STUDIO v4.2.0 - CAI DAT 1 CHAM (macOS / Linux)"
-echo "  Plugin Antigravity 0% AI + Google E-E-A-T (5 truc) + Check Dao Van"
+echo "  VIET HUMANIZER STUDIO v5.0.0 - CAI DAT 1 CHAM (macOS / Linux)"
+echo "  Plugin Antigravity 0% AI + Google E-E-A-T + Check Dao Van (viethumanizer.io.vn)"
 echo "========================================================================"
 echo ""
 
@@ -42,6 +42,7 @@ fi
 
 echo ""
 echo "========================================================================"
-echo "  CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v4.2.0 DA SAN SANG"
+echo "  CAI DAT HOAN TAT! VIET HUMANIZER STUDIO v5.0.0 DA SAN SANG"
+echo "  Web App chinh thuc: https://viethumanizer.io.vn"
 echo "  Hay khoi dong lai Antigravity va bat dau dung ngay trong khung chat."
 echo "========================================================================"

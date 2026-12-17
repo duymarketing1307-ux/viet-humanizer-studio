@@ -12,7 +12,7 @@ for %%A in (%*) do (
 set "DEST_DIR=%USERPROFILE%\.gemini\config\plugins\viet-humanizer"
 
 echo ========================================================================
-echo   GO CAI DAT PLUGIN VIET HUMANIZER STUDIO v4.2.0 (WINDOWS)
+echo   GO CAI DAT PLUGIN VIET HUMANIZER STUDIO v5.0.0 (WINDOWS)
 echo ========================================================================
 echo.
 if not exist "%DEST_DIR%" (
@@ -23,7 +23,7 @@ if not exist "%DEST_DIR%" (
 
 if "!AUTO_YES!"=="0" (
     set "CONFIRM="
-    set /p "CONFIRM=Ban co chac chan muon go bo Viet Humanizer Studio v4.2.0? (Y/N): "
+    set /p "CONFIRM=Ban co chac chan muon go bo Viet Humanizer Studio v5.0.0? (Y/N): "
     set "CONFIRM=!CONFIRM: =!"
     if /i not "!CONFIRM!"=="Y" (
         echo Da huy thao tac.

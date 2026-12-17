@@ -8,12 +8,14 @@ import {
   ExternalLink,
   Layers,
   ListTree,
+  Lock,
   Search,
   Sparkles,
   Target,
   Wand2,
 } from 'lucide-react';
 import { exportSerpBriefToDocx } from '../engine/docFiles';
+import type { AuthUserProfile } from '../engine/plans';
 
 interface CompetitorItem {
   position: number;
@@ -56,6 +58,11 @@ interface SerpOutlineStudioProps {
   customGeminiKey?: string;
   serperApiKey?: string;
   serperConfiguredOnServer?: boolean;
+  user?: AuthUserProfile | null;
+  saasAuthEnabled?: boolean;
+  onRequireAuth?: (reason: string) => void;
+  onRequireUpgrade?: (reason: string) => void;
+  onQuotaUsed?: () => void;
   onSendOutlineToHumanizer: (outlineMarkdown: string, keyword: string) => void;
   onToast: (msg: string) => void;
 }
@@ -65,9 +72,15 @@ export default function SerpOutlineStudio({
   customGeminiKey = '',
   serperApiKey = '',
   serperConfiguredOnServer = false,
+  user = null,
+  saasAuthEnabled = false,
+  onRequireAuth,
+  onRequireUpgrade,
+  onQuotaUsed,
   onSendOutlineToHumanizer,
   onToast,
 }: SerpOutlineStudioProps) {
+  const allowExportBrief = !saasAuthEnabled || Boolean(user?.limits.allowExportDocxPdf);
   const [keyword, setKeyword] = useState('');
   const [targetIntent, setTargetIntent] = useState('Tự động phát hiện theo SERP Google');
   const [extraUrlsText, setExtraUrlsText] = useState('');
@@ -80,6 +93,12 @@ export default function SerpOutlineStudio({
     const kw = keyword.trim();
     if (kw.length < 2) {
       setErrorMsg('Vui lòng nhập từ khóa SEO chính (ví dụ: "Vinhomes Kỳ Hòa" hoặc "đầu tư chung cư quận 10").');
+      return;
+    }
+    if (saasAuthEnabled && !user && !(customGeminiKey.trim() && serperApiKey.trim())) {
+      onRequireAuth?.(
+        'Đăng nhập hoặc tạo tài khoản miễn phí (tặng ngay 7 ngày Pro với 5 lượt Phân tích Top 5 Google & Dàn ý Query Fan-Out!) để quét đối thủ Google Việt Nam.'
+      );
       return;
     }
     setErrorMsg(null);
@@ -96,6 +115,7 @@ export default function SerpOutlineStudio({
 
       const res = await fetch('/api/serp-outline', {
         method: 'POST',
+        credentials: 'same-origin',
         headers,
         body: JSON.stringify({
           keyword: kw,
@@ -104,12 +124,16 @@ export default function SerpOutlineStudio({
           model,
         }),
       });
-      const json = (await res.json()) as SerpOutlineResponse & { error?: string };
+      const json = (await res.json()) as SerpOutlineResponse & { error?: string; code?: string };
       if (!res.ok) {
+        if (json.code === 'AUTH_REQUIRED') onRequireAuth?.(json.error || 'Vui lòng đăng nhập.');
+        else if (json.code === 'QUOTA_EXCEEDED' || json.code === 'UPGRADE_REQUIRED')
+          onRequireUpgrade?.(json.error || 'Bạn đã dùng hết hạn mức SERP trong tháng.');
         throw new Error(json.error || `Lỗi máy chủ phân tích SERP (HTTP ${res.status})`);
       }
       setData(json);
       setExpandedComp(1);
+      onQuotaUsed?.();
       onToast(
         `Đã phân tích ${json.competitors.length} đối thủ Top Google & tạo ${json.analysis.queryFanOut.length} câu hỏi Query Fan-Out!`
       );
@@ -122,6 +146,12 @@ export default function SerpOutlineStudio({
 
   const handleExportBrief = async () => {
     if (!data) return;
+    if (!allowExportBrief) {
+      const msg = 'Xuất Content Brief ra tệp Word (.docx) là tính năng của gói Dùng thử Pro 7 ngày / Pro / Premium.';
+      if (!user) onRequireAuth?.(msg);
+      else onRequireUpgrade?.(msg);
+      return;
+    }
     try {
       const fname = await exportSerpBriefToDocx({
         keyword: data.keyword,
@@ -459,7 +489,7 @@ export default function SerpOutlineStudio({
                   <Copy size={13} /> Copy Dàn ý
                 </button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleExportBrief()}>
-                  <Download size={13} /> Tải Brief (.docx)
+                  {allowExportBrief ? <Download size={13} /> : <Lock size={13} />} Tải Brief (.docx)
                 </button>
               </div>
               <button

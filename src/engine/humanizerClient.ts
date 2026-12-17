@@ -6,12 +6,24 @@ export type AiProvider = 'gemini' | 'openai' | 'openrouter';
 
 export interface ServerStatus {
   version: string;
+  saasAuthEnabled?: boolean;
   serverKeyConfigured: boolean;
   usRelayActive?: boolean;
   serperConfigured?: boolean;
   providers: Record<AiProvider, boolean>;
   defaultProvider: AiProvider;
   defaultModels: Record<AiProvider, string>;
+}
+
+export class ApiGateError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'ApiGateError';
+    this.status = status;
+    this.code = code;
+  }
 }
 
 export interface DiscoveredModel {
@@ -54,11 +66,19 @@ async function callLlm(
   cfg: LlmConfig,
   systemPrompt: string,
   userPrompt: string,
-  temperature = 0.72
-): Promise<string> {
+  temperature = 0.72,
+  billing?: { phase: 'start' | 'continue'; pipelineToken?: string; wordCount?: number }
+): Promise<{ text: string; pipelineToken?: string }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (cfg.customApiKey && cfg.customApiKey.trim()) {
     headers['X-Custom-Api-Key'] = cfg.customApiKey.trim();
+  }
+  if (billing) {
+    headers['X-Billing-Phase'] = billing.phase;
+    if (billing.pipelineToken) headers['X-Pipeline-Token'] = billing.pipelineToken;
+    if (typeof billing.wordCount === 'number' && billing.wordCount > 0) {
+      headers['X-Word-Count'] = String(Math.round(billing.wordCount));
+    }
   }
 
   const res = await fetch('/api/llm', {
@@ -74,11 +94,11 @@ async function callLlm(
     }),
   });
 
-  const data = (await res.json()) as { text?: string; error?: string };
+  const data = (await res.json()) as { text?: string; error?: string; code?: string; pipelineToken?: string };
   if (!res.ok || !data.text) {
-    throw new Error(data.error || `Lỗi kết nối AI API (${res.status})`);
+    throw new ApiGateError(data.error || `Lỗi kết nối AI API (${res.status})`, res.status, data.code);
   }
-  return data.text.trim();
+  return { text: data.text.trim(), pipelineToken: data.pipelineToken };
 }
 
 function cleanMarkdownOutput(raw: string): string {
@@ -195,7 +215,12 @@ VĂN BẢN GỐC:
 ${sourceText}
 """`;
 
-  const factSheet = await callLlm(config, factSheetSystem, factSheetUser, 0.3);
+  const phase1Res = await callLlm(config, factSheetSystem, factSheetUser, 0.3, {
+    phase: 'start',
+    wordCount: beforeAudit.summary.totalWords,
+  });
+  const factSheet = phase1Res.text;
+  const pipelineToken = phase1Res.pipelineToken;
 
   // PHA 2: Viết mới cách ly hoàn toàn (Blind Rewrite từ Fact-Sheet — KHÔNG thấy sourceText!)
   onProgress({
@@ -234,7 +259,11 @@ Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các
 
 ${factSheet}`;
 
-  let draft = cleanMarkdownOutput(await callLlm(config, editorSystem, editorUser, 0.78));
+  const phase2Res = await callLlm(config, editorSystem, editorUser, 0.78, {
+    phase: 'continue',
+    pipelineToken,
+  });
+  let draft = cleanMarkdownOutput(phase2Res.text);
   let audit = analyzeText(draft, sourceText, keywords, customBanned);
   let passesUsed = 1;
 
@@ -267,7 +296,11 @@ ${draft}
 Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), không giải thích thêm.`;
 
     try {
-      const candidate = cleanMarkdownOutput(await callLlm(config, editorSystem, fixPrompt, 0.65));
+      const candRes = await callLlm(config, editorSystem, fixPrompt, 0.65, {
+        phase: 'continue',
+        pipelineToken,
+      });
+      const candidate = cleanMarkdownOutput(candRes.text);
       const candAudit = analyzeText(candidate, sourceText, keywords, customBanned);
       if (
         candAudit.humanScore > audit.humanScore ||
@@ -312,7 +345,11 @@ BẢN THẢO:
 ${draft}`;
 
     try {
-      const criticRes = await callLlm(config, criticSystem, criticInput, 0.3);
+      const criticCall = await callLlm(config, criticSystem, criticInput, 0.3, {
+        phase: 'continue',
+        pipelineToken,
+      });
+      const criticRes = criticCall.text;
       if (/APPROVED_ZERO_AI/i.test(criticRes)) {
         criticVerdict = 'APPROVED_ZERO_AI_EEAT (AI Critic)';
       } else {
@@ -333,7 +370,11 @@ ${draft}
 
 Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
 
-        const patched = cleanMarkdownOutput(await callLlm(config, editorSystem, surgeryPrompt, 0.6));
+        const patchCall = await callLlm(config, editorSystem, surgeryPrompt, 0.6, {
+          phase: 'continue',
+          pipelineToken,
+        });
+        const patched = cleanMarkdownOutput(patchCall.text);
         const patchedAudit = analyzeText(patched, sourceText, keywords, customBanned);
         if (
           patchedAudit.humanScore >= audit.humanScore &&

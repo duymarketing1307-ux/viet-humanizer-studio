@@ -1,4 +1,5 @@
 import { normTokens } from '../../src/engine/plagiarism';
+import { enforceServerQuota, type SaasEnv } from '../_lib/saas';
 
 const MAX_FETCH_CHARS = 34000;
 
@@ -138,7 +139,7 @@ export async function fetchCleanPage(
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
         'User-Agent':
-          'Mozilla/5.0 (compatible; VietHumanizerBot/4.2; +https://viet-humanizer-studio.pages.dev)',
+          'Mozilla/5.0 (compatible; VietHumanizerBot/6.0; +https://viethumanizer.io.vn)',
         Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
         'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.7',
       },
@@ -197,7 +198,18 @@ export async function fetchCleanPage(
   }
 }
 
-export const onRequestPost: PagesFunction = async ({ request }) => {
+export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) => {
+  const gate = await enforceServerQuota({
+    request,
+    env,
+    kind: 'fetch_url',
+    consume: false,
+    usingByok: false,
+  });
+  if (!gate.ok) {
+    return gate.response;
+  }
+
   let body: { url?: string; skipBoilerplate?: boolean };
   try {
     body = (await request.json()) as { url?: string; skipBoilerplate?: boolean };

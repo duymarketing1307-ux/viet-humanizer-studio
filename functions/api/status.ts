@@ -1,4 +1,5 @@
 interface Env {
+  DB?: D1Database;
   GEMINI_RELAY?: Fetcher;
   DEFAULT_PROVIDER?: string;
   GEMINI_API_KEY?: string;
@@ -25,7 +26,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
 
   return new Response(
     JSON.stringify({
-      version: '5.0.0',
+      version: '6.0.0',
+      saasAuthEnabled: Boolean(env.DB),
       serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
       usRelayActive: Boolean(env.GEMINI_RELAY),
       serperConfigured: Boolean(

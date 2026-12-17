@@ -5,24 +5,31 @@ import {
   Clock,
   Compass,
   Copy,
+  Crown,
   Download,
   FileDown,
   FileSearch,
   FileText,
   FileUp,
   Gauge,
+  Gift,
+  Lock,
+  LogIn,
   Printer,
   RefreshCw,
   ScanSearch,
   Settings,
+  Shield,
   ShieldCheck,
   Sparkles,
+  User,
   Wand2,
   X,
 } from 'lucide-react';
 import { analyzeText, tokenizeWords, type AuditReport } from './engine/analyzer';
 import { VOICE_PROFILES, type VoiceProfileId } from './engine/dictionaries';
 import {
+  ApiGateError,
   runHumanizerPipeline,
   type AiProvider,
   type DiscoveredModel,
@@ -31,6 +38,8 @@ import {
   type PipelineResult,
   type ServerStatus,
 } from './engine/humanizerClient';
+import { fetchCurrentUser, logoutAccount } from './engine/authClient';
+import { ADMIN_UNLIMITED_LIMITS, PLAN_CATALOG, type AuthUserProfile, type PlanLimits } from './engine/plans';
 import { exportReportToDocx, exportScorecardPdf, importDocumentFile } from './engine/docFiles';
 import {
   clearArticleHistory,
@@ -42,6 +51,7 @@ import {
   loadBrandVoices,
   pushArticleHistory,
   saveAutosaveDraft,
+  saveBrandVoices,
   upsertBrandVoice,
   type ArticleHistoryItem,
   type BrandVoiceProfile,
@@ -52,6 +62,9 @@ import PlagiarismChecker from './components/PlagiarismChecker';
 import BrandVoiceModal from './components/BrandVoiceModal';
 import HistoryModal from './components/HistoryModal';
 import SerpOutlineStudio from './components/SerpOutlineStudio';
+import AuthModal from './components/AuthModal';
+import PricingModal from './components/PricingModal';
+import AccountModal from './components/AccountModal';
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
@@ -131,9 +144,46 @@ export default function App() {
   const [historyItems, setHistoryItems] = useState<ArticleHistoryItem[]>(() => loadArticleHistory());
   const [showBrandModal, setShowBrandModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AuthUserProfile | null>(null);
+  const [saasAuthEnabled, setSaasAuthEnabled] = useState<boolean>(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('register');
+  const [authReason, setAuthReason] = useState<string | null>(null);
+  const [showPricingModal, setShowPricingModal] = useState(false);
+  const [pricingReason, setPricingReason] = useState<string | null>(null);
+  const [showAccountModal, setShowAccountModal] = useState(false);
   const [isImportingDoc, setIsImportingDoc] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const fileUploadRef = useRef<HTMLInputElement | null>(null);
+
+  const effectiveLimits: PlanLimits = useMemo(() => {
+    if (!saasAuthEnabled) return ADMIN_UNLIMITED_LIMITS;
+    if (currentUser) return currentUser.limits;
+    return PLAN_CATALOG.free.limits;
+  }, [saasAuthEnabled, currentUser]);
+
+  const openAuthGate = (mode: 'login' | 'register' = 'register', reason?: string) => {
+    setAuthInitialMode(mode);
+    setAuthReason(reason || null);
+    setShowPricingModal(false);
+    setShowAuthModal(true);
+  };
+
+  const openUpgradeGate = (reason?: string) => {
+    setPricingReason(reason || null);
+    setShowAuthModal(false);
+    setShowPricingModal(true);
+  };
+
+  const refreshCurrentUser = async () => {
+    try {
+      const me = await fetchCurrentUser();
+      if (typeof me.saasAuthEnabled === 'boolean') setSaasAuthEnabled(me.saasAuthEnabled);
+      setCurrentUser(me.user || null);
+    } catch {
+      // ignore offline
+    }
+  };
 
   const activeBrandVoice = useMemo(
     () => brandVoices.find((b) => b.id === activeBrandId) || null,
@@ -200,11 +250,13 @@ export default function App() {
   };
 
   useEffect(() => {
+    void refreshCurrentUser();
     fetch('/api/status')
       .then((r) => (r.ok ? (r.json() as Promise<ServerStatus>) : null))
       .then((data) => {
         if (!data) return;
         setServerStatus(data);
+        if (typeof data.saasAuthEnabled === 'boolean') setSaasAuthEnabled(data.saasAuthEnabled);
         if (data.providers.gemini || settings.customApiKey.trim()) {
           void fetchLiveGeminiModels(settings.customApiKey, true);
         }
@@ -291,6 +343,13 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (/\.(docx|pdf)$/i.test(file.name) && saasAuthEnabled && !effectiveLimits.allowUploadDocxPdf) {
+      const msg =
+        'Tải lên tệp Word (.docx) & PDF mở từ gói Dùng thử Pro 7 ngày (0đ) / Pro / Premium. Gói Free hỗ trợ .txt/.md.';
+      if (!currentUser) openAuthGate('register', msg);
+      else openUpgradeGate(msg);
+      return;
+    }
     setErrorMsg(null);
     setIsImportingDoc(true);
     try {
@@ -316,24 +375,34 @@ export default function App() {
       return;
     }
     const voiceObj = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
-    const next = pushArticleHistory({
-      title: deriveArticleTitle(target),
-      voiceLabel: activeBrandVoice ? `${activeBrandVoice.name} (Brand)` : voiceObj.name,
-      keywords: keywordsList,
-      sourceText,
-      finalText: editedOutput,
-      factSheet: result?.factSheet || '',
-      beforeScore: activeBefore?.humanScore,
-      afterScore: activeAudit?.humanScore,
-      falseFlagPct: activeAudit?.falseFlagRiskPct,
-      plagiarismPct: lastPlagiarismReport?.overallPlagiarismPct,
-      wordCount: tokenizeWords(target).length,
-    });
+    const next = pushArticleHistory(
+      {
+        title: deriveArticleTitle(target),
+        voiceLabel: activeBrandVoice ? `${activeBrandVoice.name} (Brand)` : voiceObj.name,
+        keywords: keywordsList,
+        sourceText,
+        finalText: editedOutput,
+        factSheet: result?.factSheet || '',
+        beforeScore: activeBefore?.humanScore,
+        afterScore: activeAudit?.humanScore,
+        falseFlagPct: activeAudit?.falseFlagRiskPct,
+        plagiarismPct: lastPlagiarismReport?.overallPlagiarismPct,
+        wordCount: tokenizeWords(target).length,
+      },
+      effectiveLimits.maxHistoryItems
+    );
     setHistoryItems(next);
     showToast('Đã lưu bài viết vào Lịch sử!');
   };
 
   const handleExportDocxReport = async () => {
+    if (saasAuthEnabled && !effectiveLimits.allowExportDocxPdf) {
+      const msg =
+        'Xuất báo cáo Word (.docx) kèm Scorecard 5 trục duyệt bài dành cho gói Dùng thử Pro 7 ngày (0đ) / Pro / Premium.';
+      if (!currentUser) openAuthGate('register', msg);
+      else openUpgradeGate(msg);
+      return;
+    }
     const article = editedOutput.trim() || sourceText.trim();
     if (!article || !activeAudit) {
       setErrorMsg('Cần có nội dung và điểm kiểm định 5 trục trước khi xuất file Word (.docx).');
@@ -362,6 +431,13 @@ export default function App() {
   };
 
   const handleExportPdfScorecard = () => {
+    if (saasAuthEnabled && !effectiveLimits.allowExportDocxPdf) {
+      const msg =
+        'Xuất báo cáo PDF Scorecard bàn giao sếp/khách hàng dành cho gói Dùng thử Pro 7 ngày (0đ) / Pro / Premium.';
+      if (!currentUser) openAuthGate('register', msg);
+      else openUpgradeGate(msg);
+      return;
+    }
     const article = editedOutput.trim() || sourceText.trim();
     if (!article || !activeAudit) {
       setErrorMsg('Cần có nội dung và điểm kiểm định 5 trục trước khi xuất PDF Scorecard.');
@@ -391,6 +467,13 @@ export default function App() {
       setErrorMsg('Nội dung đầu vào quá ngắn (cần tối thiểu ~15 từ).');
       return;
     }
+    if (saasAuthEnabled && !currentUser && !settings.customApiKey.trim()) {
+      openAuthGate(
+        'register',
+        'Đăng ký miễn phí trong 15 giây (tặng ngay gói Dùng thử Pro 7 ngày 0đ với 15 lượt Humanize) để bắt đầu viết lại bài 0% AI!'
+      );
+      return;
+    }
     setErrorMsg(null);
     setIsRunning(true);
     setManualAudit(null);
@@ -413,24 +496,32 @@ export default function App() {
       setResult(res);
       setEditedOutput(res.finalText);
       const voiceObj = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
-      const nextHistory = pushArticleHistory({
-        title: deriveArticleTitle(res.finalText),
-        voiceLabel: activeBrandVoice ? `${activeBrandVoice.name} (Brand)` : voiceObj.name,
-        keywords: keywordsList,
-        sourceText,
-        finalText: res.finalText,
-        factSheet: res.factSheet,
-        beforeScore: res.beforeAudit.humanScore,
-        afterScore: res.afterAudit.humanScore,
-        falseFlagPct: res.afterAudit.falseFlagRiskPct,
-        wordCount: res.afterAudit.summary.totalWords,
-      });
+      const nextHistory = pushArticleHistory(
+        {
+          title: deriveArticleTitle(res.finalText),
+          voiceLabel: activeBrandVoice ? `${activeBrandVoice.name} (Brand)` : voiceObj.name,
+          keywords: keywordsList,
+          sourceText,
+          finalText: res.finalText,
+          factSheet: res.factSheet,
+          beforeScore: res.beforeAudit.humanScore,
+          afterScore: res.afterAudit.humanScore,
+          falseFlagPct: res.afterAudit.falseFlagRiskPct,
+          wordCount: res.afterAudit.summary.totalWords,
+        },
+        effectiveLimits.maxHistoryItems
+      );
       setHistoryItems(nextHistory);
+      void refreshCurrentUser();
       showToast(`Hoàn tất! Điểm tự nhiên ${res.afterAudit.humanScore}/100 · Báo oan ${res.afterAudit.falseFlagRiskPct}%`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi xử lý bài viết.';
       setErrorMsg(msg);
-      if (/401|403|429|chưa cấu hình|api key/i.test(msg)) {
+      if (err instanceof ApiGateError && err.code === 'AUTH_REQUIRED') {
+        openAuthGate('register', msg);
+      } else if (err instanceof ApiGateError && (err.code === 'QUOTA_EXCEEDED' || err.code === 'UPGRADE_REQUIRED')) {
+        openUpgradeGate(msg);
+      } else if (/chưa cấu hình|api key/i.test(msg)) {
         setShowSettings(true);
       }
     } finally {
@@ -471,7 +562,7 @@ export default function App() {
           <img src="/favicon.svg" alt="Viet Humanizer Studio" />
           <div>
             <div className="brand-title">
-              Viet Humanizer Studio <span className="ver-pill">v5.0 · 0% AI · E-E-A-T · Đạo Văn · SERP</span>
+              Viet Humanizer Studio <span className="ver-pill">v6.0 · 0% AI · E-E-A-T · Đạo Văn · SERP</span>
             </div>
             <div className="brand-sub">
               Khử AI 5 trục · Brand Voice · Check Đạo Văn DeepSearch™ · Phân tích Đối thủ Top Google &amp; Query Fan-Out
@@ -494,6 +585,13 @@ export default function App() {
                   ? 'Đang kiểm tra kết nối...'
                   : 'Chưa cấu hình API Key'}
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => openUpgradeGate()}
+          >
+            <Crown size={14} color="#5b46f6" /> Bảng giá
+          </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowHistoryModal(true)}>
             <Clock size={14} /> Lịch sử ({historyItems.length})
           </button>
@@ -507,6 +605,31 @@ export default function App() {
           <button ref={settingsBtnRef} className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
             <Settings size={15} /> Cài đặt AI
           </button>
+          {currentUser ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm user-nav-btn"
+              onClick={() => setShowAccountModal(true)}
+            >
+              {currentUser.role === 'admin' ? <Shield size={14} color="#5b46f6" /> : <User size={14} />}
+              <span className={`plan-mini-pill plan-pill-${currentUser.role === 'admin' ? 'admin' : currentUser.plan}`}>
+                {currentUser.role === 'admin'
+                  ? 'ADMIN'
+                  : currentUser.plan === 'trial'
+                    ? `TRIAL ${currentUser.daysLeft ?? 7}N`
+                    : currentUser.plan.toUpperCase()}
+              </span>
+              <span>{currentUser.fullName.slice(0, 16)}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => openAuthGate('register')}
+            >
+              <LogIn size={14} /> Đăng nhập / Dùng thử 7 ngày
+            </button>
+          )}
         </div>
       </header>
 
@@ -564,6 +687,83 @@ export default function App() {
             <Compass size={15} /> Đối thủ Top Google &amp; Query Fan-Out
           </button>
         </div>
+
+        {saasAuthEnabled && (
+          <div className="saas-user-strip">
+            {currentUser ? (
+              <>
+                <span>
+                  {currentUser.role === 'admin' ? (
+                    <>
+                      <strong>Chế độ Quản trị viên (Admin):</strong> Không giới hạn lượt API · Tháng{' '}
+                      {currentUser.usage.monthKey} đã chạy {currentUser.usage.humanizeRuns} Humanize /{' '}
+                      {currentUser.usage.plagiarismWebRuns} Đạo văn Web / {currentUser.usage.serpRuns} SERP.
+                    </>
+                  ) : currentUser.plan === 'trial' ? (
+                    <>
+                      <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                      <strong>Đang dùng thử Pro 7 ngày (còn {currentUser.daysLeft} ngày):</strong> Humanize{' '}
+                      <strong>
+                        {currentUser.usage.humanizeRuns}/{currentUser.limits.humanizeRunsPerMonth}
+                      </strong>{' '}
+                      · Đạo văn Web{' '}
+                      <strong>
+                        {currentUser.usage.plagiarismWebRuns}/{currentUser.limits.plagiarismWebRunsPerMonth}
+                      </strong>{' '}
+                      · SERP{' '}
+                      <strong>
+                        {currentUser.usage.serpRuns}/{currentUser.limits.serpRunsPerMonth}
+                      </strong>
+                    </>
+                  ) : (
+                    <>
+                      Gói <strong>{currentUser.planLabel}</strong>
+                      {currentUser.daysLeft !== null ? ` (còn ${currentUser.daysLeft} ngày)` : ''}: Humanize{' '}
+                      <strong>
+                        {currentUser.usage.humanizeRuns}/{currentUser.limits.humanizeRunsPerMonth}
+                      </strong>{' '}
+                      · Đạo văn Web{' '}
+                      <strong>
+                        {currentUser.usage.plagiarismWebRuns}/{currentUser.limits.plagiarismWebRunsPerMonth}
+                      </strong>{' '}
+                      · SERP{' '}
+                      <strong>
+                        {currentUser.usage.serpRuns}/{currentUser.limits.serpRunsPerMonth}
+                      </strong>
+                    </>
+                  )}
+                </span>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
+                    {currentUser.role === 'admin' ? 'Mở bảng Quản trị' : 'Chi tiết hạn mức'}
+                  </button>
+                  {currentUser.role !== 'admin' && currentUser.plan !== 'premium' && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
+                      <Crown size={13} /> Nâng cấp Pro
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <span>
+                  <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                  <strong>Miễn phí chấm 5 trục AI &amp; E-E-A-T cục bộ không giới hạn.</strong> Tạo tài khoản 15 giây để
+                  nhận ngay <strong>7 ngày Dùng thử Pro (0đ)</strong> — mở khóa Humanize AI, Check Đạo Văn Google &amp;
+                  SERP!
+                </span>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
+                    Nhận 7 ngày Pro 0đ
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => openUpgradeGate()}>
+                    Xem bảng giá
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <div style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'plagiarism'}>
@@ -572,6 +772,11 @@ export default function App() {
           seedVersion={plagiarismSeedKey}
           customGeminiKey={settings.customApiKey}
           serperApiKey={settings.serperApiKey || ''}
+          user={currentUser}
+          saasAuthEnabled={saasAuthEnabled}
+          onRequireAuth={(reason) => openAuthGate('register', reason)}
+          onRequireUpgrade={(reason) => openUpgradeGate(reason)}
+          onQuotaUsed={() => void refreshCurrentUser()}
           onReportReady={setLastPlagiarismReport}
           onSendToHumanizer={(txt) => {
             setSourceText(txt);
@@ -591,6 +796,11 @@ export default function App() {
           customGeminiKey={settings.customApiKey}
           serperApiKey={settings.serperApiKey || ''}
           serperConfiguredOnServer={Boolean(serverStatus?.serperConfigured)}
+          user={currentUser}
+          saasAuthEnabled={saasAuthEnabled}
+          onRequireAuth={(reason) => openAuthGate('register', reason)}
+          onRequireUpgrade={(reason) => openUpgradeGate(reason)}
+          onQuotaUsed={() => void refreshCurrentUser()}
           onSendOutlineToHumanizer={(outlineMd, kw) => {
             setSourceText(outlineMd);
             setKeywordsInput(kw);
@@ -700,7 +910,8 @@ export default function App() {
                 disabled={isImportingDoc}
                 onClick={() => fileUploadRef.current?.click()}
               >
-                <FileUp size={14} /> {isImportingDoc ? 'Đang đọc tệp...' : 'Tải .docx / .pdf'}
+                {!saasAuthEnabled || effectiveLimits.allowUploadDocxPdf ? <FileUp size={14} /> : <Lock size={13} />}{' '}
+                {isImportingDoc ? 'Đang đọc tệp...' : 'Tải .docx / .pdf'}
               </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
                 <Sparkles size={14} /> Dùng bài mẫu BĐS
@@ -901,10 +1112,12 @@ export default function App() {
                     disabled={isExportingDocx}
                     onClick={() => void handleExportDocxReport()}
                   >
-                    <FileDown size={14} /> {isExportingDocx ? 'Đang tạo .docx...' : 'Xuất Word (.docx)'}
+                    {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <FileDown size={14} /> : <Lock size={13} />}{' '}
+                    {isExportingDocx ? 'Đang tạo .docx...' : 'Xuất Word (.docx)'}
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportPdfScorecard}>
-                    <Printer size={14} /> Xuất PDF Scorecard
+                    {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <Printer size={14} /> : <Lock size={13} />}{' '}
+                    Xuất PDF Scorecard
                   </button>
                   <button
                     type="button"
@@ -934,10 +1147,12 @@ export default function App() {
                 disabled={isExportingDocx}
                 onClick={() => void handleExportDocxReport()}
               >
-                <Download size={14} /> {isExportingDocx ? 'Đang xuất .docx...' : 'Xuất Word (.docx) + Scorecard'}
+                {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <Download size={14} /> : <Lock size={13} />}{' '}
+                {isExportingDocx ? 'Đang xuất .docx...' : 'Xuất Word (.docx) + Scorecard'}
               </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportPdfScorecard}>
-                <Printer size={14} /> Xuất PDF Scorecard
+                {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <Printer size={14} /> : <Lock size={13} />}{' '}
+                Xuất PDF Scorecard
               </button>
             </div>
           )}
@@ -1222,6 +1437,8 @@ export default function App() {
         <BrandVoiceModal
           profiles={brandVoices}
           activeBrandId={activeBrandId}
+          maxBrandVoices={effectiveLimits.maxBrandVoices}
+          allowBrandExport={effectiveLimits.allowBrandExport}
           onSelectBrand={(id) => {
             setActiveBrandId(id);
             showToast(id ? 'Đã áp dụng Giọng văn thương hiệu riêng!' : 'Đã chuyển về 4 giọng văn mặc định.');
@@ -1231,13 +1448,71 @@ export default function App() {
             setBrandVoices(next);
             showToast(`Đã lưu Brand Voice "${prof.name}" (${prof.bannedPhrases.length} từ cấm công ty)!`);
           }}
+          onImportProfiles={(imported) => {
+            const merged = [...imported, ...brandVoices].slice(0, effectiveLimits.maxBrandVoices);
+            saveBrandVoices(merged);
+            setBrandVoices(merged);
+            if (imported[0]) setActiveBrandId(imported[0].id);
+            showToast(`Đã nhập ${imported.length} Brand Voice từ tệp JSON!`);
+          }}
           onDeleteProfile={(id) => {
             const next = deleteBrandVoice(id);
             setBrandVoices(next);
             if (activeBrandId === id) setActiveBrandId('');
             showToast('Đã xóa Brand Voice.');
           }}
+          onRequestUpgrade={(reason) => {
+            setShowBrandModal(false);
+            if (saasAuthEnabled && !currentUser) openAuthGate('register', reason);
+            else openUpgradeGate(reason);
+          }}
           onClose={() => setShowBrandModal(false)}
+        />
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          initialMode={authInitialMode}
+          reason={authReason}
+          onSuccess={(u, msg) => {
+            setCurrentUser(u);
+            setShowAuthModal(false);
+            setAuthReason(null);
+            if (msg) showToast(msg);
+          }}
+          onClose={() => {
+            setShowAuthModal(false);
+            setAuthReason(null);
+          }}
+        />
+      )}
+
+      {showPricingModal && (
+        <PricingModal
+          user={currentUser}
+          reason={pricingReason}
+          onOpenAuth={(mode, reason) => openAuthGate(mode, reason)}
+          onToast={showToast}
+          onClose={() => {
+            setShowPricingModal(false);
+            setPricingReason(null);
+          }}
+        />
+      )}
+
+      {showAccountModal && currentUser && (
+        <AccountModal
+          user={currentUser}
+          onRefreshUser={refreshCurrentUser}
+          onOpenPricing={() => openUpgradeGate()}
+          onLogout={async () => {
+            await logoutAccount();
+            setCurrentUser(null);
+            setShowAccountModal(false);
+            showToast('Đã đăng xuất khỏi tài khoản.');
+          }}
+          onToast={showToast}
+          onClose={() => setShowAccountModal(false)}
         />
       )}
 

@@ -1,14 +1,16 @@
 import {
   extractDomain,
   isUrlExcluded,
+  normTokens,
   runPlagiarismComparison,
   selectSearchFingerprintSentences,
   type CandidateSourceDoc,
   type PlagiarismSensitivity,
 } from '../../src/engine/plagiarism';
+import { enforceServerQuota, getAuthenticatedUser, type SaasEnv } from '../_lib/saas';
 import { fetchCleanPage, isSafePublicUrl } from './fetch-url';
 
-interface Env {
+interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
   GEMINI_API_KEY?: string;
   SERPER_API_KEY?: string;
@@ -298,7 +300,7 @@ async function searchViaWikipedia(
     try {
       const searchUrl = `https://${wikiHost}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=3&format=json`;
       const sRes = await fetch(searchUrl, {
-        headers: { 'User-Agent': 'VietHumanizerBot/4.2 (https://viet-humanizer-studio.pages.dev)' },
+        headers: { 'User-Agent': 'VietHumanizerBot/6.0 (https://viethumanizer.io.vn)' },
         signal: AbortSignal.timeout(4500),
       });
       if (!sRes.ok) return;
@@ -312,7 +314,7 @@ async function searchViaWikipedia(
 
         const extUrl = `https://${wikiHost}/w/api.php?action=query&prop=extracts|info&inprop=url&explaintext=1&exchars=12000&pageids=${hit.pageid}&format=json`;
         const eRes = await fetch(extUrl, {
-          headers: { 'User-Agent': 'VietHumanizerBot/4.2 (https://viet-humanizer-studio.pages.dev)' },
+          headers: { 'User-Agent': 'VietHumanizerBot/6.0 (https://viethumanizer.io.vn)' },
           signal: AbortSignal.timeout(4500),
         });
         if (!eRes.ok) continue;
@@ -377,6 +379,34 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const serperKey = customSerperKey || (env.SERPER_API_KEY || env.Serper || env.SERPER || '').trim();
   const customGeminiKey = (request.headers.get('X-Custom-Api-Key') || '').trim();
   const geminiKey = customGeminiKey || (env.GEMINI_API_KEY || '').trim();
+
+  // SaaS Auth & Quota Metering (BYOK with personal Serper key bypasses server quota)
+  const usingByok = Boolean(customSerperKey || (!serperKey && customGeminiKey));
+  if (!usingByok && env.DB && excludeUrls.length > 0) {
+    const curUser = await getAuthenticatedUser(request, env);
+    if (curUser && curUser.role !== 'admin' && !curUser.limits.allowExcludeUrls) {
+      return jsonResponse(
+        {
+          error:
+            'Tính năng Loại trừ URL (Exclude URLs) chỉ mở từ gói Dùng thử Pro / Pro / Premium. Nâng cấp gói Pro để sử dụng!',
+          code: 'UPGRADE_REQUIRED',
+        },
+        403
+      );
+    }
+  }
+  const wordCount = normTokens(text).length;
+  const gate = await enforceServerQuota({
+    request,
+    env,
+    kind: 'plagiarism_web',
+    wordCount,
+    consume: true,
+    usingByok,
+  });
+  if (!gate.ok) {
+    return gate.response;
+  }
 
   const discoveredRaw: DiscoveredCandidate[] = [];
   const activeEngines: string[] = [];
