@@ -8,6 +8,8 @@ interface Env {
   OPENROUTER_API_KEY?: string;
   OPENROUTER_MODEL?: string;
   SERPER_API_KEY?: string;
+  Serper?: string;
+  SERPER?: string;
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
@@ -23,10 +25,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
 
   return new Response(
     JSON.stringify({
-      version: '4.2.0',
+      version: '5.0.0',
       serverKeyConfigured: providers.gemini || providers.openai || providers.openrouter,
       usRelayActive: Boolean(env.GEMINI_RELAY),
-      serperConfigured: Boolean(env.SERPER_API_KEY && env.SERPER_API_KEY.trim().length > 10),
+      serperConfigured: Boolean(
+        (env.SERPER_API_KEY && env.SERPER_API_KEY.trim().length > 10) ||
+          (env.Serper && env.Serper.trim().length > 10) ||
+          (env.SERPER && env.SERPER.trim().length > 10)
+      ),
       providers,
       defaultProvider,
       defaultModels: {

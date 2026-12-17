@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  BookmarkCheck,
   CheckCircle2,
+  Clock,
+  Compass,
   Copy,
+  Download,
+  FileDown,
   FileSearch,
   FileText,
+  FileUp,
   Gauge,
+  Printer,
   RefreshCw,
   ScanSearch,
   Settings,
@@ -24,8 +31,27 @@ import {
   type PipelineResult,
   type ServerStatus,
 } from './engine/humanizerClient';
+import { exportReportToDocx, exportScorecardPdf, importDocumentFile } from './engine/docFiles';
+import {
+  clearArticleHistory,
+  deleteBrandVoice,
+  deleteHistoryItem,
+  deriveArticleTitle,
+  loadArticleHistory,
+  loadAutosaveDraft,
+  loadBrandVoices,
+  pushArticleHistory,
+  saveAutosaveDraft,
+  upsertBrandVoice,
+  type ArticleHistoryItem,
+  type BrandVoiceProfile,
+} from './engine/studioStorage';
+import type { PlagiarismReport } from './engine/plagiarism';
 import { SAMPLE_DEMO_TEXT } from './data/sampleText';
 import PlagiarismChecker from './components/PlagiarismChecker';
+import BrandVoiceModal from './components/BrandVoiceModal';
+import HistoryModal from './components/HistoryModal';
+import SerpOutlineStudio from './components/SerpOutlineStudio';
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
@@ -57,17 +83,25 @@ function loadSettings(): SavedSettings {
   }
 }
 
+type MainTabId = 'humanizer' | 'plagiarism' | 'serp';
+
+function parseTabFromHash(): MainTabId {
+  if (typeof window === 'undefined') return 'humanizer';
+  if (window.location.hash === '#plagiarism') return 'plagiarism';
+  if (window.location.hash === '#serp') return 'serp';
+  return 'humanizer';
+}
+
 export default function App() {
-  const [activeAppTab, setActiveAppTab] = useState<'humanizer' | 'plagiarism'>(() =>
-    typeof window !== 'undefined' && window.location.hash === '#plagiarism' ? 'plagiarism' : 'humanizer'
-  );
+  const [activeAppTab, setActiveAppTab] = useState<MainTabId>(parseTabFromHash);
   const [plagiarismSeedText, setPlagiarismSeedText] = useState<string>('');
   const [plagiarismSeedKey, setPlagiarismSeedKey] = useState<number>(0);
+  const [lastPlagiarismReport, setLastPlagiarismReport] = useState<PlagiarismReport | null>(null);
 
-  const switchAppTab = (next: 'humanizer' | 'plagiarism') => {
+  const switchAppTab = (next: MainTabId) => {
     setActiveAppTab(next);
     if (typeof window !== 'undefined') {
-      const targetHash = next === 'plagiarism' ? '#plagiarism' : '#humanizer';
+      const targetHash = next === 'plagiarism' ? '#plagiarism' : next === 'serp' ? '#serp' : '#humanizer';
       if (window.location.hash !== targetHash) {
         window.history.pushState({ tab: next }, '', targetHash);
       }
@@ -76,7 +110,7 @@ export default function App() {
 
   useEffect(() => {
     const syncFromUrl = () => {
-      setActiveAppTab(window.location.hash === '#plagiarism' ? 'plagiarism' : 'humanizer');
+      setActiveAppTab(parseTabFromHash());
     };
     window.addEventListener('hashchange', syncFromUrl);
     window.addEventListener('popstate', syncFromUrl);
@@ -86,9 +120,37 @@ export default function App() {
     };
   }, []);
 
-  const [sourceText, setSourceText] = useState<string>('');
-  const [keywordsInput, setKeywordsInput] = useState<string>('');
-  const [voiceId, setVoiceId] = useState<VoiceProfileId>('bds-thuc-dia');
+  const initialAutosave = useMemo(() => loadAutosaveDraft(), []);
+  const [sourceText, setSourceText] = useState<string>(initialAutosave?.sourceText || '');
+  const [keywordsInput, setKeywordsInput] = useState<string>(initialAutosave?.keywordsInput || '');
+  const [voiceId, setVoiceId] = useState<VoiceProfileId>(
+    (initialAutosave?.voiceId as VoiceProfileId) || 'bds-thuc-dia'
+  );
+  const [brandVoices, setBrandVoices] = useState<BrandVoiceProfile[]>(() => loadBrandVoices());
+  const [activeBrandId, setActiveBrandId] = useState<string>(initialAutosave?.brandVoiceId || '');
+  const [historyItems, setHistoryItems] = useState<ArticleHistoryItem[]>(() => loadArticleHistory());
+  const [showBrandModal, setShowBrandModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [isImportingDoc, setIsImportingDoc] = useState(false);
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const fileUploadRef = useRef<HTMLInputElement | null>(null);
+
+  const activeBrandVoice = useMemo(
+    () => brandVoices.find((b) => b.id === activeBrandId) || null,
+    [brandVoices, activeBrandId]
+  );
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      saveAutosaveDraft({
+        sourceText,
+        keywordsInput,
+        voiceId,
+        brandVoiceId: activeBrandId,
+      });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [sourceText, keywordsInput, voiceId, activeBrandId]);
 
   const [settings, setSettings] = useState<SavedSettings>(loadSettings);
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
@@ -171,9 +233,13 @@ export default function App() {
   );
 
   const sourceWordCount = useMemo(() => tokenizeWords(sourceText).length, [sourceText]);
+  const activeBannedPhrases = useMemo(
+    () => activeBrandVoice?.bannedPhrases || [],
+    [activeBrandVoice]
+  );
   const liveSourceAudit = useMemo(
-    () => (sourceWordCount >= 10 ? analyzeText(sourceText, undefined, keywordsList) : null),
-    [sourceText, sourceWordCount, keywordsList]
+    () => (sourceWordCount >= 10 ? analyzeText(sourceText, undefined, keywordsList, activeBannedPhrases) : null),
+    [sourceText, sourceWordCount, keywordsList, activeBannedPhrases]
   );
 
   const activeAudit = manualAudit || result?.afterAudit || liveSourceAudit;
@@ -214,10 +280,109 @@ export default function App() {
       return;
     }
     setErrorMsg(null);
-    const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList);
+    const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList, activeBannedPhrases);
     setManualAudit(report);
     showToast(
       `Đã chấm xong 5 trục: ${report.humanScore}/100 · E-E-A-T ${report.axes.googleEeatTrust} · Báo oan ${report.falseFlagRiskPct}%`
+    );
+  };
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg(null);
+    setIsImportingDoc(true);
+    try {
+      const parsed = await importDocumentFile(file);
+      setSourceText(parsed.text);
+      setResult(null);
+      setManualAudit(null);
+      setEditedOutput('');
+      const wc = tokenizeWords(parsed.text).length;
+      const pageNote = parsed.pages ? ` · ${parsed.pages} trang` : '';
+      showToast(`Đã nhập tệp ${parsed.fileName} (${wc} từ${pageNote})!`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
+    } finally {
+      setIsImportingDoc(false);
+    }
+  };
+
+  const handleSaveManualHistory = () => {
+    const target = editedOutput.trim() || sourceText.trim();
+    if (!target) {
+      setErrorMsg('Chưa có nội dung để lưu vào lịch sử.');
+      return;
+    }
+    const voiceObj = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
+    const next = pushArticleHistory({
+      title: deriveArticleTitle(target),
+      voiceLabel: activeBrandVoice ? `${activeBrandVoice.name} (Brand)` : voiceObj.name,
+      keywords: keywordsList,
+      sourceText,
+      finalText: editedOutput,
+      factSheet: result?.factSheet || '',
+      beforeScore: activeBefore?.humanScore,
+      afterScore: activeAudit?.humanScore,
+      falseFlagPct: activeAudit?.falseFlagRiskPct,
+      plagiarismPct: lastPlagiarismReport?.overallPlagiarismPct,
+      wordCount: tokenizeWords(target).length,
+    });
+    setHistoryItems(next);
+    showToast('Đã lưu bài viết vào Lịch sử!');
+  };
+
+  const handleExportDocxReport = async () => {
+    const article = editedOutput.trim() || sourceText.trim();
+    if (!article || !activeAudit) {
+      setErrorMsg('Cần có nội dung và điểm kiểm định 5 trục trước khi xuất file Word (.docx).');
+      return;
+    }
+    setIsExportingDocx(true);
+    try {
+      const voiceObj = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
+      const fname = await exportReportToDocx({
+        title: deriveArticleTitle(article),
+        articleText: article,
+        voiceName: activeBrandVoice ? `${activeBrandVoice.name} (Brand Voice)` : voiceObj.name,
+        keywords: keywordsList,
+        beforeAudit: activeBefore,
+        afterAudit: activeAudit,
+        factSheet: result?.factSheet,
+        criticVerdict: result?.criticVerdict,
+        plagiarismReport: lastPlagiarismReport,
+      });
+      showToast(`Đã xuất file Word báo cáo: ${fname}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể xuất file .docx lúc này.');
+    } finally {
+      setIsExportingDocx(false);
+    }
+  };
+
+  const handleExportPdfScorecard = () => {
+    const article = editedOutput.trim() || sourceText.trim();
+    if (!article || !activeAudit) {
+      setErrorMsg('Cần có nội dung và điểm kiểm định 5 trục trước khi xuất PDF Scorecard.');
+      return;
+    }
+    const voiceObj = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
+    const res = exportScorecardPdf({
+      title: deriveArticleTitle(article),
+      articleText: article,
+      voiceName: activeBrandVoice ? `${activeBrandVoice.name} (Brand Voice)` : voiceObj.name,
+      keywords: keywordsList,
+      beforeAudit: activeBefore,
+      afterAudit: activeAudit,
+      factSheet: result?.factSheet,
+      criticVerdict: result?.criticVerdict,
+      plagiarismReport: lastPlagiarismReport,
+    });
+    showToast(
+      res.openedPrint
+        ? 'Đã mở cửa sổ in PDF Scorecard — chọn "Save as PDF" để lưu gửi duyệt!'
+        : `Đã tải Scorecard HTML (${res.fileName}) — mở bằng trình duyệt rồi bấm Ctrl+P để lưu PDF.`
     );
   };
 
@@ -235,6 +400,7 @@ export default function App() {
       const res = await runHumanizerPipeline({
         sourceText,
         voiceId,
+        brandVoice: activeBrandVoice,
         keywords: keywordsList,
         config: {
           provider: settings.provider,
@@ -246,6 +412,20 @@ export default function App() {
       });
       setResult(res);
       setEditedOutput(res.finalText);
+      const voiceObj = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
+      const nextHistory = pushArticleHistory({
+        title: deriveArticleTitle(res.finalText),
+        voiceLabel: activeBrandVoice ? `${activeBrandVoice.name} (Brand)` : voiceObj.name,
+        keywords: keywordsList,
+        sourceText,
+        finalText: res.finalText,
+        factSheet: res.factSheet,
+        beforeScore: res.beforeAudit.humanScore,
+        afterScore: res.afterAudit.humanScore,
+        falseFlagPct: res.afterAudit.falseFlagRiskPct,
+        wordCount: res.afterAudit.summary.totalWords,
+      });
+      setHistoryItems(nextHistory);
       showToast(`Hoàn tất! Điểm tự nhiên ${res.afterAudit.humanScore}/100 · Báo oan ${res.afterAudit.falseFlagRiskPct}%`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi xử lý bài viết.';
@@ -291,16 +471,16 @@ export default function App() {
           <img src="/favicon.svg" alt="Viet Humanizer Studio" />
           <div>
             <div className="brand-title">
-              Viet Humanizer Studio <span className="ver-pill">v4.2 · 0% AI · E-E-A-T · Đạo Văn</span>
+              Viet Humanizer Studio <span className="ver-pill">v5.0 · 0% AI · E-E-A-T · Đạo Văn · SERP</span>
             </div>
             <div className="brand-sub">
-              Khử mùi AI 5 trục chuẩn Google E-E-A-T + Kiểm tra Đạo văn DeepSearch™ &amp; ColorGrade™
+              Khử AI 5 trục · Brand Voice · Check Đạo Văn DeepSearch™ · Phân tích Đối thủ Top Google &amp; Query Fan-Out
             </div>
           </div>
         </div>
 
         <div className="topbar-actions">
-          <div className="status-chip" title="Trạng thái kết nối AI API & định tuyến vùng Mỹ">
+          <div className="status-chip" title="Trạng thái kết nối AI API & Google Search">
             <span
               className={`status-dot ${
                 hasValidKeyReady ? 'dot-green' : statusLoading ? 'dot-slate' : 'dot-amber'
@@ -309,34 +489,50 @@ export default function App() {
             {settings.customApiKey.trim()
               ? `Key cá nhân · ${settings.model}`
               : serverStatus?.serverKeyConfigured
-                ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model}`
+                ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model}${serverStatus.serperConfigured ? ' · Google SERP ✓' : ''}`
                 : statusLoading
                   ? 'Đang kiểm tra kết nối...'
                   : 'Chưa cấu hình API Key'}
           </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowHistoryModal(true)}>
+            <Clock size={14} /> Lịch sử ({historyItems.length})
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${activeBrandVoice ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setShowBrandModal(true)}
+          >
+            <BookmarkCheck size={14} /> {activeBrandVoice ? `Brand: ${activeBrandVoice.name.slice(0, 18)}` : 'Brand Voice'}
+          </button>
           <button ref={settingsBtnRef} className="btn btn-secondary btn-sm" onClick={() => setShowSettings(true)}>
             <Settings size={15} /> Cài đặt AI
           </button>
         </div>
       </header>
 
-      {/* Hero + Primary Mode Switcher */}
+      {/* Hero + Primary 3-Tab Mode Switcher */}
       <section className="hero">
         <h1>
           {activeAppTab === 'humanizer' ? (
             <>
               Tự nhiên hóa <span className="hero-highlight">0% AI &amp; Chuẩn SEO Google E-E-A-T</span>
             </>
-          ) : (
+          ) : activeAppTab === 'plagiarism' ? (
             <>
               Kiểm tra Đạo văn <span className="hero-highlight">DeepSearch™ &amp; ColorGrade™</span>
+            </>
+          ) : (
+            <>
+              Phân tích Đối thủ Top Google &amp; <span className="hero-highlight">Dàn ý Query Fan-Out</span>
             </>
           )}
         </h1>
         <p>
           {activeAppTab === 'humanizer'
-            ? 'Bóc tách Fact-Sheet & Query Fan-Out → Viết mới cách ly Answer-First → Tự kiểm định 5 trục cục bộ (Quetext · GPTZero · Turnitin · Google E-E-A-T · AI Overviews) → Phản biện độc lập bằng AI Critic.'
-            : 'Phát hiện chính xác cả sao chép nguyên văn (Exact Match) lẫn viết lại gần giống (Fuzzy Paraphrase) trên Web & nguồn đối thủ — hỗ trợ Fetch URL, loại trừ URL miễn phí và trích dẫn APA.'}
+            ? 'Tải lên .docx/.pdf → Khóa Fact-Sheet & Brand Voice công ty → Viết mới cách ly Answer-First 5 trục → Xuất Word (.docx) & PDF Scorecard duyệt bài.'
+            : activeAppTab === 'plagiarism'
+              ? 'Phát hiện chính xác cả sao chép nguyên văn (Exact Match) lẫn diễn đạt gần giống (Fuzzy Paraphrase) trên Google Web & nguồn đối thủ — hỗ trợ tải .docx/.pdf, Fetch URL & Exclude URLs miễn phí.'
+              : 'Nhập 1 từ khóa → Quét Top 5 Google Việt Nam, bóc cấu trúc H1/H2/H3 thật → Chỉ ra Content Gap & 8–12 câu hỏi Query Fan-Out ăn Google AI Overviews.'}
         </p>
 
         <div className="main-mode-switcher" role="tablist" aria-label="Chế độ công cụ">
@@ -347,7 +543,7 @@ export default function App() {
             className={`mode-switch-btn ${activeAppTab === 'humanizer' ? 'active' : ''}`}
             onClick={() => switchAppTab('humanizer')}
           >
-            <Wand2 size={15} /> Khử AI &amp; Chuẩn SEO E-E-A-T (5 Trục)
+            <Wand2 size={15} /> Khử AI &amp; E-E-A-T (5 Trục)
           </button>
           <button
             type="button"
@@ -358,6 +554,15 @@ export default function App() {
           >
             <FileSearch size={15} /> Check Đạo Văn (DeepSearch™)
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeAppTab === 'serp'}
+            className={`mode-switch-btn ${activeAppTab === 'serp' ? 'active' : ''}`}
+            onClick={() => switchAppTab('serp')}
+          >
+            <Compass size={15} /> Đối thủ Top Google &amp; Query Fan-Out
+          </button>
         </div>
       </section>
 
@@ -367,6 +572,7 @@ export default function App() {
           seedVersion={plagiarismSeedKey}
           customGeminiKey={settings.customApiKey}
           serperApiKey={settings.serperApiKey || ''}
+          onReportReady={setLastPlagiarismReport}
           onSendToHumanizer={(txt) => {
             setSourceText(txt);
             setResult(null);
@@ -374,6 +580,25 @@ export default function App() {
             setEditedOutput('');
             switchAppTab('humanizer');
             showToast('Đã chuyển văn bản sang tab Khử AI để viết lại 0% đạo văn & 0% AI!');
+          }}
+          onToast={showToast}
+        />
+      </div>
+
+      <div style={{ display: activeAppTab === 'serp' ? 'block' : 'none' }} aria-hidden={activeAppTab !== 'serp'}>
+        <SerpOutlineStudio
+          model={settings.model}
+          customGeminiKey={settings.customApiKey}
+          serperApiKey={settings.serperApiKey || ''}
+          serperConfiguredOnServer={Boolean(serverStatus?.serperConfigured)}
+          onSendOutlineToHumanizer={(outlineMd, kw) => {
+            setSourceText(outlineMd);
+            setKeywordsInput(kw);
+            setResult(null);
+            setManualAudit(null);
+            setEditedOutput('');
+            switchAppTab('humanizer');
+            showToast(`Đã đưa dàn ý & từ khóa "${kw}" sang tab Khử AI / Viết bài!`);
           }}
           onToast={showToast}
         />
@@ -461,6 +686,22 @@ export default function App() {
 
           <div className="panel-foot">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                ref={fileUploadRef}
+                type="file"
+                accept=".docx,.pdf,.txt,.md"
+                style={{ display: 'none' }}
+                aria-label="Tải tệp Word .docx, PDF hoặc văn bản"
+                onChange={(e) => void handleImportFile(e)}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={isImportingDoc}
+                onClick={() => fileUploadRef.current?.click()}
+              >
+                <FileUp size={14} /> {isImportingDoc ? 'Đang đọc tệp...' : 'Tải .docx / .pdf'}
+              </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleLoadSample}>
                 <Sparkles size={14} /> Dùng bài mẫu BĐS
               </button>
@@ -477,18 +718,23 @@ export default function App() {
                 Xóa trắng
               </button>
               {sourceWordCount >= 8 && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setPlagiarismSeedText(sourceText);
-                    setPlagiarismSeedKey((k) => k + 1);
-                    switchAppTab('plagiarism');
-                    showToast('Đã chuyển bản nháp sang tab Check Đạo Văn DeepSearch™!');
-                  }}
-                >
-                  <FileSearch size={14} /> Check Đạo Văn
-                </button>
+                <>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleSaveManualHistory}>
+                    <Clock size={14} /> Lưu lịch sử
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setPlagiarismSeedText(sourceText);
+                      setPlagiarismSeedKey((k) => k + 1);
+                      switchAppTab('plagiarism');
+                      showToast('Đã chuyển bản nháp sang tab Check Đạo Văn DeepSearch™!');
+                    }}
+                  >
+                    <FileSearch size={14} /> Check Đạo Văn
+                  </button>
+                </>
               )}
             </div>
             {liveSourceAudit && !result && (
@@ -647,7 +893,18 @@ export default function App() {
                     <Copy size={14} /> Copy bài đầy đủ (Markdown)
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => copyText(false)}>
-                    <CheckCircle2 size={14} /> Copy văn bản thuần (Plain Text)
+                    <CheckCircle2 size={14} /> Copy văn bản thuần
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={isExportingDocx}
+                    onClick={() => void handleExportDocxReport()}
+                  >
+                    <FileDown size={14} /> {isExportingDocx ? 'Đang tạo .docx...' : 'Xuất Word (.docx)'}
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportPdfScorecard}>
+                    <Printer size={14} /> Xuất PDF Scorecard
                   </button>
                   <button
                     type="button"
@@ -666,6 +923,22 @@ export default function App() {
                   <ScanSearch size={14} /> Đo lại sau khi tự sửa
                 </button>
               </div>
+            </div>
+          )}
+
+          {activeAudit && !result && (
+            <div className="export-bar">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={isExportingDocx}
+                onClick={() => void handleExportDocxReport()}
+              >
+                <Download size={14} /> {isExportingDocx ? 'Đang xuất .docx...' : 'Xuất Word (.docx) + Scorecard'}
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportPdfScorecard}>
+                <Printer size={14} /> Xuất PDF Scorecard
+              </button>
             </div>
           )}
         </div>
@@ -942,6 +1215,54 @@ export default function App() {
           onRefreshModels={(key) => void fetchLiveGeminiModels(key, false)}
           onClose={closeSettingsModal}
           onSave={handleSaveSettings}
+        />
+      )}
+
+      {showBrandModal && (
+        <BrandVoiceModal
+          profiles={brandVoices}
+          activeBrandId={activeBrandId}
+          onSelectBrand={(id) => {
+            setActiveBrandId(id);
+            showToast(id ? 'Đã áp dụng Giọng văn thương hiệu riêng!' : 'Đã chuyển về 4 giọng văn mặc định.');
+          }}
+          onSaveProfile={(prof) => {
+            const next = upsertBrandVoice(prof);
+            setBrandVoices(next);
+            showToast(`Đã lưu Brand Voice "${prof.name}" (${prof.bannedPhrases.length} từ cấm công ty)!`);
+          }}
+          onDeleteProfile={(id) => {
+            const next = deleteBrandVoice(id);
+            setBrandVoices(next);
+            if (activeBrandId === id) setActiveBrandId('');
+            showToast('Đã xóa Brand Voice.');
+          }}
+          onClose={() => setShowBrandModal(false)}
+        />
+      )}
+
+      {showHistoryModal && (
+        <HistoryModal
+          items={historyItems}
+          onRestore={(item) => {
+            setSourceText(item.sourceText || item.finalText);
+            setKeywordsInput(item.keywords.join(', '));
+            setEditedOutput(item.finalText || '');
+            setManualAudit(null);
+            setResult(null);
+            switchAppTab('humanizer');
+            showToast(`Đã khôi phục bài "${item.title}" từ lịch sử!`);
+          }}
+          onDelete={(id) => {
+            setHistoryItems(deleteHistoryItem(id));
+            showToast('Đã xóa mục khỏi lịch sử.');
+          }}
+          onClearAll={() => {
+            clearArticleHistory();
+            setHistoryItems([]);
+            showToast('Đã xóa toàn bộ lịch sử bài viết cục bộ.');
+          }}
+          onClose={() => setShowHistoryModal(false)}
         />
       )}
 

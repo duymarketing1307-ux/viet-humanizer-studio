@@ -12,6 +12,8 @@ interface Env {
   GEMINI_RELAY?: Fetcher;
   GEMINI_API_KEY?: string;
   SERPER_API_KEY?: string;
+  Serper?: string;
+  SERPER?: string;
 }
 
 interface PlagiarismRequestBody {
@@ -372,7 +374,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const customSerperKey = (request.headers.get('X-Serper-Api-Key') || '').trim();
-  const serperKey = customSerperKey || (env.SERPER_API_KEY || '').trim();
+  const serperKey = customSerperKey || (env.SERPER_API_KEY || env.Serper || env.SERPER || '').trim();
   const customGeminiKey = (request.headers.get('X-Custom-Api-Key') || '').trim();
   const geminiKey = customGeminiKey || (env.GEMINI_API_KEY || '').trim();
 

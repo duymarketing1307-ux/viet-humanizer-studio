@@ -135,6 +135,8 @@ export interface AuditReport {
     boldColonBullets: number;
     vagueAttributionCount: number;
     ymylHypeCount: number;
+    brandBannedCount?: number;
+    brandBannedHits?: string[];
   };
   seoHygiene: {
     passed: boolean;
@@ -463,8 +465,16 @@ function compareWithSource(candidateText: string, sourceText: string, keywords: 
   };
 }
 
-export function analyzeText(rawText: string, sourceText?: string, keywordsInput: string[] = []): AuditReport {
+export function analyzeText(
+  rawText: string,
+  sourceText?: string,
+  keywordsInput: string[] = [],
+  customBannedPhrasesInput: string[] = []
+): AuditReport {
   const keywords = keywordsInput.map((k) => k.trim()).filter(Boolean);
+  const customBannedPhrases = customBannedPhrasesInput.map((p) => p.trim().toLowerCase()).filter((p) => p.length >= 2);
+  let brandBannedCount = 0;
+  const brandBannedHitsSet = new Set<string>();
   const seoHygiene = checkSeoHygiene(rawText);
   const { headings, paragraphs, boldColonBullets, emDashCount } = extractStructure(rawText);
 
@@ -644,6 +654,16 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
         s.flags.push(`[E-E-A-T Trust] Cam kết phóng đại / Clickbait YMYL: '${phrase}'`);
         s.riskPoints += 7;
         s.fixTips.push(`Loại bỏ '${phrase}'; trình bày dữ kiện khách quan kèm giới hạn/rủi ro.`);
+      }
+    }
+
+    for (const phrase of customBannedPhrases) {
+      if (phraseRegex(phrase).test(sLow)) {
+        brandBannedCount++;
+        brandBannedHitsSet.add(phrase);
+        s.flags.push(`[Brand Voice] Từ cấm riêng của công ty: '${phrase}'`);
+        s.riskPoints += 8;
+        s.fixTips.push(`Xóa hoặc thay thế cụm từ cấm '${phrase}' theo chuẩn giọng thương hiệu.`);
       }
     }
 
@@ -904,6 +924,7 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
 
   let tScore = 75 + (trustNuanceSignals >= 2 ? 25 : trustNuanceSignals === 1 ? 15 : 0);
   tScore -= Math.min(45, ymylHypeCount * 15);
+  tScore -= Math.min(35, brandBannedCount * 12);
   if (sourceText && comparison && comparison.factRetentionPct < 95) {
     tScore -= Math.min(30, (95 - comparison.factRetentionPct) * 1.5);
   }
@@ -1092,6 +1113,8 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
   if (highRiskSentences > 0) gateFailures.push(`Còn ${highRiskSentences} câu rủi ro HIGH`);
   if (vagueAttributionCount > 0) gateFailures.push(`[E-E-A-T] Còn ${vagueAttributionCount} cụm dẫn nguồn mơ hồ`);
   if (ymylHypeCount > 0) gateFailures.push(`[E-E-A-T Trust] Còn ${ymylHypeCount} cụm cam kết phóng đại YMYL`);
+  if (brandBannedCount > 0)
+    gateFailures.push(`[Brand Voice] Vi phạm ${brandBannedCount} từ cấm của công ty: ${[...brandBannedHitsSet].join(', ')}`);
   if (stuffedKeywords.length > 0) gateFailures.push(`[Google Spam] Nhồi nhét từ khóa (> 3.2%): ${stuffedKeywords.join(', ')}`);
   if (missingKeywords.length > 0) gateFailures.push(`[SEO] Thiếu từ khóa bắt buộc: ${missingKeywords.join(', ')}`);
   if (finalAxEeat < 82) gateFailures.push(`Trục 4 Google E-E-A-T=${finalAxEeat}/100 < 82`);
@@ -1167,6 +1190,8 @@ export function analyzeText(rawText: string, sourceText?: string, keywordsInput:
       boldColonBullets,
       vagueAttributionCount,
       ymylHypeCount,
+      brandBannedCount,
+      brandBannedHits: [...brandBannedHitsSet],
     },
     seoHygiene,
     burstiness: {

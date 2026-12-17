@@ -1,5 +1,6 @@
 import { analyzeText, type AuditReport } from './analyzer';
 import { VOICE_PROFILES, type VoiceProfileId } from './dictionaries';
+import type { BrandVoiceProfile } from './studioStorage';
 
 export type AiProvider = 'gemini' | 'openai' | 'openrouter';
 
@@ -134,14 +135,33 @@ function formatAuditIssuesForPrompt(audit: AuditReport): string {
 export async function runHumanizerPipeline(params: {
   sourceText: string;
   voiceId: VoiceProfileId;
+  brandVoice?: BrandVoiceProfile | null;
   keywords: string[];
   config: LlmConfig;
   runCriticPass: boolean;
   onProgress: (p: PipelineProgress) => void;
 }): Promise<PipelineResult> {
-  const { sourceText, voiceId, keywords, config, runCriticPass, onProgress } = params;
+  const { sourceText, voiceId, brandVoice, keywords, config, runCriticPass, onProgress } = params;
   const profile = VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0];
+  const activeVoiceName = brandVoice ? `${brandVoice.name} (Brand Voice)` : profile.name;
+  const customBanned = brandVoice?.bannedPhrases || [];
   const kwText = keywords.length ? keywords.join(', ') : '(tự động trích từ tiêu đề/chủ đề chính)';
+
+  const brandBlock = brandVoice
+    ? `\nCHUẨN GIỌNG THƯƠNG HIỆU RIÊNG ("${brandVoice.name}") — BẮT BUỘC TUÂN THỦ:\n- Tông giọng & xưng hô: ${brandVoice.toneRule || profile.promptRule}\n${
+        brandVoice.bannedPhrases.length
+          ? `- TỪ/CỤM TỪ CẤM TUYỆT ĐỐI CỦA CÔNG TY (0 lần xuất hiện): ${brandVoice.bannedPhrases.join(', ')}\n`
+          : ''
+      }${
+        brandVoice.preferredTerms.length
+          ? `- THUẬT NGỮ / CÁCH GỌI CHUẨN ƯU TIÊN: ${brandVoice.preferredTerms.join('; ')}\n`
+          : ''
+      }${
+        brandVoice.sampleExcerpt.trim()
+          ? `- ĐOẠN VĂN MẪU NHỊP ĐIỆU THƯƠNG HIỆU (học nhịp & văn phong, KHÔNG chép lại dữ kiện mẫu): "${brandVoice.sampleExcerpt.trim()}"\n`
+          : ''
+      }`
+    : '';
 
   // PHA 0: Audit gốc 5 trục
   onProgress({
@@ -150,7 +170,7 @@ export async function runHumanizerPipeline(params: {
     detail: 'Đang đo điểm AI nền, Burstiness, 4 trụ E-E-A-T, cấu trúc SEO/AI Overviews và khóa số liệu...',
     percent: 12,
   });
-  const beforeAudit = analyzeText(sourceText, undefined, keywords);
+  const beforeAudit = analyzeText(sourceText, undefined, keywords, customBanned);
 
   // PHA 1: Bóc Fact-Sheet cách ly + Bản đồ Query Fan-Out
   onProgress({
@@ -164,7 +184,7 @@ export async function runHumanizerPipeline(params: {
     'Bạn là Chuyên gia Bóc tách Dữ liệu & Chiến lược Content SEO Google (E-E-A-T). Nhiệm vụ của bạn là bóc toàn bộ dữ kiện của văn bản đầu vào thành bảng Fact-Sheet thô ngắn gọn (mảnh sự kiện 3–10 từ/ý). TUYỆT ĐỐI KHÔNG chép lại câu văn hoàn chỉnh của bản gốc, KHÔNG giữ từ nối AI, KHÔNG bịa thêm số liệu hay sự kiện ngoài bản gốc.';
 
   const factSheetUser = `Hãy bóc tách văn bản sau thành bảng FACT_SHEET gồm 5 mục:
-1. VOICE_AND_LENGTH: Giọng mục tiêu "${profile.name}", khoảng số từ mục tiêu ~${beforeAudit.summary.totalWords} từ (±12%).
+1. VOICE_AND_LENGTH: Giọng mục tiêu "${activeVoiceName}", khoảng số từ mục tiêu ~${beforeAudit.summary.totalWords} từ (±12%).
 2. PROTECTED_FACTS: Liệt kê ĐẦY ĐỦ 100% mọi con số, diện tích, địa chỉ, tên đường, phường/quận, ngày/năm, tên dự án, pháp nhân, nguồn trích dẫn và ranh giới pháp lý (tách rõ phần đã phê duyệt vs đề xuất/chưa chính thức và mọi rủi ro/lưu ý có trong bài).
 3. SEO_KEYWORDS: ${kwText}
 4. SEARCH_INTENT_AND_HEADINGS: Gợi ý 1 thẻ H1 (35–75 ký tự, chứa từ khóa chính, không clickbait), câu trả lời trực diện cho 2 câu mở bài Answer-First, và 2–4 thẻ H2 bám sát các câu hỏi con (Query Fan-Out) của người tìm kiếm.
@@ -181,12 +201,12 @@ ${sourceText}
   onProgress({
     phase: 'draft',
     label: 'Pha 2/5 — Viết mới cách ly 0% AI + Chuẩn Google E-E-A-T',
-    detail: `Đang viết mới hoàn toàn theo giọng "${profile.name}" từ Fact-Sheet (Answer-First + 10 Luật Thép v4.0)...`,
+    detail: `Đang viết mới hoàn toàn theo giọng "${activeVoiceName}" từ Fact-Sheet (Answer-First + 10 Luật Thép v5.0)...`,
     percent: 50,
   });
 
-  const editorSystem = `Bạn là Biên tập viên Khử mùi AI & Chuyên gia Content SEO Google E-E-A-T v4.0 viết tiếng Việt 100% người thật.
-${profile.promptRule}
+  const editorSystem = `Bạn là Biên tập viên Khử mùi AI & Chuyên gia Content SEO Google E-E-A-T v5.0 viết tiếng Việt 100% người thật.
+${brandVoice?.toneRule ? brandVoice.toneRule : profile.promptRule}${brandBlock}
 
 10 LUẬT THÉP BẮT BUỘC (VỪA 0% AI VỪA CHUẨN GOOGLE E-E-A-T & AI OVERVIEWS):
 1. CHỦ THỂ CỤ THỂ + ĐỘNG TỪ TRỰC DIỆN: Đặt cơ quan, doanh nghiệp, địa điểm, hồ sơ làm chủ ngữ + động từ hành động mạnh (cấp phép, phê duyệt, góp vốn, niêm yết, đề xuất...).
@@ -215,7 +235,7 @@ Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các
 ${factSheet}`;
 
   let draft = cleanMarkdownOutput(await callLlm(config, editorSystem, editorUser, 0.78));
-  let audit = analyzeText(draft, sourceText, keywords);
+  let audit = analyzeText(draft, sourceText, keywords, customBanned);
   let passesUsed = 1;
 
   // PHA 3: Vòng lặp tự vá lỗi 5 trục (tối đa 3 vòng tự sửa nếu chưa PASS)
@@ -248,7 +268,7 @@ Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), khôn
 
     try {
       const candidate = cleanMarkdownOutput(await callLlm(config, editorSystem, fixPrompt, 0.65));
-      const candAudit = analyzeText(candidate, sourceText, keywords);
+      const candAudit = analyzeText(candidate, sourceText, keywords, customBanned);
       if (
         candAudit.humanScore > audit.humanScore ||
         (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct)
@@ -280,7 +300,9 @@ Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), khôn
 4. Cụm dịch cứng từ tiếng Anh / giọng máy tinh vi.
 5. Vùng trượt có mở câu lặp lại.
 6. [Google E-E-A-T] Dẫn nguồn mơ hồ ("theo các chuyên gia"), PR 1 chiều/phóng đại YMYL, thiếu tách bạch pháp lý.
-7. [SEO & AI Overviews] Mở bài vòng vo không Answer-First, thiếu H1/H2 rõ nghĩa theo Query Fan-Out hoặc nhồi nhét từ khóa.
+7. [SEO & AI Overviews] Mở bài vòng vo không Answer-First, thiếu H1/H2 rõ nghĩa theo Query Fan-Out hoặc nhồi nhét từ khóa.${
+      customBanned.length ? `\n8. [Brand Voice] Vi phạm bất kỳ từ cấm công ty nào: ${customBanned.join(', ')}.` : ''
+    }
 Nếu sạch hoàn toàn, trả về đúng 1 dòng: APPROVED_ZERO_AI_EEAT
 Nếu còn lỗi đáng sửa, liệt kê ngắn gọn tối đa 5 điểm cần phẫu thuật (chỉ rõ đoạn nào, câu nào, sửa thế nào).`;
 
@@ -312,7 +334,7 @@ ${draft}
 Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
 
         const patched = cleanMarkdownOutput(await callLlm(config, editorSystem, surgeryPrompt, 0.6));
-        const patchedAudit = analyzeText(patched, sourceText, keywords);
+        const patchedAudit = analyzeText(patched, sourceText, keywords, customBanned);
         if (
           patchedAudit.humanScore >= audit.humanScore &&
           patchedAudit.falseFlagRiskPct <= audit.falseFlagRiskPct &&

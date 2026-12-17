@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   FileSearch,
+  FileUp,
   Globe,
   Link2,
   Plus,
@@ -15,6 +16,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
+import { importDocumentFile } from '../engine/docFiles';
 import {
   extractDomain,
   formatCitation,
@@ -39,6 +41,7 @@ interface PlagiarismCheckerProps {
   seedVersion?: number;
   customGeminiKey?: string;
   serperApiKey?: string;
+  onReportReady?: (report: PlagiarismReport) => void;
   onSendToHumanizer: (text: string) => void;
   onToast: (msg: string) => void;
 }
@@ -52,12 +55,15 @@ export default function PlagiarismChecker({
   seedVersion = 0,
   customGeminiKey = '',
   serperApiKey = '',
+  onReportReady,
   onSendToHumanizer,
   onToast,
 }: PlagiarismCheckerProps) {
   const [scanMode, setScanMode] = useState<'web' | 'compare'>('web');
   const [text, setText] = useState<string>(initialText);
   const [urlInput, setUrlInput] = useState<string>('');
+  const [isImportingFile, setIsImportingFile] = useState<boolean>(false);
+  const plagFileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (seedVersion > 0) {
@@ -238,6 +244,7 @@ export default function PlagiarismChecker({
         webSearchProvider: `Đối chiếu trực tiếp ${effectiveCount} nguồn cục bộ (100% chính xác)`,
       });
       setReport(localRep);
+      onReportReady?.(localRep);
       onToast(`Hoàn tất đối chiếu: ${localRep.overallPlagiarismPct}% trùng lặp · ${localRep.uniquePct}% độc bản!`);
       return;
     }
@@ -263,6 +270,7 @@ export default function PlagiarismChecker({
         throw new Error(data.error || `Lỗi máy chủ quét đạo văn (HTTP ${res.status})`);
       }
       setReport(data);
+      onReportReady?.(data);
       onToast(
         `Đã quét ${data.sourcesScannedCount} nguồn web: ${data.overallPlagiarismPct}% trùng lặp · ${data.uniquePct}% độc bản!`
       );
@@ -492,6 +500,38 @@ export default function PlagiarismChecker({
                 </button>
               ) : (
                 <>
+                  <input
+                    ref={plagFileRef}
+                    type="file"
+                    accept=".docx,.pdf,.txt,.md"
+                    style={{ display: 'none' }}
+                    aria-label="Tải tệp Word .docx hoặc PDF để kiểm tra đạo văn"
+                    onChange={async (e: ChangeEvent<HTMLInputElement>) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setIsImportingFile(true);
+                      setErrorMsg(null);
+                      try {
+                        const parsed = await importDocumentFile(file);
+                        setText(parsed.text);
+                        setReport(null);
+                        onToast(`Đã nhập tệp ${parsed.fileName} (${normTokens(parsed.text).length} từ) để check đạo văn!`);
+                      } catch (err) {
+                        setErrorMsg(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
+                      } finally {
+                        setIsImportingFile(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={isImportingFile}
+                    onClick={() => plagFileRef.current?.click()}
+                  >
+                    <FileUp size={14} /> {isImportingFile ? 'Đang đọc...' : 'Tải .docx / .pdf'}
+                  </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handlePasteClipboard()}>
                     <ClipboardPaste size={14} /> Dán (Paste)
                   </button>

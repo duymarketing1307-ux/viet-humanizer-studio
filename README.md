@@ -1,8 +1,8 @@
-# Viet Humanizer Studio v4.2 — Web App (`.pages.dev`) + Antigravity Plugin v4.2
+# Viet Humanizer Studio v5.0 — Web App (`viethumanizer.io.vn`) + Antigravity Plugin
 
-Hệ thống khép kín **5 trục kiểm định cục bộ** (**Quetext · GPTZero · Turnitin · Google E-E-A-T · SEO & AI Overviews**) tích hợp **Check Đạo Văn DeepSearch™ + ColorGrade™** (Exact Match + Fuzzy Paraphrase) giúp đội ngũ content kiểm tra đạo văn, khử mùi AI và viết lại bản nháp ChatGPT/Gemini sang tiếng Việt **0% AI · 0% Đạo văn · 100% chuẩn Google Search Central**.
+Hệ thống content SEO toàn diện **v5.0**: **Khử AI 5 trục E-E-A-T**, **Brand Voice & Từ cấm công ty**, **Lịch sử bài viết (Autosave)**, **Nhập/Xuất `.docx` / `.pdf` & PDF Scorecard**, **Check Đạo Văn DeepSearch™ + ColorGrade™**, và **Phân tích đối thủ Top Google + Dàn ý Query Fan-Out**.
 
-- **Web App live:** https://viet-humanizer-studio.pages.dev
+- **Web App live:** https://viethumanizer.io.vn *(dự phòng: https://viet-humanizer-studio.pages.dev)*
 - **Kho mã nguồn:** https://github.com/duymarketing1307-ux/viet-humanizer-studio
 
 ---
@@ -11,8 +11,8 @@ Hệ thống khép kín **5 trục kiểm định cục bộ** (**Quetext · GPT
 
 | Thư mục / Tệp | Chức năng |
 |---|---|
-| `src/` | Giao diện React 19 + TypeScript: bộ đo **5 trục cục bộ** (0% AI + 4 trụ E-E-A-T + AI Overviews) và tab **Check Đạo Văn DeepSearch™ + ColorGrade™** (Exact/Paraphrase/Unique, Lấy bài từ URL bỏ header/footer, Exclude URLs, trích dẫn APA/Web) |
-| `functions/api/` | Cloudflare Pages Functions (`/api/status`, `/api/models`, `/api/llm`, `/api/fetch-url`, `/api/plagiarism`) tự quét model Gemini 4 / 3.x, bóc sạch bài viết từ URL và chạy DeepSearch đa nguồn (Google Search Grounding / Serper.dev + Wikipedia VI/EN + đối chiếu toàn trang) |
+| `src/` | Giao diện React 19 + TypeScript (3 tab): **Khử AI 5 trục E-E-A-T** (tải `.docx`/`.pdf`, xuất Word `.docx` & PDF Scorecard, Lịch sử bài viết, Brand Voice + từ cấm công ty), **Check Đạo Văn DeepSearch™ + ColorGrade™**, và **Phân tích Đối thủ Top Google + Query Fan-Out** |
+| `functions/api/` | Cloudflare Pages Functions (`/api/status`, `/api/models`, `/api/llm`, `/api/fetch-url`, `/api/plagiarism`, `/api/serp-outline`) tích hợp Gemini US Relay + Serper Google Search Việt Nam (hỗ trợ cả Secret `SERPER_API_KEY` lẫn `Serper`) |
 | `relay-worker/` | Cloudflare Worker nội bộ (`viet-humanizer-relay`, ghim vùng `gcp:us-central1`) giúp gọi Google Gemini API ổn định từ Việt Nam, chấm dứt lỗi `400 User location is not supported` |
 | `antigravity-plugin/` | Trọn bộ **Antigravity Plugin `viet-humanizer` v4.2.0** (5 trục + `check_plagiarism.py` CLI + cẩm nang Google E-E-A-T) kèm bộ cài 1-click Windows/macOS |
 | `.github/workflows/` | GitHub Actions tự động build & deploy lên Cloudflare Pages mỗi khi push lên nhánh `main` (F5 là có bản mới) |

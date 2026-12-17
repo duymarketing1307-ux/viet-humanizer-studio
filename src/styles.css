@@ -1314,3 +1314,113 @@ body {
 .plag-src-actions a.btn {
   text-decoration: none;
 }
+
+
+/* v5.0: Brand Voice, History, Export Bar & SERP Competitor / Query Fan-Out Studio */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.modal-wide {
+  max-width: 660px;
+}
+
+.brand-list {
+  display: grid;
+  gap: 10px;
+  max-height: 390px;
+  overflow-y: auto;
+}
+
+.brand-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  background: #f8fafc;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  flex-wrap: wrap;
+}
+
+.brand-item.active {
+  border-color: var(--accent);
+  background: #f5f3ff;
+}
+
+.empty-box {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 11px;
+  padding: 16px 14px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.export-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.serp-top-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.9fr;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .serp-top-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.serp-comp-list {
+  display: grid;
+  gap: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+@media (max-width: 720px) {
+  .serp-comp-list {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+.serp-comp-card {
+  background: #f8fafc;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.serp-comp-card.active {
+  border-color: #a5b4fc;
+  background: #f5f3ff;
+}
+
+.serp-intent-box {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
