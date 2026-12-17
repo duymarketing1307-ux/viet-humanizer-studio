@@ -589,24 +589,50 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Niotech-Style Clean Pill Navbar */}
+      {/* Niotech-Style Clean Pill Navbar — 1 row on Desktop, compact 2 rows on Mobile */}
       <header className="topbar anim-up">
-        <div className="brand">
-          <img src="/favicon.svg" alt="Viet Humanizer" />
-          <div>
-            <div className="brand-title">
-              Viet Humanizer
-              {isAdmin && <span className="ver-pill">Admin · v6.1</span>}
+        <div className="topbar-main-row">
+          <div className="brand">
+            <img src="/favicon.svg" alt="Viet Humanizer" />
+            <div>
+              <div className="brand-title">
+                Viet Humanizer
+                {isAdmin && <span className="ver-pill">Admin · v6.3</span>}
+              </div>
+              <div className="brand-sub">
+                {isAdmin
+                  ? 'Chế độ Quản trị viên — Toàn quyền cấu hình AI, Model & SaaS'
+                  : 'Viết lại tự nhiên · Kiểm tra Đạo văn · Phân tích SEO'}
+              </div>
             </div>
-            <div className="brand-sub">
-              {isAdmin
-                ? 'Chế độ Quản trị viên — Toàn quyền cấu hình AI, Model & SaaS'
-                : 'Viết lại tự nhiên · Kiểm tra Đạo văn · Phân tích SEO'}
-            </div>
+          </div>
+
+          <div className="topbar-auth-slot">
+            {currentUser ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm user-nav-btn"
+                onClick={() => setShowAccountModal(true)}
+              >
+                {isAdmin ? <Shield size={14} color="#7444fd" /> : <User size={14} />}
+                <span className={`plan-mini-pill plan-pill-${isAdmin ? 'admin' : currentUser.plan}`}>
+                  {isAdmin
+                    ? 'ADMIN'
+                    : currentUser.plan === 'trial'
+                      ? `TRIAL ${currentUser.daysLeft ?? 7}N`
+                      : currentUser.plan.toUpperCase()}
+                </span>
+                <span className="user-nav-name">{currentUser.fullName.slice(0, 14)}</span>
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary btn-sm topbar-cta-btn" onClick={() => openAuthGate('register')}>
+                Bắt đầu miễn phí <ArrowRight size={14} />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="topbar-actions">
+        <div className={`topbar-actions topbar-nav-links ${isAdmin ? 'is-admin' : ''}`}>
           {isAdmin && (
             <div className="status-chip" title="Thông số vận hành nội bộ (Chỉ Admin nhìn thấy)">
               <span
@@ -634,35 +660,17 @@ export default function App() {
             className={`nav-ghost-btn ${activeBrandVoice ? 'active' : ''}`}
             onClick={() => setShowBrandModal(true)}
           >
-            <BookmarkCheck size={15} />{' '}
-            {activeBrandVoice
-              ? `Brand: ${activeBrandVoice.name.length > 16 ? `${activeBrandVoice.name.slice(0, 15)}…` : activeBrandVoice.name}`
-              : 'Brand Voice'}
+            <BookmarkCheck size={15} />
+            <span className="brand-btn-full">
+              {activeBrandVoice
+                ? `Brand: ${activeBrandVoice.name.length > 16 ? `${activeBrandVoice.name.slice(0, 15)}…` : activeBrandVoice.name}`
+                : 'Brand Voice'}
+            </span>
+            <span className="brand-btn-short">{activeBrandVoice ? 'Brand ✓' : 'Brand Voice'}</span>
           </button>
           {isAdmin && (
             <button ref={settingsBtnRef} className="nav-ghost-btn" onClick={() => setShowSettings(true)}>
               <Settings size={15} /> Cài đặt AI
-            </button>
-          )}
-          {currentUser ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm user-nav-btn"
-              onClick={() => setShowAccountModal(true)}
-            >
-              {isAdmin ? <Shield size={14} color="#7444fd" /> : <User size={14} />}
-              <span className={`plan-mini-pill plan-pill-${isAdmin ? 'admin' : currentUser.plan}`}>
-                {isAdmin
-                  ? 'ADMIN'
-                  : currentUser.plan === 'trial'
-                    ? `TRIAL ${currentUser.daysLeft ?? 7}N`
-                    : currentUser.plan.toUpperCase()}
-              </span>
-              <span>{currentUser.fullName.slice(0, 16)}</span>
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
-              Bắt đầu miễn phí <ArrowRight size={14} />
             </button>
           )}
         </div>
@@ -785,7 +793,7 @@ export default function App() {
                       </>
                     )}
                   </span>
-                  <div key="saas-auth-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div key="saas-auth-actions" className="saas-strip-actions">
                     <button key="user-acct-btn" type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
                       {isAdmin ? 'Mở bảng Quản trị' : 'Xem hạn mức'}
                     </button>
@@ -803,7 +811,7 @@ export default function App() {
                     <strong>Kiểm tra độ tự nhiên miễn phí không giới hạn.</strong> Đăng ký 15 giây nhận ngay{' '}
                     <strong>7 ngày Pro (0đ)</strong> để viết lại bài, quét đạo văn Internet &amp; phân tích Top Google!
                   </span>
-                  <div key="saas-guest-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div key="saas-guest-actions" className="saas-strip-actions">
                     <button key="guest-trial-cta" type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
                       Nhận 7 ngày Pro 0đ <ArrowRight size={13} />
                     </button>
