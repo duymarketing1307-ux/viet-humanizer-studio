@@ -182,9 +182,16 @@ async function callGeminiJson(
   systemPrompt: string,
   userPrompt: string
 ): Promise<{ text: string; model: string }> {
-  const models = [requestedModel, 'gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'].filter(
-    (m, i, arr) => Boolean(m) && arr.indexOf(m) === i
-  );
+  const models = [
+    requestedModel,
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash',
+    'gemini-3-flash-preview',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-3.1-flash-lite',
+  ].filter((m, i, arr) => Boolean(m) && arr.indexOf(m) === i);
   let lastErr = 'Không nhận được phản hồi từ Gemini';
 
   for (const model of models) {
@@ -204,10 +211,10 @@ async function callGeminiJson(
       });
 
     try {
-      let res = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildPayload(isGen3Or4 && !isLite), 26000);
+      let res = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildPayload(isGen3Or4 && !isLite), 16000);
       let raw = await res.text();
       if (!res.ok && res.status === 400 && /thinking/i.test(raw)) {
-        res = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildPayload(false), 26000);
+        res = await relayedPost(env, url, { 'Content-Type': 'application/json' }, buildPayload(false), 16000);
         raw = await res.text();
       }
       if (!res.ok) {

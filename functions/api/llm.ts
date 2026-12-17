@@ -175,11 +175,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         isFreeTierRpmThrottle(r);
 
       if (isTransientFailure(result)) {
-        const fallbackChain = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite'].filter(
-          (m) => m !== requestedModel
-        );
+        const fallbackChain = [
+          'gemini-3.8-flash',
+          'gemini-3.5-flash',
+          'gemini-3-flash-preview',
+          'gemini-3.5-flash-lite',
+          'gemini-flash-latest',
+        ].filter((m) => m !== requestedModel);
         for (const fbModel of fallbackChain) {
-          const fbRes = await runModelAttempt(fbModel, 22000);
+          const fbRes = await runModelAttempt(fbModel, 20000);
           if (fbRes.ok && fbRes.text) {
             result = fbRes;
             break;
