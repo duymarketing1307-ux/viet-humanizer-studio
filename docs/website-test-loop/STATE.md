@@ -1,21 +1,21 @@
 # Trạng Thái Vòng Kiểm Thử — website-test-loop
 
-- **Mục tiêu**: Hoàn tất 2 vòng QA UX/UI & Mobile khép kín (`round-007` & `round-008`) cho bản nâng cấp **Viet Humanizer Studio v6.3.2** (Robot Cây Viết ảo `PenBot` + tiến trình `%` động, bỏ hộp giải thích 3 bước, hiệu ứng loop nút gợi ý, nhãn tick xanh lá gradient, sửa cắt chữ thẻ giọng văn, tối ưu Mobile iPhone/Android) trên `https://viethumanizer.io.vn/` (kế thừa lịch sử `BUG-001`..`BUG-021`).
+- **Mục tiêu**: Hoàn tất 2 vòng QA chuyên sâu & hồi quy khép kín (`round-009` & `round-010`) cho bản nâng cấp thương mại **Viet Humanizer Studio v7.0.0 → v7.0.2** (Sửa 1 câu tại chỗ, Tạo bài nháp từ SERP & Làm mới bài cũ theo URL, Bộ Xuất bản WordPress/Google Docs/Schema/Chrome PenBot, Link báo cáo công khai `#report=...`, Gói 4 tầng `Agency`, và Luồng mời bạn `?ref=...`) trên `https://viethumanizer.io.vn/` (kế thừa lịch sử `BUG-001`..`BUG-026`).
 - **Chế độ**: Full loop
-- **Phạm vi**: UX/UI cả 3 chức năng (`#humanizer`, `#plagiarism`, `#serp`), hiển thị `PenBotGuide` & thanh tiến trình `%`, nhãn `.status-tick-pill` mint-green gradient, nút gợi ý `.suggest-pill`, 4 thẻ giọng văn không cắt dòng, white-labeling (0 lộ API/model), tối ưu Mobile iPhone (`390x844`, `375x812`) & Android (`360x800`), Tablet `768x1024`, Desktop `1440x900`, 4 Modals (`Pricing`, `Auth`, `BrandVoice`, `History`), điều hướng Back/Forward & phím `Escape`, Console/Network.
+- **Phạm vi**: A11y Focus Trap & Focus Restore trên `PublishKitModal` và toàn bộ 5 Modals, khử tràn ngang Mobile `360x800` trong `PublishKitModal`, vùng chạm `>= 38px` trên Mobile, White-labeling (0 lộ tên mã nội bộ & model AI), luồng giới thiệu `?ref=VH777888` đồng nhất Hero ↔ `AuthModal`, luồng nhận chữ từ Chrome Extension `?text=...#plagiarism`, trang báo cáo 404 `#report=...`, điều hướng Back/Forward, kiểm tra đa màn hình (`1440x900`, `768x1024`, `390x844`, `375x812`, `360x800`), Console/Network.
 - **Môi trường & URL / Build**:
   - Môi trường: Production (`https://viethumanizer.io.vn/`)
   - URL đầu vào: `https://viethumanizer.io.vn/`
   - URL sau redirect: `https://viethumanizer.io.vn/` (`200 OK`)
-  - Build / Thời điểm quan sát: v6.3.0 (`43bd35f`) → v6.3.1 (`f4aebf7`) → v6.3.2 (`bf70435`), hoàn tất lúc `2026-12-17 20:44 +07:00`
+  - Build / Thời điểm quan sát: `v7.0.0` (`e8c6292`) → `v7.0.1` (`519e503`) → `v7.0.2` (`22c8e4c`), hoàn tất lúc `2026-12-17 21:56 +07:00`
   - Cấu hình đã kiểm tra: Chromium Webview Desktop `1440x900`, Tablet `768x1024` (**Mô phỏng viewport**), Mobile iPhone `390x844` (**Mô phỏng**), iPhone SE `375x812` (**Mô phỏng**), Android `360x800` (**Mô phỏng**)
-  - Cấu hình chưa kiểm tra: Thiết bị vật lý iOS Safari / Android Chrome, Firefox Desktop
-- **Vòng hiện tại**: `round-008`
-- **Bước đã hoàn tất gần nhất**: `round-008-retest`
+  - Cấu hình chưa kiểm tra: Thiết bị vật lý iOS Safari / Android Chrome, Firefox Desktop, đăng ký/thanh toán ghi thật trên D1 production (được bỏ qua có chủ đích để bảo vệ dữ liệu thật).
+- **Vòng hiện tại**: `round-010`
+- **Bước đã hoàn tất gần nhất**: `round-010-retest`
 - **Bước đang chờ**: `DONE`
-- **Đầu vào cho bước đang chờ**: Đã hoàn tất đủ 2 vòng QA UX/UI (`5/5` lỗi mới `BUG-022`..`BUG-026` `VERIFIED`; tổng lũy kế `26/26` lỗi `VERIFIED`, `0` lỗi mở, `0` Console errors, `0` Network errors).
-- **Quyền / Phụ thuộc cần thiết**: Không còn phụ thuộc chặn; không tạo/sửa/xóa bất kỳ tài khoản hay giao dịch thật nào trên D1 production.
-- **Cập nhật lần cuối**: `2026-12-17 20:44 +07:00`
+- **Đầu vào cho bước đang chờ**: Đã hoàn tất đủ 2 vòng QA (`7/7` lỗi mới `BUG-027`..`BUG-033` `VERIFIED`; tổng lũy kế `33/33` lỗi `VERIFIED`, `0` lỗi mở, `0` Console errors, `0` Network errors bất thường).
+- **Quyền / Phụ thuộc cần thiết**: Không còn phụ thuộc chặn; bảo toàn 100% tài khoản thật và cấu hình SePay/MB Bank trên D1 production.
+- **Cập nhật lần cuối**: `2026-12-17 21:56 +07:00`
 
 ## Liên kết báo cáo theo vòng
 
@@ -49,3 +49,11 @@
 - [round-008-planner.md](./round-008-planner.md)
 - [round-008-code.md](./round-008-code.md)
 - [round-008-retest.md](./round-008-retest.md)
+- [round-009-tester.md](./round-009-tester.md)
+- [round-009-planner.md](./round-009-planner.md)
+- [round-009-code.md](./round-009-code.md)
+- [round-009-retest.md](./round-009-retest.md)
+- [round-010-tester.md](./round-010-tester.md)
+- [round-010-planner.md](./round-010-planner.md)
+- [round-010-code.md](./round-010-code.md)
+- [round-010-retest.md](./round-010-retest.md)

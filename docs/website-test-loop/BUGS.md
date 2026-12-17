@@ -28,6 +28,13 @@
 | BUG-024 | Vùng chạm `< 36px` trên Mobile, thanh 3 tab rớt lệch `2+1`, khung `.saas-user-strip` & toggle `PricingModal` vỡ 2 dòng ở `360px` | P2 | VERIFIED | Chromium Mobile `390x844` & `360x800` (Mô phỏng, `f4aebf7`) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
 | BUG-025 | Nhóm 2 nút hành động chính (`.action-group`) bị ép xuống 2 hàng trên Android `360x800` và ô checkbox lọc URL nhỏ (`13px`) | P3 | VERIFIED | Chromium Mobile `360x800` (Mô phỏng, `f4aebf7`) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
 | BUG-026 | Khối `.hero` dùng `overflow: hidden` bị cuộn ngầm nội bộ (`scrollTop > 0`) trên Desktop `1440x900`, cắt nhẹ viền trên `.niotech-badge` và `.niotech-star` | P2 | VERIFIED | Chromium Desktop `1440x900` & Mobile `360x800` (`bf70435`) | 2026-12-17 (round-008-retest) | [round-008-retest.md](./round-008-retest.md) |
+| BUG-027 | `PublishKitModal` thiếu khóa focus (`Tab` focus trap) và mất hoàn toàn focus khi đóng bằng phím `Escape` | P1 | VERIFIED | Chromium Desktop `1440x900` (`519e503`) | 2026-12-17 (round-009-retest) | [round-009-retest.md](./round-009-retest.md) |
+| BUG-028 | `PublishKitModal` tràn ngang `+19.16px` ở Android `360x800` tại `.publish-copy-bar` và `.schema-code-box` | P1 | VERIFIED | Chromium Mobile `360x800` (Mô phỏng viewport, `519e503`) | 2026-12-17 (round-009-retest) | [round-009-retest.md](./round-009-retest.md) |
+| BUG-029 | Thanh 3 tab `PublishKitModal` nhãn quá dài, gói 4–5 dòng (`101.6px` ở `360px`) và rớt 2 dòng cả trên Desktop | P2 | VERIFIED | Desktop `1440x900`, iPhone `390x844`, Android `360x800` (`519e503`) | 2026-12-17 (round-009-retest) | [round-009-retest.md](./round-009-retest.md) |
+| BUG-030 | Các nút v7.0 mới (`.export-bar .btn`, `.sent-fix-btn`, `.surgical-fix-bar button`) có chiều cao `< 36px` trên Mobile | P2 | VERIFIED | iPhone `390x844` & Android `360x800` (Mô phỏng, `519e503`) | 2026-12-17 (round-009-retest) | [round-009-retest.md](./round-009-retest.md) |
+| BUG-031 | Lộ tên mã `"ColorGrade"` trong `aria-label` ở `#plagiarism` và thiếu thông báo quà mời `+3 ngày` trên Hero khi vào từ `?ref=...` | P2 | VERIFIED | Chromium Desktop `1440x900` (`519e503`) | 2026-12-17 (round-009-retest) | [round-009-retest.md](./round-009-retest.md) |
+| BUG-032 | Nhãn `.status-tick-pill` ở `#serp` rớt chữ mồ côi `"sàng"` trên Mobile và 4 nút CTA `PricingModal` lệch cao `1.6px` trên Desktop | P3 | VERIFIED | Desktop `1440x900`, iPhone `390x844`, Android `360x800` (`519e503`) | 2026-12-17 (round-009-retest) | [round-009-retest.md](./round-009-retest.md) |
+| BUG-033 | Tiêu đề/hộp quà `AuthModal` còn ghi cứng `"7 ngày Pro"` khi mở từ link mời `?ref=...` và chiều cao tab `PublishKitModal` đạt `62.90px` ở `360x800` | P3 | VERIFIED | Desktop `1440x900` & Android `360x800` (`22c8e4c`) | 2026-12-17 (round-010-retest) | [round-010-retest.md](./round-010-retest.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -57,3 +64,10 @@
 - **BUG-024**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code, `f4aebf7`) → `VERIFIED` (round-007-retest).
 - **BUG-025**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code, `f4aebf7`) → `VERIFIED` (round-007-retest).
 - **BUG-026**: `OPEN` (round-008-tester) → `PLANNED` (round-008-planner) → `READY_FOR_RETEST` (round-008-code, `bf70435`) → `VERIFIED` (round-008-retest).
+- **BUG-027**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
+- **BUG-028**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
+- **BUG-029**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
+- **BUG-030**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
+- **BUG-031**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
+- **BUG-032**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
+- **BUG-033**: `OPEN` (round-010-tester) → `PLANNED` (round-010-planner) → `READY_FOR_RETEST` (round-010-code, `22c8e4c`) → `VERIFIED` (round-010-retest).
