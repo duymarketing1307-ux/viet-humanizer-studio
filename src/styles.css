@@ -342,7 +342,7 @@ h1, h2, h3, h4, h5, h6 {
     radial-gradient(circle at 14% 82%, rgba(116, 68, 253, 0.13) 0%, transparent 48%),
     linear-gradient(135deg, #f7f4ff 0%, #f9f9ff 52%, #f2fcf9 100%);
   border: 1px solid rgba(116, 68, 253, 0.12);
-  overflow: hidden;
+  overflow: clip;
   box-shadow: 0 10px 36px rgba(116, 68, 253, 0.05);
 }
 

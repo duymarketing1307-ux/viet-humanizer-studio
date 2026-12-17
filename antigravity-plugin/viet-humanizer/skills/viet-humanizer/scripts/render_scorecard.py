@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Viet Humanizer Studio v3.0 — Self-Contained 4-Axis Scorecard Renderer (render_scorecard.py)
-Renders a sleek local verification dashboard with:
+Viet Humanizer Studio v5.0 — Self-Contained 5-Axis Scorecard Renderer (render_scorecard.py)
+Renders a sleek local verification dashboard synced with Viet Humanizer v5.0 (https://viethumanizer.io.vn):
   - Composite Human Score Gauge + False-Flag Risk % Badge (<= 12% target)
-  - 4-Axis Local Multi-Detector Cards (Quetext / GPTZero / Turnitin & Originality / Google SEO)
+  - 5-Axis Local Multi-Detector Cards (Quetext / GPTZero / Turnitin / Google E-E-A-T / SEO & AI Overviews)
   - Sliding-Window Weak-Spot Heatmap (GREEN / AMBER / WEAK_SPOT)
   - Before vs After Sentence-Length Rhythm Charts & Paragraph Shape Spread
-  - 1-Click Copy Full Article (Web/Markdown) & 1-Click Copy Plain Text (Clean Prose)
+  - 1-Click Copy Full Article (Web/Markdown) & 1-Click Copy Plain Text (with file:// fallback)
 Zero external dependencies. Works 100% offline.
 """
 
@@ -102,10 +102,21 @@ def render_html(
     gauge_color = "#10B981" if score >= 95 else ("#F59E0B" if score >= 80 else "#EF4444")
     ff_cls = "ff-ok" if ff_risk <= 12 else ("ff-warn" if ff_risk <= 25 else "ff-bad")
 
+    overall_status = str(after.get("overall_status", "")).upper()
+    is_publish_ready = (overall_status == "PASS") or (
+        overall_status == "" and score >= 92 and ff_risk <= 12 and seo_ok
+    )
+    if is_publish_ready:
+        pub_badge_html = "<span class='pub-pill pub-ok'>✓ Đạt chuẩn xuất bản 0% AI</span>"
+    elif score >= 78 and ff_risk <= 25 and seo_ok:
+        pub_badge_html = "<span class='pub-pill pub-warn'>● Cần tinh chỉnh nhẹ trước khi đăng</span>"
+    else:
+        pub_badge_html = "<span class='pub-pill pub-bad'>✕ Cảnh báo mùi AI — cần viết lại</span>"
+
     critic_badge = (
         f"<div class='qt-badge verified'>Kiểm duyệt phản biện (ai-critic): <strong>{html.escape(critic_verdict)}</strong></div>"
         if critic_verdict
-        else "<div class='qt-badge verified'>Tự kiểm định khép kín 4 trục v3.0 — Không cần check bên thứ 3</div>"
+        else "<div class='qt-badge verified'>✓ Tự kiểm định khép kín 5 trục v5.0 — Không cần check bên thứ 3</div>"
     )
 
     before_bars = build_bars_html(before_b.get("sentence_lengths", []), "bar-before") if before else ""
@@ -171,7 +182,7 @@ def render_html(
           </div>
           <div class="cmp-arrow">→</div>
           <div class="cmp-box cmp-after">
-            <div class="cmp-label">SAU KHI XỬ LÝ (Viet Humanizer v3.0)</div>
+            <div class="cmp-label">SAU KHI XỬ LÝ (Viet Humanizer v5.0)</div>
             <div class="cmp-score">{score}% <span>tự nhiên</span></div>
             <div class="cmp-sub">Nguy cơ báo oan: {ff_risk}% · Cụm AI: {after_sum.get('cliche_count', 0)} · Weak-Spot: {after_sum.get('weak_spot_window_count', 0)}</div>
           </div>
@@ -209,25 +220,25 @@ def render_html(
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Viet Humanizer Studio v4.0 — Báo cáo Kiểm định Khép kín 5 Trục &amp; Google E-E-A-T</title>
+<title>Viet Humanizer Studio v5.0 — Báo cáo Kiểm định Khép kín 5 Trục &amp; Google E-E-A-T</title>
 <style>
   :root {{
     --card: #ffffff;
-    --ink: #0f172a;
-    --muted: #64748b;
-    --accent: #5b46f6;
-    --accent-soft: #ede9fe;
+    --ink: #282c32;
+    --muted: #667080;
+    --accent: #7444fd;
+    --accent-soft: #f2edff;
     --green: #10b981;
     --green-soft: #ecfdf5;
-    --border: #e2e8f0;
+    --border: #e7e9f2;
   }}
   * {{ box-sizing: border-box; }}
   body {{
     margin: 0;
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #ecfdf5 100%);
+    font-family: 'Plus Jakarta Sans', 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at top left, #f3eeff 0%, #f9fafd 48%, #eefcf6 100%);
     color: var(--ink);
-    line-height: 1.6;
+    line-height: 1.75;
     padding: 26px 18px 56px;
   }}
   .container {{ max-width: 1180px; margin: 0 auto; }}
@@ -243,27 +254,33 @@ def render_html(
     letter-spacing: 0.3px;
     margin-bottom: 8px;
   }}
-  .hero h1 {{ margin: 0; font-size: clamp(23px, 3vw, 34px); font-weight: 800; letter-spacing: -0.4px; }}
-  .hero p {{ color: var(--muted); margin: 6px auto 0; max-width: 720px; font-size: 14.5px; }}
+  .hero h1 {{ margin: 0; font-size: clamp(22px, 3vw, 34px); font-weight: 800; letter-spacing: -0.4px; line-height: 1.3; }}
+  .hero p {{ color: var(--muted); margin: 8px auto 0; max-width: 720px; font-size: 14.5px; }}
   .main-grid {{ display: grid; grid-template-columns: 1.22fr 0.98fr; gap: 20px; align-items: start; }}
   @media (max-width: 920px) {{ .main-grid {{ grid-template-columns: 1fr; }} }}
   .card {{
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 20px;
     padding: 22px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 10px 30px rgba(40, 44, 50, 0.05);
+    min-width: 0;
   }}
   .card-header {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }}
   .card-header h2 {{ margin: 0; font-size: 18px; font-weight: 700; }}
+  .pub-pill {{ display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }}
+  .pub-ok {{ background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); color: #047857; border: 1px solid #86efac; }}
+  .pub-warn {{ background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }}
+  .pub-bad {{ background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }}
   .text-box {{
     background: #fafafa;
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 18px;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: 15px;
-    line-height: 1.75;
+    line-height: 1.8;
     max-height: 600px;
     overflow-y: auto;
     color: #1e293b;
@@ -271,13 +288,15 @@ def render_html(
   .btn-row {{ display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }}
   .btn {{
     border: none;
-    border-radius: 10px;
-    padding: 11px 16px;
+    border-radius: 999px;
+    padding: 11px 18px;
+    min-height: 40px;
     font-weight: 700;
     font-size: 13.5px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     transition: transform .12s ease, opacity .12s ease;
   }}
@@ -286,25 +305,25 @@ def render_html(
   .btn-outline {{ background: #fff; color: var(--ink); border: 1px solid #cbd5e1; }}
   .gauge-wrap {{ display: flex; align-items: center; gap: 16px; justify-content: center; flex-wrap: wrap; padding: 4px 0 10px; }}
   .gauge-svg {{ width: 200px; height: 118px; }}
-  .gauge-stats {{ display: flex; flex-direction: column; gap: 7px; }}
+  .gauge-stats {{ display: flex; flex-direction: column; gap: 7px; max-width: 100%; }}
   .ff-pill {{
     display: inline-block;
     padding: 6px 12px;
-    border-radius: 10px;
+    border-radius: 999px;
     font-size: 13px;
     font-weight: 700;
   }}
-  .ff-ok {{ background: var(--green-soft); color: #047857; border: 1px solid #a7f3d0; }}
+  .ff-ok {{ background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); color: #047857; border: 1px solid #86efac; }}
   .ff-warn {{ background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }}
   .ff-bad {{ background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }}
   .qt-badge {{
-    padding: 7px 11px;
-    border-radius: 10px;
+    padding: 7px 12px;
+    border-radius: 12px;
     font-size: 12.5px;
     font-weight: 600;
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    color: #065f46;
+    border: 1px solid #86efac;
   }}
   .axes-grid {{ display: grid; gap: 10px; margin-top: 12px; }}
   .axis-card {{ background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 10px 13px; }}
@@ -331,7 +350,7 @@ def render_html(
   .cmp-sub {{ font-size: 12px; color: var(--muted); }}
   .cmp-arrow {{ font-size: 24px; font-weight: 800; color: var(--accent); text-align: center; }}
   .section-stack {{ display: grid; gap: 16px; margin-top: 18px; }}
-  .rhythm-card {{ background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; }}
+  .rhythm-card {{ background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; min-width: 0; }}
   .rhythm-card h3 {{ margin: 0 0 6px; font-size: 15.5px; }}
   .hint {{ margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }}
   .win-grid {{ display: flex; flex-wrap: wrap; gap: 8px; }}
@@ -364,12 +383,19 @@ def render_html(
     opacity: 0; pointer-events: none; transition: opacity .2s ease;
   }}
   .toast.show {{ opacity: 1; }}
+  @media (max-width: 600px) {{
+    body {{ padding: 14px 10px 44px; }}
+    .card, .rhythm-card {{ padding: 15px 13px; border-radius: 15px; }}
+    .kpi-grid {{ grid-template-columns: 1fr; }}
+    .btn-row .btn {{ width: 100%; }}
+    .text-box {{ padding: 13px; font-size: 14.5px; }}
+  }}
 </style>
 </head>
 <body>
 <div class="container">
   <div class="hero">
-    <div class="badge-top">VIET HUMANIZER STUDIO v4.0 · HỆ THỐNG KHÉP KÍN 5 TRỤC &amp; GOOGLE E-E-A-T</div>
+    <div class="badge-top">VIET HUMANIZER STUDIO v5.0 · HỆ THỐNG KHÉP KÍN 5 TRỤC &amp; GOOGLE E-E-A-T</div>
     <h1>Báo cáo Tự nhiên hóa 0% AI &amp; Chuẩn SEO Google Thời Đại AI</h1>
     <p>Tự kiểm định toàn diện theo 5 trục độc lập (Quetext · GPTZero · Turnitin · Google E-E-A-T · SEO &amp; AI Overviews) + Phản biện độc lập <code>ai-critic</code>.</p>
   </div>
@@ -380,7 +406,7 @@ def render_html(
     <div class="card">
       <div class="card-header">
         <h2>Bài viết hoàn chỉnh ({after_sum.get('total_words', 0)} từ)</h2>
-        <span style="font-size:12.5px;color:#10b981;font-weight:700;">● Đạt chuẩn xuất bản 0% AI</span>
+        {pub_badge_html}
       </div>
       <div class="text-box" id="finalText">{escaped_final}</div>
       <div class="btn-row">
@@ -391,7 +417,7 @@ def render_html(
 
     <div class="card">
       <div class="card-header">
-        <h2>Chứng nhận 5 Trục Cục bộ (v4.0)</h2>
+        <h2>Chứng nhận 5 Trục Cục bộ (v5.0)</h2>
       </div>
       <div class="gauge-wrap">
         <svg class="gauge-svg" viewBox="0 0 220 125">
@@ -455,7 +481,7 @@ def render_html(
     {before_rhythm_panel}
 
     <div class="rhythm-card">
-      <h3>Nhịp độ dài câu — Sau tự nhiên hóa v3.0 (CV = {after_b.get('cv', 0)}, StdDev = {after_b.get('std_dev', 0)} từ)</h3>
+      <h3>Nhịp độ dài câu — Sau tự nhiên hóa v5.0 (CV = {after_b.get('cv', 0)}, StdDev = {after_b.get('std_dev', 0)} từ)</h3>
       <div class="chart-row">{after_bars}</div>
     </div>
 
@@ -476,11 +502,33 @@ def render_html(
     t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 2200);
   }}
+  function copyToClipboard(txt, msg) {{
+    if (navigator.clipboard && window.isSecureContext) {{
+      navigator.clipboard.writeText(txt).then(() => showToast(msg)).catch(() => fallbackCopy(txt, msg));
+    }} else {{
+      fallbackCopy(txt, msg);
+    }}
+  }}
+  function fallbackCopy(txt, msg) {{
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {{
+      document.execCommand('copy');
+      showToast(msg);
+    }} catch (_e) {{
+      showToast('Không thể sao chép tự động — hãy bôi đen văn bản và nhấn Ctrl+C.');
+    }}
+    document.body.removeChild(ta);
+  }}
   function copyFull() {{
-    navigator.clipboard.writeText(FULL_TEXT).then(() => showToast('Đã sao chép bài đầy đủ (Web / Markdown)!'));
+    copyToClipboard(FULL_TEXT, 'Đã sao chép bài đầy đủ (Web / Markdown)!');
   }}
   function copyPlain() {{
-    navigator.clipboard.writeText(PLAIN_TEXT).then(() => showToast('Đã sao chép văn bản thuần (Plain Text)!'));
+    copyToClipboard(PLAIN_TEXT, 'Đã sao chép văn bản thuần (Plain Text)!');
   }}
 </script>
 </body>
@@ -489,23 +537,27 @@ def render_html(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Render v3.0 self-contained 4-axis HTML scorecard")
+    parser = argparse.ArgumentParser(description="Render v5.0 self-contained 5-axis HTML scorecard")
     parser.add_argument("--before", default=None, help="Optional path to baseline audit JSON")
-    parser.add_argument("--after", required=True, help="Path to final v3.0 audit JSON")
+    parser.add_argument("--after", required=True, help="Path to final v5.0 audit JSON")
     parser.add_argument("--text", required=True, help="Path to final humanized text/markdown file")
     parser.add_argument("--out", required=True, help="Output HTML file path")
     parser.add_argument("--critic-verdict", default=None, help="Optional ai-critic verification status string")
     args = parser.parse_args()
 
-    before = json.loads(Path(args.before).read_text(encoding="utf-8")) if args.before and Path(args.before).exists() else None
-    after = json.loads(Path(args.after).read_text(encoding="utf-8"))
-    final_text = Path(args.text).read_text(encoding="utf-8")
+    try:
+        before = json.loads(Path(args.before).read_text(encoding="utf-8-sig")) if args.before and Path(args.before).exists() else None
+        after = json.loads(Path(args.after).read_text(encoding="utf-8-sig"))
+        final_text = Path(args.text).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"ERROR: Không thể đọc đầu vào cho Scorecard v5.0: {exc}", file=sys.stderr)
+        return 2
 
     html_doc = render_html(before, after, final_text, critic_verdict=args.critic_verdict)
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html_doc, encoding="utf-8")
-    print(f"Scorecard v4.0 written to: {out_path}")
+    print(f"Scorecard v5.0 written to: {out_path}")
     return 0
 
 

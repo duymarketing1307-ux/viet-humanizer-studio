@@ -1,17 +1,17 @@
 ---
 name: viet-humanizer
 description: >-
-  Hệ thống khép kín v4.2 viết lại và tự nhiên hóa nội dung AI (ChatGPT, Gemini) sang tiếng Việt
+  Hệ thống khép kín v5.0 viết lại và tự nhiên hóa nội dung AI (ChatGPT, Gemini) sang tiếng Việt
   chuẩn 0% AI & 100% người viết đạt chuẩn Google E-E-A-T / AI Overviews kèm Check Đạo Văn DeepSearch™
   (Exact + Fuzzy Paraphrase) cho SEO, Blog và BĐS — tự kiểm định nội tại 5 trục (Quetext · GPTZero ·
   Turnitin · Google E-E-A-T · SEO & AI Search), đối chiếu đạo văn đa nguồn và vòng phản biện ai-critic.
 ---
 
-# Viet Humanizer Studio v4.2 (`viet-humanizer`) — Hệ Thống Khép Kín 5 Trục + Check Đạo Văn DeepSearch™
+# Viet Humanizer Studio v5.0 (`viet-humanizer`) — Hệ Thống Khép Kín 5 Trục + Check Đạo Văn DeepSearch™
 
 Skill tự chủ toàn diện để kiểm tra độ tự nhiên, check đạo văn (Exact + Fuzzy Paraphrase chuẩn Quetext DeepSearch™) và viết lại bản nháp ChatGPT/Gemini thành bài tiếng Việt đạt đồng thời **0% mùi AI (`False-Flag Risk <= 12%`)**, **0% đạo văn** và **100% người viết chuẩn Google E-E-A-T, People-First & AI Overviews**.
 
-## Hệ sinh thái nội tại v4.2
+## Hệ sinh thái nội tại v5.0
 
 Thư mục cài đặt chuẩn của plugin trên mọi máy: `~/.gemini/config/plugins/viet-humanizer/` *(Windows: `%USERPROFILE%\.gemini\config\plugins\viet-humanizer\`)*.
 
@@ -21,11 +21,11 @@ Thư mục cài đặt chuẩn của plugin trên mọi máy: `~/.gemini/config/
   [check_plagiarism.py](./scripts/check_plagiarism.py)
 - **Tầng dịch chuyển từ vựng tự nhiên (tùy chọn):**
   [perturb_humanizer.py](./scripts/perturb_humanizer.py)
-- **Dashboard Scorecard 5 trục v4.0 (HTML offline):**
+- **Dashboard Scorecard 5 trục v5.0 (HTML offline):**
   [render_scorecard.py](./scripts/render_scorecard.py)
-- **Tham chiếu v4.0:** [ai_cliches_vi.md](./references/ai_cliches_vi.md) · [voice_profiles.md](./references/voice_profiles.md) · [google_eeat_ai_seo_guide.md](./references/google_eeat_ai_seo_guide.md)
+- **Tham chiếu v5.0:** [ai_cliches_vi.md](./references/ai_cliches_vi.md) · [voice_profiles.md](./references/voice_profiles.md) · [google_eeat_ai_seo_guide.md](./references/google_eeat_ai_seo_guide.md)
 - **2 Subagent độc lập:**
-  - `humanizer-editor` *(Biên tập viên viết mới cách ly từ Fact-Sheet theo 10 Luật Thép v4.0)*
+  - `humanizer-editor` *(Biên tập viên viết mới cách ly từ Fact-Sheet theo 10 Luật Thép v5.0)*
   - `ai-critic` *(Kiểm duyệt viên phản biện độc lập săn Weak-Spot AI + lỗi E-E-A-T / SEO Google)*
 
 ---
@@ -39,7 +39,7 @@ Thư mục cài đặt chuẩn của plugin trên mọi máy: `~/.gemini/config/
 
 ---
 
-## Quy trình Khép Kín 6 Pha (v4.0)
+## Quy trình Khép Kín 6 Pha (v5.0)
 
 Lưu toàn bộ file phiên chạy tại `<Artifact Directory Path>/scratch/<ten_bai>/` (`source.txt`, `fact_sheet.md`, `draft_final.md`, `audit_before.json`, `audit_after.json`, `scorecard.html`).
 
@@ -60,21 +60,21 @@ Tạo `<scratch>/fact_sheet.md` (KHÔNG copy câu văn AI gốc) gồm:
 
 ### Pha 2: Viết mới Cách ly qua `humanizer-editor`
 - Với bài `>= 150` từ: gọi `invoke_subagent` với `TypeName="humanizer-editor"`. **CHỈ cho đọc `fact_sheet.md`** (cấm đọc `source.txt`, chỉ truyền đường dẫn `source.txt` cho `--source` của script đo).
-- `humanizer-editor` tự chạy vòng lặp `analyze_human_score.py` v4.0 tối đa 3 lần cho tới khi `overall_status == "PASS"`.
+- `humanizer-editor` tự chạy vòng lặp `analyze_human_score.py` v5.0 tối đa 3 lần cho tới khi `overall_status == "PASS"`.
 
-### Pha 3: Kiểm định Độc lập 5 Trục (Python v4.0)
+### Pha 3: Kiểm định Độc lập 5 Trục (Python v5.0)
 Xác minh `audit_after.json` đạt đủ toàn bộ cổng xanh:
 - `overall_status == "PASS"`, `human_score >= 92/100`, **`false_flag_risk_pct <= 12%`**
 - 3 trục cốt lõi Zero-AI (`quetext`, `gptzero`, `turnitin`) `>= 90/100`; 2 trục Google (`google_eeat_trust >= 85`, `google_seo_ai_search >= 82`)
 - `weak_spot_window_count == 0`, `bowtie_wrapup_count == 0`, `echo_pair_count == 0`, `cliche_count == 0`, `vague_attribution_count == 0`, `ymyl_hype_count == 0`, `keyword_stuffing == false`
 - `fact_retention_pct >= 95%` (mục tiêu `100%`), `keyword_retention_pct == 100%`, `seo_hygiene.passed == true`
 
-### Pha 4: Phản biện Độc lập & Phẫu thuật (`ai-critic` v4.0)
+### Pha 4: Phản biện Độc lập & Phẫu thuật (`ai-critic` v5.0)
 *(Bắt buộc với bài `>= 350` từ)*
 1. Gọi `invoke_subagent` với `TypeName="ai-critic"`, truyền **chỉ** `<scratch>/draft_final.md` và `<scratch>/audit_after.json`.
 2. `ai-critic` soi đủ **7 hạng mục** (5 lỗi báo oan AI + 2 kiểm định Google E-E-A-T / Answer-First & Query Fan-Out). Nếu trả **`VERDICT: NEEDS_SURGERY`**, gửi `SURGICAL_FIX_LIST` lại cho `humanizer-editor` sửa rồi đo lại xác nhận `PASS`.
 
-### Pha 5: Xuất Dashboard Scorecard v4.0 & Bàn giao
+### Pha 5: Xuất Dashboard Scorecard v5.0 & Bàn giao
 ```powershell
 python "$env:USERPROFILE\.gemini\config\plugins\viet-humanizer\skills\viet-humanizer\scripts\render_scorecard.py" --before "<scratch>/audit_before.json" --after "<scratch>/audit_after.json" --text "<scratch>/draft_final.md" --out "<scratch>/scorecard.html" --critic-verdict "APPROVED_ZERO_AI_EEAT"
 ```
@@ -84,7 +84,7 @@ Bàn giao cho người dùng:
 
 ---
 
-## Chế độ Check Đạo Văn DeepSearch™ (`check_plagiarism.py` v4.2)
+## Chế độ Check Đạo Văn DeepSearch™ (`check_plagiarism.py` v5.0)
 
 Khi người dùng yêu cầu **check đạo văn / đối chiếu trùng lặp** với nguồn web hoặc bài đối thủ (file/URL):
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Viet Humanizer Studio v4.0 — Self-Contained 5-Axis Anti-AI + Google E-E-A-T & AI Search Engine
+Viet Humanizer Studio v5.0 — Self-Contained 5-Axis Anti-AI + Google E-E-A-T, AI Search & Brand Voice Engine
 Combines rigorous 0% AI human-writing verification with official Google Search Central standards:
   Axis 1 — Quetext / Fact-Directness Engine (concrete actors, direct verbs, 0 advisor/aphorism/padding)
   Axis 2 — GPTZero / Burstiness & Paragraph-Rhythm Engine (sentence CV, multi-tier paragraphs 1..5 sents, 0 Weak-Spots)
@@ -133,7 +133,7 @@ TIER5_AI_CLICHES_EN: List[str] = [
     "paramount importance",
 ]
 
-# --- NEW v4.0: Official Google Search Central E-E-A-T & SEO/AI Search Signals ---
+# --- v5.0: Official Google Search Central E-E-A-T & SEO/AI Search Signals ---
 VAGUE_ATTRIBUTION_VI: List[str] = [
     "theo các chuyên gia", "theo nhiều chuyên gia", "theo giới chuyên gia",
     "theo nhiều nguồn tin", "theo một số nguồn tin", "nhiều người cho rằng",
@@ -462,12 +462,53 @@ def compare_with_source(candidate_text: str, source_text: str, keywords: List[st
 
 
 # =============================================================================
-# 4. Core v4.0 5-Axis + E-E-A-T + AI Overviews Analyzer
+# 4. Core v5.0 5-Axis + E-E-A-T + AI Overviews + Brand Voice Analyzer
 # =============================================================================
+def parse_brand_voice_banned(
+    brand_voice_path: Optional[str] = None,
+    banned_words_csv: Optional[str] = None,
+) -> Tuple[Optional[str], List[str]]:
+    """Loads company banned words from Web App Brand Voice JSON (object or array) and/or CSV."""
+    brand_name: Optional[str] = None
+    words: List[str] = []
+
+    if brand_voice_path:
+        raw_obj = json.loads(Path(brand_voice_path).read_text(encoding="utf-8-sig"))
+        profiles = raw_obj if isinstance(raw_obj, list) else [raw_obj]
+        names: List[str] = []
+        for item in profiles:
+            if not isinstance(item, dict):
+                continue
+            nm = str(item.get("name", "")).strip()
+            if nm:
+                names.append(nm)
+            bw = item.get("bannedWords", item.get("banned_words", []))
+            if isinstance(bw, str):
+                words.extend(x.strip() for x in re.split(r"[,;\n]+", bw) if x.strip())
+            elif isinstance(bw, list):
+                words.extend(str(x).strip() for x in bw if str(x).strip())
+        if names:
+            brand_name = ", ".join(names[:3])
+
+    if banned_words_csv:
+        words.extend(x.strip() for x in re.split(r"[,;\n]+", banned_words_csv) if x.strip())
+
+    seen: set[str] = set()
+    deduped: List[str] = []
+    for w in words:
+        norm_w = unicodedata.normalize("NFC", w).lower()
+        if norm_w and norm_w not in seen:
+            seen.add(norm_w)
+            deduped.append(unicodedata.normalize("NFC", w))
+    return brand_name, deduped
+
+
 def analyze_text(
     raw_text: str,
     source_text: Optional[str] = None,
     keywords: Optional[List[str]] = None,
+    banned_words: Optional[List[str]] = None,
+    brand_voice_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     keywords = [k.strip() for k in (keywords or []) if k.strip()]
     seo_hygiene = check_seo_hygiene(raw_text)
@@ -967,6 +1008,31 @@ def analyze_text(
 
     insufficient_prose = (len(sentences) == 0) or (total_words < 10)
 
+    # Brand Voice company banned words scan (parity with Web App Brand Voice)
+    norm_banned = [unicodedata.normalize("NFC", w.strip()) for w in (banned_words or []) if w and w.strip()]
+    brand_voice_violations: List[Dict[str, Any]] = []
+    if norm_banned:
+        norm_raw_lower = unicodedata.normalize("NFC", raw_text).lower()
+        for bw in norm_banned:
+            pat = r"(?<![A-Za-zÀ-ỹĐđ0-9])" + re.escape(bw.lower()) + r"(?![A-Za-zÀ-ỹĐđ0-9])"
+            hits_bw = re.findall(pat, norm_raw_lower)
+            if hits_bw:
+                brand_voice_violations.append({"word": bw, "count": len(hits_bw)})
+                for s in sentences:
+                    if re.search(pat, unicodedata.normalize("NFC", s["text"]).lower()):
+                        s["flags"].append(f"Vi phạm từ cấm Brand Voice: '{bw}'")
+                        s["risk_points"] += 8
+                        if s["risk_points"] >= 12:
+                            s["risk_level"] = "HIGH"
+                        elif s["risk_points"] >= 6 and s["risk_level"] == "LOW":
+                            s["risk_level"] = "MEDIUM"
+
+    if brand_voice_violations:
+        t_trust = max(0, t_trust - min(30, len(brand_voice_violations) * 10))
+        axis_google_eeat = int(round(0.22 * e1_experience + 0.23 * e2_expertise + 0.20 * a_authority + 0.35 * t_trust))
+        if not seo_hygiene["passed"]:
+            axis_google_eeat = min(axis_google_eeat, 40)
+
     # --- Composite Human Score & Independent Zero-AI False-Flag Risk % ---
     human_score = int(round(
         0.25 * axis_quetext
@@ -989,7 +1055,10 @@ def analyze_text(
         + len(vague_attribution_hits) * 10.0
         + len(ymyl_hype_hits) * 12.0
         + (14.0 if stuffed_keywords else 0.0)
+        + len(brand_voice_violations) * 10.0
     )
+    if brand_voice_violations:
+        false_flag_raw = max(false_flag_raw, 18.0)
     if not seo_hygiene["passed"]:
         false_flag_raw = max(false_flag_raw, 78.0)
     false_flag_risk_pct = int(round(max(0.0, min(99.0, false_flag_raw))))
@@ -1026,9 +1095,12 @@ def analyze_text(
         seo_recommendations.append(f"Chống Keyword Stuffing: giảm mật độ từ khóa ({', '.join(stuffed_keywords)}) xuống dưới 2.8%.")
     if wall_of_text_count > 0:
         seo_recommendations.append(f"Tách {wall_of_text_count} đoạn tường chữ (> 170 từ) thành các khối 55–115 từ để dễ đọc trên mobile và dễ trích dẫn trên AI Overviews.")
+    if brand_voice_violations:
+        bv_list = ", ".join(f"'{v['word']}' (x{v['count']})" for v in brand_voice_violations)
+        seo_recommendations.append(f"Tuân thủ Brand Voice: xóa/thay thế các từ cấm công ty đã phát hiện ({bv_list}).")
     seo_recommendations.append("Hậu kiểm xuất bản (Who–How–Why & Provenance): gắn Author Bio người thật + ảnh hiện trường thật (tránh ảnh AI tạo giả) + Schema Article/FAQPage và kiểm tra trên Google Search Console.")
 
-    # --- Strict v4.0 5-Axis PASS Gate ---
+    # --- Strict v5.0 5-Axis PASS Gate ---
     gate_failures: List[str] = []
     if insufficient_prose:
         gate_failures.append("Nội dung văn xuôi quá ngắn (< 10 từ hoặc 0 câu hoàn chỉnh) — chưa đủ dữ liệu chấm 5 trục")
@@ -1064,6 +1136,9 @@ def analyze_text(
         gate_failures.append(f"[Google Spam] Nhồi nhét từ khóa (> 3.2%): {', '.join(stuffed_keywords)}")
     if missing_keywords:
         gate_failures.append(f"[SEO] Thiếu từ khóa bắt buộc: {', '.join(missing_keywords)}")
+    if brand_voice_violations:
+        bv_words = ", ".join(v["word"] for v in brand_voice_violations)
+        gate_failures.append(f"[Brand Voice] Vi phạm {len(brand_voice_violations)} từ cấm công ty: {bv_words}")
     if axis_google_eeat < 82:
         gate_failures.append(f"Trục 4 Google E-E-A-T={axis_google_eeat}/100 < 82")
     if axis_seo_ai_search < 80:
@@ -1083,11 +1158,17 @@ def analyze_text(
         clean_sentences.append(sc)
 
     return {
-        "version": "4.0-5axis-eeat-ai-seo",
+        "version": "5.0-5axis-eeat-ai-seo",
         "overall_status": "PASS" if not gate_failures else "FAIL",
         "human_score": human_score,
         "estimated_ai_risk_pct": estimated_ai_risk,
         "false_flag_risk_pct": false_flag_risk_pct,
+        "brand_voice": {
+            "profile_name": brand_voice_name,
+            "checked_banned_words": len(norm_banned),
+            "violation_count": len(brand_voice_violations),
+            "violations": brand_voice_violations,
+        },
         "axes": {
             "quetext_fact_directness": axis_quetext,
             "gptzero_burstiness_rhythm": axis_gptzero,
@@ -1196,7 +1277,7 @@ def print_report(res: Dict[str, Any]) -> None:
     status_icon = "PASS [0% AI + CHUAN GOOGLE E-E-A-T]" if res["overall_status"] == "PASS" else "FAIL [CAN TOI UU]"
 
     print("=" * 78)
-    print(f"VIET HUMANIZER STUDIO v4.0 (HE THONG KHEP KIN 5 TRUC) | {status_icon}")
+    print(f"VIET HUMANIZER STUDIO v5.0 (HE THONG KHEP KIN 5 TRUC) | {status_icon}")
     print("=" * 78)
     print(f"  Diem tong the 5 truc       : {res['human_score']}/100 | Nguy co bao oan AI: {res['false_flag_risk_pct']}% (<=12%)")
     print("  5 TRUC KIEM DINH CUC BO:")
@@ -1227,7 +1308,7 @@ def print_report(res: Dict[str, Any]) -> None:
 
     if res["gate_failures"]:
         print("-" * 78)
-        print("  LY DO CHUA DAT CHUAN v4.0:")
+        print("  LY DO CHUA DAT CHUAN v5.0:")
         for gf in res["gate_failures"]:
             print(f"    - {gf}")
 
@@ -1240,10 +1321,12 @@ def print_report(res: Dict[str, Any]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Viet Humanizer Studio v4.0 — Self-Contained 5-Axis Anti-AI & Google E-E-A-T Analyzer")
+    parser = argparse.ArgumentParser(description="Viet Humanizer Studio v5.0 — Self-Contained 5-Axis Anti-AI, Google E-E-A-T & Brand Voice Analyzer")
     parser.add_argument("--input", required=True, help="Path to text/markdown file to analyze")
     parser.add_argument("--source", default=None, help="Optional path to original AI draft for fact & overlap comparison")
     parser.add_argument("--keywords", default="", help="Optional comma-separated SEO keywords to verify")
+    parser.add_argument("--brand-voice", default=None, help="Optional path to Brand Voice JSON exported from viethumanizer.io.vn")
+    parser.add_argument("--banned-words", default="", help="Optional comma-separated company banned words to enforce")
     parser.add_argument("--json-out", default=None, help="Optional path to save full JSON audit result")
     parser.add_argument("--quiet", action="store_true", help="Suppress stdout report")
     args = parser.parse_args()
@@ -1253,10 +1336,27 @@ def main() -> int:
         print(f"ERROR: Input file not found: {input_path}", file=sys.stderr)
         return 2
 
-    raw_text = input_path.read_text(encoding="utf-8-sig")
-    source_text = Path(args.source).read_text(encoding="utf-8-sig") if args.source else None
+    try:
+        raw_text = input_path.read_text(encoding="utf-8-sig")
+        source_text = Path(args.source).read_text(encoding="utf-8-sig") if args.source else None
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ERROR: Could not read text file: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        brand_name, banned_words = parse_brand_voice_banned(args.brand_voice, args.banned_words)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"ERROR: Invalid Brand Voice JSON file '{args.brand_voice}': {exc}", file=sys.stderr)
+        return 2
+
     keywords = [k.strip() for k in args.keywords.split(",") if k.strip()] if args.keywords else []
-    result = analyze_text(raw_text, source_text=source_text, keywords=keywords)
+    result = analyze_text(
+        raw_text,
+        source_text=source_text,
+        keywords=keywords,
+        banned_words=banned_words,
+        brand_voice_name=brand_name,
+    )
 
     if args.json_out:
         out_path = Path(args.json_out)

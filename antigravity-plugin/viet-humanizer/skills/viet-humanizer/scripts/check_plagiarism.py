@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Viet Humanizer Studio v4.2 — Deterministic Plagiarism & DeepSearch CLI (check_plagiarism.py)
+Viet Humanizer Studio v5.0 — Deterministic Plagiarism & DeepSearch CLI (check_plagiarism.py)
 Zero external dependencies (Python 3 stdlib only).
 
 Supports:
@@ -52,7 +52,7 @@ TOKEN_RE = re.compile(r"[0-9a-zà-ỹđ]+(?:[.,/%-][0-9a-zà-ỹđ]+)*", re.IGNO
 VI_CHAR_RE = re.compile(r"[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", re.IGNORECASE)
 ZERO_WIDTH_STRIP_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad\u180e]")
 
-USER_AGENT = "VietHumanizerBot/4.2 (+https://viet-humanizer-studio.pages.dev)"
+USER_AGENT = "VietHumanizerBot/5.0 (+https://viethumanizer.io.vn)"
 
 
 def read_text_file_safe(path: str) -> Tuple[Optional[str], Optional[str]]:
@@ -758,8 +758,8 @@ def search_gemini_grounding(fingerprints: List[Dict[str, Any]], gemini_key: str)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Viet Humanizer Studio v4.2 — Check Đạo Văn (Exact + Fuzzy Paraphrase)")
-    parser.add_argument("--version", action="version", version="Viet Humanizer Studio check_plagiarism 4.2.0")
+    parser = argparse.ArgumentParser(description="Viet Humanizer Studio v5.0 — Check Đạo Văn (Exact + Fuzzy Paraphrase)")
+    parser.add_argument("--version", action="version", version="Viet Humanizer Studio check_plagiarism 5.0.0")
     parser.add_argument("--input", required=True, help="Đường dẫn file văn bản cần kiểm tra (UTF-8 / UTF-8 BOM)")
     parser.add_argument("--compare", action="append", default=[], help="File cục bộ hoặc URL nguồn đối chiếu (có thể lặp nhiều lần)")
     parser.add_argument("--web", action="store_true", help="Bật chế độ Quét Web Trực Tuyến (Wikipedia VI/EN + Serper/Gemini nếu có khóa)")
@@ -925,7 +925,7 @@ def main() -> int:
 
     # Human-readable terminal summary
     print("=" * 68)
-    print(f"VIET HUMANIZER STUDIO v4.2 — BÁO CÁO CHECK ĐẠO VĂN ({args.sensitivity.upper()})")
+    print(f"VIET HUMANIZER STUDIO v5.0 — BÁO CÁO CHECK ĐẠO VĂN ({args.sensitivity.upper()})")
     print("=" * 68)
     print(f"Động cơ quét   : {report['webSearchProvider']}")
     print(f"Nguồn đã quét  : {report['sourcesScannedCount']} tài liệu")

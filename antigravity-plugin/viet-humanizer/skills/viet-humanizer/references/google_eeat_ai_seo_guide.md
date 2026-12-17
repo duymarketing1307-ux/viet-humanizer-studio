@@ -1,6 +1,6 @@
 # Chuẩn Content SEO Google Thời Đại AI (E-E-A-T · People-First · AI Overviews)
 
-Tài liệu tham chiếu vận hành cho `viet-humanizer` v4.0 — tổng hợp trực tiếp từ hệ thống **Google Search Central** (*Search Quality Rater Guidelines E-E-A-T*, *SEO Starter Guide*, *Creating Helpful, Reliable, People-First Content*, *Optimizing for Generative AI Features*, *Using Generative AI Content*, *Search Essentials & Spam Policies*).
+Tài liệu tham chiếu vận hành cho `viet-humanizer` v5.0 — tổng hợp trực tiếp từ hệ thống **Google Search Central** (*Search Quality Rater Guidelines E-E-A-T*, *SEO Starter Guide*, *Creating Helpful, Reliable, People-First Content*, *Optimizing for Generative AI Features*, *Using Generative AI Content*, *Search Essentials & Spam Policies*).
 
 ## 1. Quy tắc E-E-A-T (Trustworthiness là trung tâm)
 - **E1 — Experience (Trải nghiệm thực tế):** Mỏ neo thực địa, số đo, địa chỉ, hiện trạng thực tế, trải nghiệm trực tiếp mà bản tóm tắt AI chung chung không có. Chống lỗi *Scaled Content Abuse* (viết lại thông tin chung chung không thêm giá trị).
