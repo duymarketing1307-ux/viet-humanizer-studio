@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Viet Humanizer PenBot — Tự nhiên hóa & SEO Google",
+  "version": "1.0.0",
+  "description": "Bôi đen đoạn văn trên Google Docs, WordPress hoặc bất kỳ trang web nào để sửa tự nhiên 0% AI & kiểm tra đạo văn ngay cùng Bút Bot (viethumanizer.io.vn).",
+  "permissions": ["contextMenus", "activeTab", "scripting"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Viet Humanizer PenBot"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

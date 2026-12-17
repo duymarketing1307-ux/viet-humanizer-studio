@@ -151,7 +151,7 @@ export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) 
     monthKey,
     totalUsers: users.length,
     trialUsers: users.filter((u) => u.plan === 'trial').length,
-    paidUsers: users.filter((u) => u.plan === 'pro' || u.plan === 'premium').length,
+    paidUsers: users.filter((u) => u.plan === 'pro' || u.plan === 'premium' || u.plan === 'agency').length,
     pendingOrders: orders.filter((o) => o.status === 'pending' || o.status === 'underpaid').length,
     totalHumanizeMonth: users.reduce((s, u) => s + u.usage.humanizeRuns, 0),
     totalPlagiarismWebMonth: users.reduce((s, u) => s + u.usage.plagiarismWebRuns, 0),
@@ -214,8 +214,8 @@ export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env })
   if (body.action === 'set_plan') {
     const userId = (body.userId || '').trim();
     const plan = body.plan;
-    if (!userId || !plan || !['free', 'trial', 'pro', 'premium'].includes(plan)) {
-      return jsonResponse({ error: 'Thiếu userId hoặc gói plan hợp lệ (free/trial/pro/premium).' }, 400);
+    if (!userId || !plan || !['free', 'trial', 'pro', 'premium', 'agency'].includes(plan)) {
+      return jsonResponse({ error: 'Thiếu userId hoặc gói plan hợp lệ (free/trial/pro/premium/agency).' }, 400);
     }
     const defaultDays = plan === 'trial' ? 7 : plan === 'free' ? 0 : 30;
     const days = typeof body.durationDays === 'number' ? Math.max(0, Math.min(3650, body.durationDays)) : defaultDays;

@@ -18,7 +18,9 @@ import {
   Wand2,
 } from 'lucide-react';
 import { importDocumentFile } from '../engine/docFiles';
+import { ApiGateError, fixSingleSentence } from '../engine/humanizerClient';
 import type { AuthUserProfile } from '../engine/plans';
+import type { BrandVoiceProfile } from '../engine/studioStorage';
 import { PenBotGuide, PenBotProgress, useSimulatedProgress, type ProgressStage } from './PenBotMascot';
 import {
   extractDomain,
@@ -42,8 +44,10 @@ interface LocalCompareSource {
 interface PlagiarismCheckerProps {
   initialText?: string;
   seedVersion?: number;
+  model?: string;
   customGeminiKey?: string;
   serperApiKey?: string;
+  activeBrandVoice?: BrandVoiceProfile | null;
   isAdmin?: boolean;
   user?: AuthUserProfile | null;
   saasAuthEnabled?: boolean;
@@ -69,8 +73,10 @@ const PLAG_SCAN_STAGES: ProgressStage[] = [
 export default function PlagiarismChecker({
   initialText = '',
   seedVersion = 0,
+  model = 'gemini-4-hydrogen',
   customGeminiKey = '',
   serperApiKey = '',
+  activeBrandVoice = null,
   isAdmin = false,
   user = null,
   saasAuthEnabled = false,
@@ -84,6 +90,7 @@ export default function PlagiarismChecker({
   const allowFetchUrl = !saasAuthEnabled || Boolean(user?.limits.allowFetchUrl);
   const allowExcludeUrls = !saasAuthEnabled || Boolean(user?.limits.allowExcludeUrls);
   const allowDocxPdf = !saasAuthEnabled || Boolean(user?.limits.allowUploadDocxPdf);
+  const allowSurgicalFix = !saasAuthEnabled || Boolean(user?.limits.allowSurgicalFix);
   const maxCompareSources = !saasAuthEnabled ? 25 : user ? user.limits.maxCompareSources : 1;
   const [scanMode, setScanMode] = useState<'web' | 'compare'>('web');
   const [text, setText] = useState<string>(initialText);
@@ -112,7 +119,10 @@ export default function PlagiarismChecker({
 
   const [isFetchingUrl, setIsFetchingUrl] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const scanProg = useSimulatedProgress(isScanning, PLAG_SCAN_STAGES, 420);
+  const [scanStartedAt, setScanStartedAt] = useState<number | null>(null);
+  const [fixingSentIdx, setFixingSentIdx] = useState<number | null>(null);
+  const [fixedSentIndices, setFixedSentIndices] = useState<number[]>([]);
+  const scanProg = useSimulatedProgress(isScanning, PLAG_SCAN_STAGES, 480);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<PlagiarismReport | null>(null);
   const [selectedSentIdx, setSelectedSentIdx] = useState<number | null>(null);
@@ -295,6 +305,12 @@ export default function PlagiarismChecker({
         webSearchProvider: `Đối chiếu trực tiếp ${effectiveCount} nguồn cục bộ (100% chính xác)`,
       });
       setReport(localRep);
+      setFixedSentIndices([]);
+      const firstHit = localRep.sentences.find((s) => s.kind !== 'UNIQUE');
+      if (firstHit) {
+        setSelectedSentIdx(firstHit.sentenceIndex);
+        setSelectedSourceId(firstHit.sourceId);
+      }
       onReportReady?.(localRep);
       onToast(`Hoàn tất đối chiếu: ${localRep.overallPlagiarismPct}% trùng lặp · ${localRep.uniquePct}% độc bản!`);
       return;
@@ -313,7 +329,9 @@ export default function PlagiarismChecker({
       }
     }
 
+    setScanStartedAt(Date.now());
     setIsScanning(true);
+    setFixedSentIndices([]);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (customGeminiKey.trim()) headers['X-Custom-Api-Key'] = customGeminiKey.trim();
@@ -338,6 +356,11 @@ export default function PlagiarismChecker({
         throw new Error(data.error || `Lỗi máy chủ quét đạo văn (HTTP ${res.status})`);
       }
       setReport(data);
+      const firstHit = data.sentences.find((s) => s.kind !== 'UNIQUE');
+      if (firstHit) {
+        setSelectedSentIdx(firstHit.sentenceIndex);
+        setSelectedSourceId(firstHit.sourceId);
+      }
       onReportReady?.(data);
       onQuotaUsed?.();
       onToast(
@@ -347,6 +370,90 @@ export default function PlagiarismChecker({
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi kết nối máy chủ kiểm tra đạo văn.');
     } finally {
       setIsScanning(false);
+    }
+  };
+
+  const handleSurgicalFixSentence = async (sent: SentencePlagiarismMatch) => {
+    if (saasAuthEnabled && !customGeminiKey.trim()) {
+      if (!user) {
+        onRequireAuth?.('Đăng nhập miễn phí (tặng ngay 7 ngày Pro) để dùng nút Sửa nhanh từng câu đạo văn trong 4 giây!');
+        return;
+      }
+      if (!allowSurgicalFix) {
+        onRequireUpgrade?.('Tính năng Sửa riêng từng câu đạo văn 1 chạm dành cho gói Dùng thử Pro / Pro / Premium / Agency.');
+        return;
+      }
+    }
+    setFixingSentIdx(sent.sentenceIndex);
+    setErrorMsg(null);
+    try {
+      const { rewritten } = await fixSingleSentence({
+        sentence: sent.text,
+        mode: 'plagiarism',
+        sourceExcerpt: sent.sourceExcerpt || sent.matchedPhrase,
+        brandVoice: activeBrandVoice,
+        config: { provider: 'gemini', model, customApiKey: customGeminiKey },
+      });
+      // Replace that exact sentence in article text
+      setText((prev) => (prev.includes(sent.text) ? prev.replace(sent.text, rewritten) : prev));
+      setFixedSentIndices((prev) => (prev.includes(sent.sentenceIndex) ? prev : [...prev, sent.sentenceIndex]));
+      setReport((prev) => {
+        if (!prev) return prev;
+        const nextSents = prev.sentences.map((s) =>
+          s.sentenceIndex === sent.sentenceIndex
+            ? { ...s, text: rewritten, kind: 'UNIQUE' as const, similarityPct: 0 }
+            : s
+        );
+        const totalW = Math.max(1, prev.totalWords);
+        let exactW = 0;
+        let paraW = 0;
+        let exactC = 0;
+        let paraC = 0;
+        let uniqC = 0;
+        for (const s of nextSents) {
+          if (s.kind === 'EXACT') {
+            exactC++;
+            exactW += s.wordCount;
+          } else if (s.kind === 'PARAPHRASE') {
+            paraC++;
+            paraW += Math.round(s.wordCount * 0.7);
+          } else {
+            uniqC++;
+          }
+        }
+        const exactPct = Number(Math.min(100, (exactW / totalW) * 100).toFixed(1));
+        const paraPct = Number(Math.min(100 - exactPct, (paraW / totalW) * 100).toFixed(1));
+        const overallPct = Number(Math.min(100, exactPct + paraPct).toFixed(1));
+        const uniquePct = Number(Math.max(0, 100 - overallPct).toFixed(1));
+        const updated: PlagiarismReport = {
+          ...prev,
+          sentences: nextSents,
+          exactSentenceCount: exactC,
+          paraphraseSentenceCount: paraC,
+          uniqueSentenceCount: uniqC,
+          exactMatchPct: exactPct,
+          paraphraseMatchPct: paraPct,
+          overallPlagiarismPct: overallPct,
+          uniquePct,
+        };
+        onReportReady?.(updated);
+        return updated;
+      });
+      // Advance selection to the next remaining flagged sentence if any
+      const nextFlag = report?.sentences.find((s) => s.sentenceIndex !== sent.sentenceIndex && s.kind !== 'UNIQUE');
+      if (nextFlag) {
+        setSelectedSentIdx(nextFlag.sentenceIndex);
+        setSelectedSourceId(nextFlag.sourceId);
+      }
+      onToast(`Đã viết lại sạch câu #${sent.sentenceIndex}! Bạn có thể tiếp tục sửa câu khác hoặc sao chép bài mới.`);
+    } catch (err) {
+      if (err instanceof ApiGateError) {
+        if (err.code === 'AUTH_REQUIRED') onRequireAuth?.(err.message);
+        else if (err.code === 'UPGRADE_REQUIRED' || err.code === 'QUOTA_EXCEEDED') onRequireUpgrade?.(err.message);
+      }
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể sửa câu này lúc này.');
+    } finally {
+      setFixingSentIdx(null);
     }
   };
 
@@ -799,7 +906,7 @@ export default function PlagiarismChecker({
                 </div>
               </div>
 
-              {/* Active sentence side-by-side comparison */}
+              {/* Active sentence side-by-side comparison + 1-Click Surgical Fix */}
               {activeSentence && activeSentence.kind !== 'UNIQUE' && (
                 <div className="plag-compare-callout">
                   <div className="plag-callout-head">
@@ -827,6 +934,40 @@ export default function PlagiarismChecker({
                       </div>
                     </div>
                   </div>
+                  <div className="surgical-fix-bar">
+                    <span className="surgical-fix-hint">
+                      Viết lại riêng câu này để gỡ trùng lặp ngay mà giữ nguyên 100% phần còn lại của bài:
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={fixingSentIdx === activeSentence.sentenceIndex}
+                      onClick={() => void handleSurgicalFixSentence(activeSentence)}
+                    >
+                      {allowSurgicalFix ? <Wand2 size={13} /> : <Lock size={13} />}{' '}
+                      {fixingSentIdx === activeSentence.sentenceIndex
+                        ? 'Bút Bot đang viết lại câu này...'
+                        : 'Sửa riêng câu đạo văn này (~4 giây)'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {fixedSentIndices.length > 0 && (
+                <div className="plag-empty-ok" style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span>
+                    ✓ Đã gỡ đạo văn tại chỗ {fixedSentIndices.length} câu — nội dung bài viết bên trái đã được tự động cập nhật!
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(text);
+                      onToast('Đã sao chép toàn bài viết đã gỡ đạo văn!');
+                    }}
+                  >
+                    <Copy size={13} /> Copy bài đã sửa
+                  </button>
                 </div>
               )}
 
@@ -936,7 +1077,8 @@ export default function PlagiarismChecker({
               title={scanProg.label}
               detail={scanProg.detail}
               percent={scanProg.percent}
-              etaText="Dự kiến ~8–15 giây"
+              startedAt={scanStartedAt ?? undefined}
+              estimatedTotalSec={20}
               milestones={['Phân tích câu', 'Quét Internet', 'So khớp nguồn', 'Báo cáo']}
               activeMilestoneIdx={scanProg.stageIndex}
             />

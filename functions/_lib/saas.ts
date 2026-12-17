@@ -178,7 +178,9 @@ interface DbUsageRow {
 export async function buildAuthUserProfile(db: D1Database, row: DbUserRow): Promise<AuthUserProfile> {
   const role: UserRole = row.role === 'admin' ? 'admin' : 'user';
   let plan: PlanId =
-    row.plan === 'trial' || row.plan === 'pro' || row.plan === 'premium' ? row.plan : 'free';
+    row.plan === 'trial' || row.plan === 'pro' || row.plan === 'premium' || row.plan === 'agency'
+      ? row.plan
+      : 'free';
   let expiresAt = row.plan_expires_at;
   let trialJustExpired = false;
   let daysLeft: number | null = null;
@@ -218,6 +220,42 @@ export async function buildAuthUserProfile(db: D1Database, row: DbUserRow): Prom
   const limits: PlanLimits = role === 'admin' ? ADMIN_UNLIMITED_LIMITS : PLAN_CATALOG[plan].limits;
   const planLabel = role === 'admin' ? 'Admin (Không giới hạn)' : PLAN_CATALOG[plan].name;
 
+  // Ensure/fetch user's unique referral code & referral reward stats (safe if migration pending)
+  let referralCode: string | undefined;
+  let referralStats = { invitedCount: 0, bonusDaysEarned: 0 };
+  try {
+    const existingRef = await db
+      .prepare('SELECT code FROM referral_codes WHERE user_id = ?')
+      .bind(row.id)
+      .first<{ code: string }>();
+    if (existingRef?.code) {
+      referralCode = existingRef.code;
+    } else {
+      const genCode = `VH${randomHex(3).toUpperCase()}`;
+      await db
+        .prepare('INSERT OR IGNORE INTO referral_codes (user_id, code, created_at) VALUES (?, ?, ?)')
+        .bind(row.id, genCode, new Date().toISOString())
+        .run();
+      const afterRef = await db
+        .prepare('SELECT code FROM referral_codes WHERE user_id = ?')
+        .bind(row.id)
+        .first<{ code: string }>();
+      referralCode = afterRef?.code || genCode;
+    }
+    const statRow = await db
+      .prepare('SELECT COUNT(*) AS cnt, COALESCE(SUM(reward_days), 0) AS days FROM referrals WHERE referrer_user_id = ?')
+      .bind(row.id)
+      .first<{ cnt: number; days: number }>();
+    if (statRow) {
+      referralStats = {
+        invitedCount: Number(statRow.cnt || 0),
+        bonusDaysEarned: Number(statRow.days || 0),
+      };
+    }
+  } catch {
+    // Migration 0003 not applied yet — degrade gracefully without breaking auth
+  }
+
   return {
     id: row.id,
     email: row.email,
@@ -230,6 +268,8 @@ export async function buildAuthUserProfile(db: D1Database, row: DbUserRow): Prom
     trialJustExpired,
     limits,
     usage,
+    referralCode,
+    referralStats,
   };
 }
 

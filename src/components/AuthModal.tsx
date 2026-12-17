@@ -5,6 +5,7 @@ import type { AuthUserProfile } from '../engine/plans';
 
 interface AuthModalProps {
   initialMode?: 'login' | 'register';
+  initialReferralCode?: string;
   reason?: string | null;
   onSuccess: (user: AuthUserProfile, message?: string) => void;
   onClose: () => void;
@@ -12,6 +13,7 @@ interface AuthModalProps {
 
 export default function AuthModal({
   initialMode = 'register',
+  initialReferralCode = '',
   reason,
   onSuccess,
   onClose,
@@ -20,6 +22,7 @@ export default function AuthModal({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState(initialReferralCode);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -80,7 +83,12 @@ export default function AuthModal({
     try {
       const res =
         mode === 'register'
-          ? await registerAccount({ email: trimmedEmail, password, fullName: fullName.trim() })
+          ? await registerAccount({
+              email: trimmedEmail,
+              password,
+              fullName: fullName.trim(),
+              referralCode: referralCode.trim() || undefined,
+            })
           : await loginAccount({ email: trimmedEmail, password });
       if (!res.user) throw new Error('Không nhận được thông tin tài khoản.');
       onSuccess(
@@ -219,11 +227,29 @@ export default function AuthModal({
             />
           </div>
 
+          {mode === 'register' && (
+            <div>
+              <label className="field-label" htmlFor="auth-refcode">
+                Mã giới thiệu (tùy chọn — nhập mã để nhận thêm +3 ngày Pro, tổng 10 ngày!)
+              </label>
+              <input
+                id="auth-refcode"
+                type="text"
+                className="text-input"
+                placeholder="Ví dụ: VH7A9C2F (bỏ trống nếu không có)"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+              />
+            </div>
+          )}
+
           <button type="submit" className="btn btn-primary" disabled={submitting} style={{ width: '100%', marginTop: 4 }}>
             {submitting
               ? 'Đang xác thực...'
               : mode === 'register'
-                ? 'Tạo tài khoản & Kích hoạt 7 ngày Pro 0đ'
+                ? referralCode.trim()
+                  ? 'Tạo tài khoản & Nhận 10 ngày Pro 0đ'
+                  : 'Tạo tài khoản & Kích hoạt 7 ngày Pro 0đ'
                 : 'Đăng nhập ngay'}
           </button>
         </form>

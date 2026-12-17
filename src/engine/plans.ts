@@ -1,4 +1,4 @@
-export type PlanId = 'free' | 'trial' | 'pro' | 'premium';
+export type PlanId = 'free' | 'trial' | 'pro' | 'premium' | 'agency';
 export type BillingCycle = 'monthly' | 'yearly';
 export type UserRole = 'user' | 'admin';
 
@@ -16,6 +16,10 @@ export interface PlanLimits {
   allowExcludeUrls: boolean;
   allowFetchUrl: boolean;
   allowBrandExport: boolean;
+  allowSurgicalFix: boolean;
+  allowContentRefresh: boolean;
+  allowWordPressPush: boolean;
+  allowPublicReport: boolean;
 }
 
 export interface PlanDefinition {
@@ -56,6 +60,10 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowExcludeUrls: false,
       allowFetchUrl: false,
       allowBrandExport: false,
+      allowSurgicalFix: false,
+      allowContentRefresh: false,
+      allowWordPressPush: false,
+      allowPublicReport: false,
     },
     highlights: [
       'Kiểm tra độ tự nhiên & độ tin cậy SEO không giới hạn',
@@ -89,6 +97,10 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowExcludeUrls: true,
       allowFetchUrl: true,
       allowBrandExport: true,
+      allowSurgicalFix: true,
+      allowContentRefresh: true,
+      allowWordPressPush: false,
+      allowPublicReport: true,
     },
     highlights: [
       '15 lượt Viết lại tự nhiên chuẩn SEO trong 7 ngày (≤ 3.000 từ/bài)',
@@ -122,21 +134,25 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowExcludeUrls: true,
       allowFetchUrl: true,
       allowBrandExport: true,
+      allowSurgicalFix: true,
+      allowContentRefresh: true,
+      allowWordPressPush: true,
+      allowPublicReport: true,
     },
     highlights: [
-      '60 lượt Viết lại tự nhiên chuẩn SEO / tháng (~100.000 từ)',
-      '50 lượt Kiểm tra Đạo văn trực tuyến + Lấy bài từ URL & Loại trừ URL',
-      '30 lượt Phân tích Đối thủ Top 5 Google & xuất Brief .docx',
-      'Mở khóa đầy đủ tải lên .docx/.pdf & xuất báo cáo Word / PDF duyệt bài',
-      '3 Brand Voice kèm từ cấm công ty + Xuất/Nhập JSON chia sẻ nhóm',
-      'So sánh tới 10 bài đối thủ cùng lúc · Lưu 30 bài lịch sử',
+      '60 lượt Viết lại tự nhiên & Tạo bài từ dàn ý / tháng',
+      '50 lượt Kiểm tra Đạo văn Web + Sửa câu đạo văn & mùi AI 1 chạm',
+      '30 lượt Phân tích Đối thủ Top 5 Google & Làm mới bài cũ theo URL',
+      'Xuất bản WordPress 1 chạm (Meta, Schema FAQ, Google Docs) + Báo cáo Word/PDF',
+      '3 Brand Voice công ty + Link báo cáo duyệt bài chia sẻ công khai',
+      'So sánh tới 10 bài đối thủ · Lưu 30 bài lịch sử',
     ],
   },
   premium: {
     id: 'premium',
-    name: 'Premium (Team / Agency)',
-    badge: 'Hiệu suất tối đa',
-    tagline: 'Dành cho Phòng Marketing, Agency SEO & Sàn BĐS sản xuất hàng trăm bài chuẩn E-E-A-T mỗi tháng.',
+    name: 'Premium (Đội nhóm SEO)',
+    badge: 'Hiệu suất cao',
+    tagline: 'Dành cho Phòng Marketing & Sàn BĐS sản xuất hàng trăm bài chuẩn E-E-A-T mỗi tháng.',
     monthlyPriceVnd: 349000,
     yearlyMonthlyEquivalentVnd: 279000,
     yearlyTotalVnd: 3348000,
@@ -155,14 +171,55 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowExcludeUrls: true,
       allowFetchUrl: true,
       allowBrandExport: true,
+      allowSurgicalFix: true,
+      allowContentRefresh: true,
+      allowWordPressPush: true,
+      allowPublicReport: true,
     },
     highlights: [
-      '250 lượt viết lại tự nhiên chuẩn SEO / tháng (bài dài tới 8.000 từ)',
-      '200 lượt Kiểm tra Đạo văn trực tuyến toàn diện',
-      '120 lượt Phân tích Đối thủ Top 5 Google & Lập dàn ý / tháng',
-      '20 Brand Voice cho nhiều dự án / khách hàng khác nhau + Đồng bộ JSON',
-      'So sánh tới 25 nguồn cùng lúc · Lưu 100 bài lịch sử',
-      'Ưu tiên tốc độ xử lý cao nhất & hỗ trợ trực tiếp cho đội ngũ',
+      '250 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (bài dài tới 8.000 từ)',
+      '200 lượt Kiểm tra Đạo văn Web + Sửa riêng từng câu 1 chạm không giới hạn',
+      '120 lượt Phân tích Đối thủ Top 5 & Làm mới bài cũ theo URL',
+      '20 Brand Voice dự án + Đăng nháp WordPress 1 chạm + Tiện ích Chrome PenBot',
+      'Link báo cáo duyệt bài chia sẻ công khai + Lưu 100 bài lịch sử',
+      'So sánh tới 25 nguồn cùng lúc · Ưu tiên tốc độ xử lý cao',
+    ],
+  },
+  agency: {
+    id: 'agency',
+    name: 'Agency (Doanh nghiệp)',
+    badge: 'Toàn diện nhất',
+    tagline: 'Gói chuyên dụng cho Agency SEO, Tòa soạn & Tập đoàn triển khai nội dung quy mô lớn.',
+    monthlyPriceVnd: 699000,
+    yearlyMonthlyEquivalentVnd: 559000,
+    yearlyTotalVnd: 6708000,
+    ctaLabel: 'Nâng cấp gói Agency',
+    limits: {
+      humanizeRunsPerMonth: 600,
+      maxHumanizeWords: 12000,
+      plagiarismWebRunsPerMonth: 500,
+      maxPlagiarismWords: 12000,
+      serpRunsPerMonth: 300,
+      maxCompareSources: 40,
+      maxBrandVoices: 50,
+      maxHistoryItems: 300,
+      allowUploadDocxPdf: true,
+      allowExportDocxPdf: true,
+      allowExcludeUrls: true,
+      allowFetchUrl: true,
+      allowBrandExport: true,
+      allowSurgicalFix: true,
+      allowContentRefresh: true,
+      allowWordPressPush: true,
+      allowPublicReport: true,
+    },
+    highlights: [
+      '600 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (bài dài tới 12.000 từ)',
+      '500 lượt Kiểm tra Đạo văn Web + 300 lượt Phân tích Đối thủ & Content Refresh',
+      '50 Brand Voice tách biệt cho từng khách hàng / dự án + Đồng bộ JSON',
+      'Link báo cáo duyệt bài White-Label gắn thương hiệu Agency gửi khách duyệt ngay',
+      'Đẩy bài WordPress 1 chạm + Gói Chrome Extension PenBot cho cả đội ngũ',
+      'Ưu tiên xử lý cao nhất & hỗ trợ kỹ thuật trực tiếp 1-1',
     ],
   },
 };
@@ -181,6 +238,10 @@ export const ADMIN_UNLIMITED_LIMITS: PlanLimits = {
   allowExcludeUrls: true,
   allowFetchUrl: true,
   allowBrandExport: true,
+  allowSurgicalFix: true,
+  allowContentRefresh: true,
+  allowWordPressPush: true,
+  allowPublicReport: true,
 };
 
 export interface UsageSnapshot {
@@ -203,6 +264,11 @@ export interface AuthUserProfile {
   trialJustExpired?: boolean;
   limits: PlanLimits;
   usage: UsageSnapshot;
+  referralCode?: string;
+  referralStats?: {
+    invitedCount: number;
+    bonusDaysEarned: number;
+  };
 }
 
 export function formatVnd(amount: number): string {

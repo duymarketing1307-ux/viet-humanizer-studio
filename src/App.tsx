@@ -15,11 +15,14 @@ import {
   FileUp,
   Gauge,
   Gift,
+  Globe,
+  Link2,
   Lock,
   Printer,
   RefreshCw,
   ScanSearch,
   Settings,
+  Share2,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -31,6 +34,7 @@ import { analyzeText, tokenizeWords, type AuditReport } from './engine/analyzer'
 import { VOICE_PROFILES, type VoiceProfileId } from './engine/dictionaries';
 import {
   ApiGateError,
+  fixSingleSentence,
   runHumanizerPipeline,
   type AiProvider,
   type DiscoveredModel,
@@ -39,7 +43,7 @@ import {
   type PipelineResult,
   type ServerStatus,
 } from './engine/humanizerClient';
-import { fetchCurrentUser, logoutAccount } from './engine/authClient';
+import { createSharedReport, fetchCurrentUser, logoutAccount } from './engine/authClient';
 import { ADMIN_UNLIMITED_LIMITS, PLAN_CATALOG, type AuthUserProfile, type PlanLimits } from './engine/plans';
 import { exportReportToDocx, exportScorecardPdf, importDocumentFile } from './engine/docFiles';
 import {
@@ -66,7 +70,9 @@ import SerpOutlineStudio from './components/SerpOutlineStudio';
 import AuthModal from './components/AuthModal';
 import PricingModal from './components/PricingModal';
 import AccountModal from './components/AccountModal';
-import { PenBotGuide, PenBotProgress } from './components/PenBotMascot';
+import PublishKitModal from './components/PublishKitModal';
+import PublicReportView from './components/PublicReportView';
+import { estimateHumanizeSeconds, PenBotGuide, PenBotProgress } from './components/PenBotMascot';
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
 
@@ -107,13 +113,35 @@ function parseTabFromHash(): MainTabId {
   return 'humanizer';
 }
 
+function parseReportSlugFromHash(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = window.location.hash.match(/^#report=([a-zA-Z0-9_-]{4,40})$/);
+  return m ? m[1] : null;
+}
+
 export default function App() {
+  const [publicReportSlug, setPublicReportSlug] = useState<string | null>(parseReportSlugFromHash);
   const [activeAppTab, setActiveAppTab] = useState<MainTabId>(parseTabFromHash);
   const [plagiarismSeedText, setPlagiarismSeedText] = useState<string>('');
   const [plagiarismSeedKey, setPlagiarismSeedKey] = useState<number>(0);
   const [lastPlagiarismReport, setLastPlagiarismReport] = useState<PlagiarismReport | null>(null);
+  const [capturedRefCode, setCapturedRefCode] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const refParam = new URLSearchParams(window.location.search).get('ref') || '';
+      const clean = refParam.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+      if (clean.length >= 5) {
+        sessionStorage.setItem('vh_ref_code', clean);
+        return clean;
+      }
+      return sessionStorage.getItem('vh_ref_code') || '';
+    } catch {
+      return '';
+    }
+  });
 
   const switchAppTab = (next: MainTabId) => {
+    setPublicReportSlug(null);
     setActiveAppTab(next);
     if (typeof window !== 'undefined') {
       const targetHash = next === 'plagiarism' ? '#plagiarism' : next === 'serp' ? '#serp' : '#humanizer';
@@ -125,6 +153,7 @@ export default function App() {
 
   useEffect(() => {
     const syncFromUrl = () => {
+      setPublicReportSlug(parseReportSlugFromHash());
       setActiveAppTab(parseTabFromHash());
     };
     window.addEventListener('hashchange', syncFromUrl);
@@ -215,21 +244,44 @@ export default function App() {
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [isRunning, setIsRunning] = useState(false);
+  const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
   const [progress, setProgress] = useState<PipelineProgress | null>(null);
   const [smoothPct, setSmoothPct] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fixingAiSentIdx, setFixingAiSentIdx] = useState<number | null>(null);
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [creatingShareLink, setCreatingShareLink] = useState(false);
+  const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
 
-  // Smoothly interpolate % between real pipeline phases so user always sees live movement
+  // Accept ?text=... handoff from Chrome Extension PenBot cleanly on mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const incomingText = (params.get('text') || '').trim();
+    if (incomingText.length >= 10) {
+      if (window.location.hash === '#plagiarism') {
+        setPlagiarismSeedText(incomingText);
+        setPlagiarismSeedKey((k) => k + 1);
+      } else {
+        setSourceText(incomingText);
+      }
+      // Clean query param while keeping hash
+      const cleanUrl = `${window.location.pathname}${window.location.hash || '#humanizer'}`;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  }, []);
+
+  // Smoothly interpolate % at a realistic pace calibrated to real pipeline timing
   useEffect(() => {
     if (!isRunning || !progress) {
       setSmoothPct(0);
       return;
     }
     setSmoothPct((prev) => Math.max(prev, progress.percent));
-    const ceiling = Math.min(96, progress.percent + 18);
+    const ceiling = Math.min(95, progress.percent + 14);
     const t = window.setInterval(() => {
       setSmoothPct((prev) => (prev < ceiling ? prev + 1 : prev));
-    }, 900);
+    }, 1500);
     return () => window.clearInterval(t);
   }, [isRunning, progress]);
 
@@ -502,6 +554,8 @@ export default function App() {
       return;
     }
     setErrorMsg(null);
+    setRunStartedAt(Date.now());
+    setLastShareUrl(null);
     setIsRunning(true);
     setManualAudit(null);
     setActiveRightTab('output');
@@ -580,12 +634,122 @@ export default function App() {
     });
   };
 
+  const handleSurgicalFixAiSentence = async (sentIndex: number, sentText: string, flags: string[]) => {
+    if (saasAuthEnabled && !currentUser && !(isAdmin && settings.customApiKey.trim())) {
+      openAuthGate('register', 'Đăng nhập miễn phí (tặng 7 ngày Pro) để sửa nhanh từng câu mùi AI chỉ trong 4 giây!');
+      return;
+    }
+    if (saasAuthEnabled && currentUser && !isAdmin && !effectiveLimits.allowSurgicalFix) {
+      openUpgradeGate('Tính năng Sửa riêng từng câu mùi AI 1 chạm dành cho gói Dùng thử Pro / Pro / Premium / Agency.');
+      return;
+    }
+    setFixingAiSentIdx(sentIndex);
+    setErrorMsg(null);
+    try {
+      const targetBase = editedOutput.trim() ? editedOutput : sourceText;
+      const { rewritten } = await fixSingleSentence({
+        sentence: sentText,
+        mode: 'ai',
+        issues: flags,
+        surroundingContext: targetBase.slice(0, 700),
+        voiceId,
+        brandVoice: activeBrandVoice,
+        keywords: keywordsList,
+        config: {
+          provider: 'gemini',
+          model: isAdmin ? settings.model : '',
+          customApiKey: isAdmin ? settings.customApiKey : '',
+        },
+      });
+      const nextText = targetBase.includes(sentText) ? targetBase.replace(sentText, rewritten) : targetBase;
+      if (editedOutput.trim()) {
+        setEditedOutput(nextText);
+      } else {
+        setSourceText(nextText);
+      }
+      const nextAudit = analyzeText(
+        nextText,
+        editedOutput.trim() ? sourceText : undefined,
+        keywordsList,
+        activeBrandVoice?.bannedPhrases || []
+      );
+      setManualAudit(nextAudit);
+      showToast(`Đã sửa mượt câu #${sentIndex} — Độ tự nhiên hiện tại: ${nextAudit.humanScore}/100 (Báo oan ${nextAudit.falseFlagRiskPct}%)!`);
+    } catch (err) {
+      if (err instanceof ApiGateError) {
+        if (err.code === 'AUTH_REQUIRED') openAuthGate('register', err.message);
+        else if (err.code === 'UPGRADE_REQUIRED' || err.code === 'QUOTA_EXCEEDED') openUpgradeGate(err.message);
+      }
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể sửa câu này lúc này.');
+    } finally {
+      setFixingAiSentIdx(null);
+    }
+  };
+
+  const handleCreatePublicReport = async () => {
+    const article = editedOutput.trim() || sourceText.trim();
+    if (!article || !activeAudit) {
+      setErrorMsg('Cần có bài viết và kết quả kiểm định trước khi tạo link duyệt bài.');
+      return;
+    }
+    if (saasAuthEnabled && !currentUser) {
+      openAuthGate('register', 'Đăng nhập miễn phí (tặng ngay 7 ngày Pro) để tạo link báo cáo duyệt bài chia sẻ công khai!');
+      return;
+    }
+    if (saasAuthEnabled && currentUser && !isAdmin && !effectiveLimits.allowPublicReport) {
+      openUpgradeGate('Tính năng Tạo link báo cáo duyệt bài công khai dành cho gói Dùng thử Pro / Pro / Premium / Agency.');
+      return;
+    }
+    setCreatingShareLink(true);
+    setErrorMsg(null);
+    try {
+      const res = await createSharedReport({
+        title: deriveArticleTitle(article),
+        brandName: activeBrandVoice?.name || currentUser?.fullName || 'Viet Humanizer Studio',
+        articleText: article,
+        humanScore: activeAudit.humanScore,
+        falseFlagRiskPct: activeAudit.falseFlagRiskPct,
+        axes: activeAudit.axes as unknown as Record<string, number>,
+        plagiarismSummary: lastPlagiarismReport
+          ? {
+              uniquePct: lastPlagiarismReport.uniquePct,
+              overallPlagiarismPct: lastPlagiarismReport.overallPlagiarismPct,
+              sourcesScannedCount: lastPlagiarismReport.sourcesScannedCount,
+            }
+          : null,
+      });
+      setLastShareUrl(res.shareUrl);
+      await navigator.clipboard.writeText(res.shareUrl).catch(() => {});
+      showToast('Đã tạo & sao chép link báo cáo duyệt bài công khai — gửi ngay cho sếp / khách hàng!');
+    } catch (err) {
+      const e = err as Error & { code?: string };
+      if (e.code === 'AUTH_REQUIRED') openAuthGate('register', e.message);
+      else if (e.code === 'UPGRADE_REQUIRED') openUpgradeGate(e.message);
+      setErrorMsg(e.message || 'Không tạo được link báo cáo lúc này.');
+    } finally {
+      setCreatingShareLink(false);
+    }
+  };
+
   const displayScore = activeAudit?.humanScore ?? 0;
   const displayFf = activeAudit?.falseFlagRiskPct ?? 0;
   const arcTotal = 282.74;
   const arcFill = Number(((arcTotal * displayScore) / 100).toFixed(2));
   const gaugeColor = displayScore >= 92 ? '#10B981' : displayScore >= 78 ? '#F59E0B' : '#EF4444';
   const ffClass = displayFf <= 12 ? 'ff-ok' : displayFf <= 25 ? 'ff-warn' : 'ff-bad';
+
+  if (publicReportSlug) {
+    return (
+      <>
+        <PublicReportView
+          slug={publicReportSlug}
+          onExitToStudio={() => switchAppTab('humanizer')}
+          onToast={showToast}
+        />
+        {toast && <div className="toast">{toast}</div>}
+      </>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -597,7 +761,7 @@ export default function App() {
             <div>
               <div className="brand-title">
                 Viet Humanizer
-                {isAdmin && <span className="ver-pill">Admin · v6.3</span>}
+                {isAdmin && <span className="ver-pill">Admin · v7.0</span>}
               </div>
               <div className="brand-sub">
                 {isAdmin
@@ -797,9 +961,14 @@ export default function App() {
                     <button key="user-acct-btn" type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAccountModal(true)}>
                       {isAdmin ? 'Mở bảng Quản trị' : 'Xem hạn mức'}
                     </button>
-                    {!isAdmin && currentUser.plan !== 'premium' && (
+                    {!isAdmin && currentUser.plan !== 'agency' && (
                       <button key="user-upgrade-btn" type="button" className="btn btn-primary btn-sm" onClick={() => openUpgradeGate()}>
-                        <Crown size={13} /> {currentUser.plan === 'pro' ? 'Nâng cấp Premium' : 'Nâng cấp Pro'}
+                        <Crown size={13} />{' '}
+                        {currentUser.plan === 'premium'
+                          ? 'Nâng cấp Agency'
+                          : currentUser.plan === 'pro'
+                            ? 'Nâng cấp Premium'
+                            : 'Nâng cấp Pro'}
                       </button>
                     )}
                   </div>
@@ -884,7 +1053,8 @@ export default function App() {
           title={progress.label}
           detail={progress.detail}
           percent={smoothPct || progress.percent}
-          etaText="Dự kiến ~15–30 giây"
+          startedAt={runStartedAt ?? undefined}
+          estimatedTotalSec={estimateHumanizeSeconds(sourceWordCount)}
           milestones={['Đánh giá', 'Khóa dữ kiện', 'Viết mới', 'Rà soát & Hoàn thiện']}
           activeMilestoneIdx={
             progress.phase === 'audit'
@@ -1169,6 +1339,22 @@ export default function App() {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
+                    onClick={() => setShowPublishModal(true)}
+                  >
+                    <Globe size={14} color="#7444fd" /> Xuất bản WordPress &amp; SEO Kit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={creatingShareLink}
+                    onClick={() => void handleCreatePublicReport()}
+                  >
+                    {!saasAuthEnabled || effectiveLimits.allowPublicReport ? <Share2 size={14} /> : <Lock size={13} />}{' '}
+                    {creatingShareLink ? 'Đang tạo link...' : 'Tạo link duyệt bài'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => {
                       setPlagiarismSeedText(editedOutput || sourceText);
                       setPlagiarismSeedKey((k) => k + 1);
@@ -1183,11 +1369,48 @@ export default function App() {
                   <ScanSearch size={14} /> Đo lại sau khi tự sửa
                 </button>
               </div>
+              {lastShareUrl && (
+                <div className="share-link-banner">
+                  <Link2 size={15} color="#047857" style={{ flexShrink: 0 }} />
+                  <span style={{ flex: 1, minWidth: 160, overflowWrap: 'anywhere' }}>
+                    Link báo cáo duyệt bài: <strong>{lastShareUrl}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(lastShareUrl);
+                      showToast('Đã sao chép link báo cáo duyệt bài!');
+                    }}
+                  >
+                    <Copy size={12} /> Copy link
+                  </button>
+                  <a href={lastShareUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                    Mở xem trước
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
           {activeAudit && !result && (
             <div className="export-bar">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowPublishModal(true)}
+              >
+                <Globe size={14} color="#7444fd" /> Xuất bản WordPress &amp; SEO Kit
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={creatingShareLink}
+                onClick={() => void handleCreatePublicReport()}
+              >
+                {!saasAuthEnabled || effectiveLimits.allowPublicReport ? <Share2 size={14} /> : <Lock size={13} />}{' '}
+                {creatingShareLink ? 'Đang tạo link...' : 'Tạo link duyệt bài'}
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -1467,7 +1690,20 @@ export default function App() {
                       <span>{s.riskLevel}</span>
                     </div>
                     <div>{s.text}</div>
-                    {s.flags.length > 0 && <div className="sent-flag">{s.flags.join(' · ')}</div>}
+                    {s.flags.length > 0 && (
+                      <div className="sent-flag-row">
+                        <div className="sent-flag">{s.flags.join(' · ')}</div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm sent-fix-btn"
+                          disabled={fixingAiSentIdx === s.index}
+                          onClick={() => void handleSurgicalFixAiSentence(s.index, s.text, s.flags)}
+                        >
+                          {!saasAuthEnabled || effectiveLimits.allowSurgicalFix ? <Wand2 size={12} /> : <Lock size={12} />}{' '}
+                          {fixingAiSentIdx === s.index ? 'Đang sửa...' : 'Sửa riêng câu này (~4s)'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1485,8 +1721,10 @@ export default function App() {
         <PlagiarismChecker
           initialText={plagiarismSeedText}
           seedVersion={plagiarismSeedKey}
+          model={isAdmin ? settings.model : ''}
           customGeminiKey={isAdmin ? settings.customApiKey : ''}
           serperApiKey={isAdmin ? settings.serperApiKey || '' : ''}
+          activeBrandVoice={activeBrandVoice}
           isAdmin={isAdmin}
           user={currentUser}
           saasAuthEnabled={saasAuthEnabled}
@@ -1516,6 +1754,7 @@ export default function App() {
           customGeminiKey={isAdmin ? settings.customApiKey : ''}
           serperApiKey={isAdmin ? settings.serperApiKey || '' : ''}
           serperConfiguredOnServer={Boolean(serverStatus?.serperConfigured)}
+          activeBrandVoice={activeBrandVoice}
           isAdmin={isAdmin}
           user={currentUser}
           saasAuthEnabled={saasAuthEnabled}
@@ -1529,7 +1768,13 @@ export default function App() {
             setManualAudit(null);
             setEditedOutput('');
             switchAppTab('humanizer');
-            showToast(`Đã đưa dàn ý & từ khóa "${kw}" sang mục Viết lại tự nhiên!`);
+            showToast(`Đã đưa nội dung & từ khóa "${kw}" sang mục Viết lại tự nhiên!`);
+          }}
+          onSendDraftToPlagiarism={(draftText) => {
+            setPlagiarismSeedText(draftText);
+            setPlagiarismSeedKey((k) => k + 1);
+            switchAppTab('plagiarism');
+            showToast('Đã chuyển bài nháp SEO sang mục Kiểm tra Đạo văn!');
           }}
           onToast={showToast}
         />
@@ -1596,11 +1841,18 @@ export default function App() {
       {showAuthModal && (
         <AuthModal
           initialMode={authInitialMode}
+          initialReferralCode={capturedRefCode}
           reason={authReason}
           onSuccess={(u, msg) => {
             setCurrentUser(u);
             setShowAuthModal(false);
             setAuthReason(null);
+            setCapturedRefCode('');
+            try {
+              sessionStorage.removeItem('vh_ref_code');
+            } catch {
+              // ignore
+            }
             if (msg) showToast(msg);
           }}
           onClose={() => {
@@ -1609,6 +1861,24 @@ export default function App() {
           }}
         />
       )}
+
+      <PublishKitModal
+        open={showPublishModal}
+        onClose={() => setShowPublishModal(false)}
+        articleMarkdown={editedOutput.trim() || sourceText.trim()}
+        keyword={keywordsList[0] || ''}
+        user={currentUser}
+        saasAuthEnabled={saasAuthEnabled}
+        onRequireAuth={(reason) => {
+          setShowPublishModal(false);
+          openAuthGate('register', reason);
+        }}
+        onRequireUpgrade={(reason) => {
+          setShowPublishModal(false);
+          openUpgradeGate(reason);
+        }}
+        onToast={showToast}
+      />
 
       {showPricingModal && (
         <PricingModal

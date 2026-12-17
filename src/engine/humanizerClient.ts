@@ -67,7 +67,8 @@ async function callLlm(
   systemPrompt: string,
   userPrompt: string,
   temperature = 0.72,
-  billing?: { phase: 'start' | 'continue'; pipelineToken?: string; wordCount?: number }
+  billing?: { phase: 'start' | 'continue'; pipelineToken?: string; wordCount?: number },
+  opts?: { maxTokens?: number; thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' }
 ): Promise<{ text: string; pipelineToken?: string }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (cfg.customApiKey && cfg.customApiKey.trim()) {
@@ -90,7 +91,8 @@ async function callLlm(
       systemPrompt,
       userPrompt,
       temperature,
-      maxTokens: 8192,
+      maxTokens: opts?.maxTokens ?? 6144,
+      ...(opts?.thinkingLevel ? { thinkingLevel: opts.thinkingLevel } : {}),
     }),
   });
 
@@ -215,10 +217,20 @@ VĂN BẢN GỐC:
 ${sourceText}
 """`;
 
-  const phase1Res = await callLlm(config, factSheetSystem, factSheetUser, 0.3, {
-    phase: 'start',
-    wordCount: beforeAudit.summary.totalWords,
-  });
+  const articleTokenBudget = Math.min(8192, Math.max(2048, Math.round(beforeAudit.summary.totalWords * 6)));
+  const factSheetBudget = Math.min(4096, Math.max(1536, Math.round(beforeAudit.summary.totalWords * 4)));
+
+  const phase1Res = await callLlm(
+    config,
+    factSheetSystem,
+    factSheetUser,
+    0.3,
+    {
+      phase: 'start',
+      wordCount: beforeAudit.summary.totalWords,
+    },
+    { maxTokens: factSheetBudget, thinkingLevel: 'MINIMAL' }
+  );
   const factSheet = phase1Res.text;
   const pipelineToken = phase1Res.pipelineToken;
 
@@ -227,7 +239,7 @@ ${sourceText}
     phase: 'draft',
     label: 'Bước 3/5 — Viết lại tự nhiên như người thật',
     detail: `Đang biên tập mới theo phong cách "${activeVoiceName}" chuẩn SEO Google...`,
-    percent: 50,
+    percent: 42,
   });
 
   const editorSystem = `Bạn là Biên tập viên Khử mùi AI & Chuyên gia Content SEO Google E-E-A-T v5.0 viết tiếng Việt 100% người thật.
@@ -259,21 +271,36 @@ Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các
 
 ${factSheet}`;
 
-  const phase2Res = await callLlm(config, editorSystem, editorUser, 0.78, {
-    phase: 'continue',
-    pipelineToken,
-  });
+  const phase2Res = await callLlm(
+    config,
+    editorSystem,
+    editorUser,
+    0.78,
+    {
+      phase: 'continue',
+      pipelineToken,
+    },
+    { maxTokens: articleTokenBudget, thinkingLevel: 'MINIMAL' }
+  );
   let draft = cleanMarkdownOutput(phase2Res.text);
   let audit = analyzeText(draft, sourceText, keywords, customBanned);
   let passesUsed = 1;
 
-  // PHA 3: Vòng lặp tự vá lỗi 5 trục (tối đa 3 vòng tự sửa nếu chưa PASS)
-  for (let loop = 1; loop <= 3 && audit.overallStatus === 'FAIL'; loop++) {
+  const isNearPerfect = (a: AuditReport) =>
+    a.overallStatus === 'PASS' ||
+    (a.humanScore >= 93 &&
+      a.falseFlagRiskPct <= 12 &&
+      a.summary.clicheCount === 0 &&
+      a.summary.bowtieWrapupCount === 0 &&
+      a.summary.echoPairCount === 0);
+
+  // PHA 3: Vòng lặp tự vá lỗi 5 trục (tối đa 2 vòng thông minh + dừng sớm khi đã đạt chuẩn xanh)
+  for (let loop = 1; loop <= 2 && !isNearPerfect(audit); loop++) {
     onProgress({
       phase: 'surgery',
-      label: `Bước 4/5 — Tinh chỉnh độ tự nhiên (Lượt ${loop}/3)`,
+      label: `Bước 4/5 — Tinh chỉnh độ tự nhiên (Lượt ${loop}/2)`,
       detail: `Đang hoàn thiện thêm ${audit.gateFailures.length} chi tiết để bài đọc mượt và tự nhiên hơn...`,
-      percent: 58 + loop * 8,
+      percent: 58 + loop * 10,
     });
 
     const missingFactBlock =
@@ -282,7 +309,7 @@ ${factSheet}`;
         ? `\nBẢNG FACT_SHEET ĐỂ BỔ SUNG SỐ LIỆU THIẾU:\n${factSheet}\n`
         : '';
 
-    const fixPrompt = `Bản viết hiện tại chưa đạt chuẩn khép kín 4 trục. Hãy sửa TRIỆT ĐỂ các lỗi dưới đây trên đúng bài viết này:
+    const fixPrompt = `Bản viết hiện tại chưa đạt chuẩn khép kín 5 trục. Hãy sửa TRIỆT ĐỂ các lỗi dưới đây trên đúng bài viết này:
 - LƯU Ý NHỊP ĐOẠN: Nếu đang có quá nhiều đoạn 1 câu rời rạc, hãy GOM các câu cùng ý thành đoạn 3–5 câu liền mạch (chỉ giữ 1–2 đoạn 1 câu nhấn mạnh).
 - LƯU Ý NHỊP CÂU (CHỐNG BÁO OAN GPTZERO): Nếu CV câu < 0.34 hoặc có vùng trượt yếu (Weak-Spot), BẮT BUỘC chẻ gọn một số câu dài thành các câu dữ kiện ngắn 9–13 từ (chứa mốc năm/số liệu/địa danh thật) đứng xen giữa các câu dài 25–35 từ, đồng thời xoay vòng kiểu mở câu (Thời gian / Địa điểm / Điều kiện / Số liệu / Chủ thể).
 - Giữ 100% số liệu đã có và từ khóa ${kwText}.
@@ -296,37 +323,48 @@ ${draft}
 Chỉ trả về toàn văn bài viết đã sửa sạch sẽ (Markdown), không giải thích thêm.`;
 
     try {
-      const candRes = await callLlm(config, editorSystem, fixPrompt, 0.65, {
-        phase: 'continue',
-        pipelineToken,
-      });
+      const candRes = await callLlm(
+        config,
+        editorSystem,
+        fixPrompt,
+        0.65,
+        {
+          phase: 'continue',
+          pipelineToken,
+        },
+        { maxTokens: articleTokenBudget, thinkingLevel: 'MINIMAL' }
+      );
       const candidate = cleanMarkdownOutput(candRes.text);
       const candAudit = analyzeText(candidate, sourceText, keywords, customBanned);
-      if (
+      const improved =
         candAudit.humanScore > audit.humanScore ||
-        (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct)
-      ) {
+        (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct);
+      if (improved) {
         draft = candidate;
         audit = candAudit;
       }
       passesUsed++;
+      if (!improved) break;
     } catch {
       // Keep the best already-generated humanized draft instead of failing the entire run
       break;
     }
   }
 
-  // PHA 4: Phản biện độc lập (AI Critic)
+  // PHA 4: Phản biện độc lập (AI Critic) — tự bỏ qua nếu bài đã đạt mức xuất sắc >= 95 & báo oan <= 10%
   let criticVerdict = 'PASS_5_AXIS_LOCAL';
-  if (runCriticPass && audit.summary.totalWords >= 220) {
+  const alreadyElite = audit.overallStatus === 'PASS' && audit.humanScore >= 95 && audit.falseFlagRiskPct <= 10;
+  if (alreadyElite) {
+    criticVerdict = 'PASS_5_AXIS_ELITE (≥95% tự nhiên)';
+  } else if (runCriticPass && audit.summary.totalWords >= 220) {
     onProgress({
       phase: 'critic',
       label: 'Bước 4/5 — Rà soát độc lập chất lượng văn phong',
       detail: 'Đang kiểm tra lần cuối câu chốt đoạn, nhịp đọc và độ tin cậy nội dung...',
-      percent: 84,
+      percent: 82,
     });
 
-    const criticSystem = `Bạn là Kiểm duyệt viên Phản biện Khử AI & Chuyên gia SEO Google E-E-A-T (ai-critic v4.0). Đọc mù bản thảo và chỉ số 5 trục để săn 7 lỗi tinh vi:
+    const criticSystem = `Bạn là Kiểm duyệt viên Phản biện Khử AI & Chuyên gia SEO Google E-E-A-T (ai-critic v5.0). Đọc mù bản thảo và chỉ số 5 trục để săn 7 lỗi tinh vi:
 1. Câu chốt "thắt nơ" cuối đoạn không mang dữ kiện mới.
 2. Lặp ý ngữ nghĩa giữa 2 câu kề nhau.
 3. Nhịp đoạn quá đều hoặc có đoạn tường chữ > 165 từ.
@@ -345,10 +383,17 @@ BẢN THẢO:
 ${draft}`;
 
     try {
-      const criticCall = await callLlm(config, criticSystem, criticInput, 0.3, {
-        phase: 'continue',
-        pipelineToken,
-      });
+      const criticCall = await callLlm(
+        config,
+        criticSystem,
+        criticInput,
+        0.3,
+        {
+          phase: 'continue',
+          pipelineToken,
+        },
+        { maxTokens: 1024, thinkingLevel: 'MINIMAL' }
+      );
       const criticRes = criticCall.text;
       if (/APPROVED_ZERO_AI/i.test(criticRes)) {
         criticVerdict = 'APPROVED_ZERO_AI_EEAT (AI Critic)';
@@ -357,7 +402,7 @@ ${draft}`;
           phase: 'surgery',
           label: 'Bước 5/5 — Hoàn thiện lần cuối',
           detail: 'Đang chuốt lại các chi tiết cuối cùng trước khi bàn giao...',
-          percent: 92,
+          percent: 91,
         });
 
         const surgeryPrompt = `Hãy sửa gọn gàng các điểm yếu sau do Kiểm duyệt viên Phản biện chỉ ra (giữ 100% số liệu trong bài, giữ từ khóa ${kwText}, giữ nhịp đoạn đa tầng 1..5 câu và đảm bảo không phát sinh từ sáo rỗng):
@@ -370,10 +415,17 @@ ${draft}
 
 Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
 
-        const patchCall = await callLlm(config, editorSystem, surgeryPrompt, 0.6, {
-          phase: 'continue',
-          pipelineToken,
-        });
+        const patchCall = await callLlm(
+          config,
+          editorSystem,
+          surgeryPrompt,
+          0.6,
+          {
+            phase: 'continue',
+            pipelineToken,
+          },
+          { maxTokens: articleTokenBudget, thinkingLevel: 'MINIMAL' }
+        );
         const patched = cleanMarkdownOutput(patchCall.text);
         const patchedAudit = analyzeText(patched, sourceText, keywords, customBanned);
         if (
@@ -406,5 +458,102 @@ Chỉ trả về toàn văn bài viết hoàn chỉnh (Markdown).`;
     afterAudit: audit,
     criticVerdict,
     passesUsed,
+  };
+}
+
+/**
+ * Upgrade #1: 1-Click Surgical Fix for a single flagged AI or Plagiarism sentence (~3-5s).
+ */
+export async function fixSingleSentence(params: {
+  sentence: string;
+  mode: 'ai' | 'plagiarism';
+  issues?: string[];
+  sourceExcerpt?: string;
+  surroundingContext?: string;
+  voiceId?: VoiceProfileId;
+  brandVoice?: BrandVoiceProfile | null;
+  keywords?: string[];
+  config: LlmConfig;
+}): Promise<{ rewritten: string }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (params.config.customApiKey?.trim()) {
+    headers['X-Custom-Api-Key'] = params.config.customApiKey.trim();
+  }
+  const profile = VOICE_PROFILES.find((v) => v.id === params.voiceId) || VOICE_PROFILES[0];
+  const res = await fetch('/api/fix-sentence', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      sentence: params.sentence,
+      mode: params.mode,
+      issues: params.issues || [],
+      sourceExcerpt: params.sourceExcerpt || '',
+      surroundingContext: params.surroundingContext || '',
+      voiceRule: params.brandVoice?.toneRule || profile.promptRule,
+      bannedPhrases: params.brandVoice?.bannedPhrases || [],
+      keywords: params.keywords || [],
+      model: params.config.model,
+    }),
+  });
+  const data = (await res.json()) as { rewritten?: string; error?: string; code?: string };
+  if (!res.ok || !data.rewritten) {
+    throw new ApiGateError(data.error || `Không thể sửa câu này (${res.status})`, res.status, data.code);
+  }
+  return { rewritten: data.rewritten.trim() };
+}
+
+/**
+ * Upgrade #2: Generate a complete E-E-A-T Answer-First SEO draft directly from a SERP Outline.
+ */
+export async function generateDraftFromOutline(params: {
+  keyword: string;
+  h1: string;
+  answerFirstIntro: string;
+  h2Sections: Array<{ heading: string; intent?: string; keyPoints?: string[]; h3List?: string[] }>;
+  requiredEntities: string[];
+  faqQuestions: string[];
+  targetWordCount: number;
+  voiceId?: VoiceProfileId;
+  brandVoice?: BrandVoiceProfile | null;
+  config: LlmConfig;
+}): Promise<{ draft: string; metaTitle: string; metaDescription: string; slug: string }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (params.config.customApiKey?.trim()) {
+    headers['X-Custom-Api-Key'] = params.config.customApiKey.trim();
+  }
+  const profile = VOICE_PROFILES.find((v) => v.id === params.voiceId) || VOICE_PROFILES[0];
+  const res = await fetch('/api/draft-from-outline', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      keyword: params.keyword,
+      h1: params.h1,
+      answerFirstIntro: params.answerFirstIntro,
+      h2Sections: params.h2Sections,
+      requiredEntities: params.requiredEntities,
+      faqQuestions: params.faqQuestions,
+      targetWordCount: params.targetWordCount,
+      voiceName: params.brandVoice ? params.brandVoice.name : profile.name,
+      voiceRule: params.brandVoice?.toneRule || profile.promptRule,
+      bannedPhrases: params.brandVoice?.bannedPhrases || [],
+      model: params.config.model,
+    }),
+  });
+  const data = (await res.json()) as {
+    draft?: string;
+    metaTitle?: string;
+    metaDescription?: string;
+    slug?: string;
+    error?: string;
+    code?: string;
+  };
+  if (!res.ok || !data.draft) {
+    throw new ApiGateError(data.error || `Không thể tạo bài nháp từ dàn ý (${res.status})`, res.status, data.code);
+  }
+  return {
+    draft: data.draft.trim(),
+    metaTitle: data.metaTitle || params.h1,
+    metaDescription: data.metaDescription || params.answerFirstIntro.slice(0, 155),
+    slug: data.slug || '',
   };
 }

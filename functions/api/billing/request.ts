@@ -7,7 +7,7 @@ import {
 import { getAuthenticatedUser, jsonResponse, randomHex } from '../../_lib/saas';
 
 interface UpgradeBody {
-  requestedPlan?: 'pro' | 'premium';
+  requestedPlan?: 'pro' | 'premium' | 'agency';
   billingCycle?: BillingCycle;
   note?: string;
 }
@@ -57,9 +57,16 @@ export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env })
     return jsonResponse({ error: 'Payload JSON không hợp lệ.' }, 400);
   }
 
-  const requestedPlan = body.requestedPlan === 'premium' ? 'premium' : body.requestedPlan === 'pro' ? 'pro' : null;
+  const requestedPlan =
+    body.requestedPlan === 'agency'
+      ? 'agency'
+      : body.requestedPlan === 'premium'
+        ? 'premium'
+        : body.requestedPlan === 'pro'
+          ? 'pro'
+          : null;
   if (!requestedPlan) {
-    return jsonResponse({ error: 'Gói nâng cấp phải là Pro hoặc Premium.' }, 400);
+    return jsonResponse({ error: 'Gói nâng cấp phải là Pro, Premium hoặc Agency.' }, 400);
   }
   const billingCycle: BillingCycle = body.billingCycle === 'yearly' ? 'yearly' : 'monthly';
   const planDef = PLAN_CATALOG[requestedPlan];

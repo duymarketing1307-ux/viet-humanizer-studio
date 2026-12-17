@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Crown, KeyRound, LogOut, QrCode, RefreshCw, Shield, User as UserIcon, X } from 'lucide-react';
+import { Check, Chrome, Copy, Crown, Download, Gift, KeyRound, LogOut, QrCode, RefreshCw, Shield, User as UserIcon, X } from 'lucide-react';
 import {
   adminResolveOrder,
   adminSavePaymentConfig,
@@ -301,11 +301,62 @@ export default function AccountModal({
               <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 8 }}>
                 Quyền tính năng đang mở:{' '}
                 <strong>{user.limits.allowUploadDocxPdf ? '✓' : '✗'} .docx/.pdf</strong> ·{' '}
-                <strong>{user.limits.allowExcludeUrls ? '✓' : '✗'} Exclude URLs</strong> ·{' '}
-                <strong>{user.limits.allowFetchUrl ? '✓' : '✗'} Fetch URL</strong> ·{' '}
-                <strong>{user.limits.maxBrandVoices} Brand Voice</strong> ·{' '}
-                <strong>{user.limits.maxHistoryItems} bài lịch sử</strong>
+                <strong>{user.limits.allowSurgicalFix ? '✓' : '✗'} Sửa câu 1 chạm</strong> ·{' '}
+                <strong>{user.limits.allowWordPressPush ? '✓' : '✗'} Đẩy WordPress</strong> ·{' '}
+                <strong>{user.limits.allowPublicReport ? '✓' : '✗'} Link duyệt bài</strong> ·{' '}
+                <strong>{user.limits.maxBrandVoices} Brand Voice</strong>
               </div>
+            </div>
+
+            {/* Upgrade #5: Referral / Affiliate Program Card */}
+            {user.referralCode && (
+              <div className="referral-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ fontWeight: 800, fontSize: 14, color: '#282c32', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Gift size={16} color="#7444fd" /> Mời bạn bè — Nhận ngay +7 ngày Pro miễn phí!
+                  </div>
+                  <span className="status-tick-pill">
+                    Đã mời: {user.referralStats?.invitedCount ?? 0} bạn · Thưởng: +{user.referralStats?.bonusDaysEarned ?? 0} ngày
+                  </span>
+                </div>
+                <div style={{ fontSize: 12.5, color: '#525a69', marginTop: 6, lineHeight: 1.65 }}>
+                  Chia sẻ link riêng của bạn cho đồng nghiệp SEO / Content: mỗi người đăng ký thành công, bạn được <strong>cộng tự động +7 ngày</strong> dùng gói Pro, còn bạn của bạn nhận ngay <strong>10 ngày Dùng thử Pro</strong>!
+                </div>
+                <div className="referral-link-row">
+                  <input
+                    readOnly
+                    aria-label="Đường dẫn giới thiệu bạn bè"
+                    className="text-input mono-code"
+                    style={{ fontSize: 12.5, padding: '8px 11px' }}
+                    value={`${window.location.origin}/?ref=${user.referralCode}`}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      const link = `${window.location.origin}/?ref=${user.referralCode}`;
+                      void navigator.clipboard.writeText(link);
+                      onToast(`Đã sao chép link giới thiệu (${user.referralCode})!`);
+                    }}
+                  >
+                    <Copy size={13} /> Copy link mời
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Upgrade #4: Chrome Extension PenBot Quick Download */}
+            <div className="panel" style={{ padding: '12px 14px', boxShadow: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 12.5, color: '#475569' }}>
+                <strong style={{ color: '#282c32' }}>
+                  <Chrome size={14} style={{ verticalAlign: '-2px', marginRight: 5, color: '#7444fd' }} />
+                  Tiện ích Chrome PenBot (Google Docs &amp; WordPress)
+                </strong>
+                <div style={{ marginTop: 2 }}>Bôi đen chữ trên web → chuột phải sửa tự nhiên ngay với Viet Humanizer.</div>
+              </div>
+              <a href="/downloads/viet-humanizer-chrome-extension.zip" download className="btn btn-secondary btn-sm">
+                <Download size={13} /> Tải Extension (.zip)
+              </a>
             </div>
 
             {myOrders.length > 0 && (
@@ -638,6 +689,7 @@ export default function AccountModal({
                               <option value="trial">Trial (7 ngày)</option>
                               <option value="pro">Pro (30 ngày)</option>
                               <option value="premium">Premium (30 ngày)</option>
+                              <option value="agency">Agency (30 ngày)</option>
                             </select>
                             <button
                               type="button"

@@ -38,19 +38,19 @@ interface PricingModalProps {
 const COMPARE_ROWS: Array<{
   label: string;
   free: string;
-  trial: string;
   pro: string;
   premium: string;
+  agency: string;
 }> = [
-  { label: 'Kiểm tra độ tự nhiên & độ tin cậy SEO miễn phí', free: 'Không giới hạn', trial: 'Không giới hạn', pro: 'Không giới hạn', premium: 'Không giới hạn' },
-  { label: 'Viết lại tự nhiên chuẩn người thật / tháng', free: '3 lượt (≤1.000t)', trial: '15 lượt / 7 ngày (≤3.000t)', pro: '60 lượt (≤4.500t)', premium: '250 lượt (≤8.000t)' },
-  { label: 'Kiểm tra Đạo văn trực tuyến toàn diện', free: '3 lượt (≤1.000t)', trial: '10 lượt / 7 ngày (≤3.500t)', pro: '50 lượt (≤6.000t)', premium: '200 lượt (≤8.000t)' },
-  { label: 'Phân tích Đối thủ Top 5 Google & Lập dàn ý SEO', free: '1 lượt / tháng', trial: '5 lượt / 7 ngày', pro: '30 lượt / tháng', premium: '120 lượt / tháng' },
-  { label: 'Tải lên .docx / .pdf & Xuất báo cáo Word / PDF', free: 'Khóa', trial: 'Mở đầy đủ', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ' },
-  { label: 'Lấy bài tự động từ URL & Loại trừ website riêng', free: 'Khóa', trial: 'Mở đầy đủ', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ' },
-  { label: 'So sánh nhiều bài đối thủ cùng lúc', free: '1 nguồn', trial: '5 nguồn', pro: '10 nguồn', premium: '25 nguồn' },
-  { label: 'Brand Voice riêng + Xuất/Nhập JSON cho team', free: '1 hồ sơ (không xuất)', trial: '2 hồ sơ + JSON', pro: '3 hồ sơ + JSON', premium: '20 hồ sơ + JSON' },
-  { label: 'Lưu lịch sử bài viết', free: '5 bài', trial: '15 bài', pro: '30 bài', premium: '100 bài' },
+  { label: 'Kiểm tra độ tự nhiên & độ tin cậy SEO miễn phí', free: 'Không giới hạn', pro: 'Không giới hạn', premium: 'Không giới hạn', agency: 'Không giới hạn' },
+  { label: 'Viết lại tự nhiên & Tạo bài SEO từ dàn ý / tháng', free: '3 lượt (≤1.000t)', pro: '60 lượt (≤4.500t)', premium: '250 lượt (≤8.000t)', agency: '600 lượt (≤12.000t)' },
+  { label: 'Kiểm tra Đạo văn trực tuyến toàn diện', free: '3 lượt (≤1.000t)', pro: '50 lượt (≤6.000t)', premium: '200 lượt (≤8.000t)', agency: '500 lượt (≤12.000t)' },
+  { label: 'Sửa riêng từng câu Đạo văn & mùi AI 1 chạm (~4 giây)', free: 'Khóa', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ', agency: 'Ưu tiên cao nhất' },
+  { label: 'Phân tích Đối thủ Top 5 Google & Làm mới bài cũ URL', free: '1 lượt / tháng', pro: '30 lượt / tháng', premium: '120 lượt / tháng', agency: '300 lượt / tháng' },
+  { label: 'Xuất Word / PDF & Link báo cáo duyệt bài công khai', free: 'Khóa', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ', agency: 'White-Label Agency' },
+  { label: 'Đăng nháp WordPress 1 chạm + Tiện ích Chrome PenBot', free: 'Khóa', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ', agency: 'Mở cho cả đội ngũ' },
+  { label: 'Brand Voice riêng + Đồng bộ JSON', free: '1 hồ sơ', pro: '3 hồ sơ + JSON', premium: '20 hồ sơ + JSON', agency: '50 hồ sơ + JSON' },
+  { label: 'Lưu lịch sử bài viết', free: '5 bài', pro: '30 bài', premium: '100 bài', agency: '300 bài' },
 ];
 
 export default function PricingModal({
@@ -62,7 +62,7 @@ export default function PricingModal({
   onClose,
 }: PricingModalProps) {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
-  const [checkoutPlan, setCheckoutPlan] = useState<'pro' | 'premium' | null>(null);
+  const [checkoutPlan, setCheckoutPlan] = useState<'pro' | 'premium' | 'agency' | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [checkingNow, setCheckingNow] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<UpgradeOrderItem | null>(null);
@@ -141,7 +141,7 @@ export default function PricingModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderCode, orderStatus]);
 
-  const plansToShow: PlanId[] = ['free', 'pro', 'premium'];
+  const plansToShow: PlanId[] = ['free', 'pro', 'premium', 'agency'];
 
   const handleSelectPlan = async (planId: PlanId) => {
     setError(null);
@@ -151,7 +151,7 @@ export default function PricingModal({
       }
       return;
     }
-    if (planId !== 'pro' && planId !== 'premium') return;
+    if (planId !== 'pro' && planId !== 'premium' && planId !== 'agency') return;
     if (!user) {
       onOpenAuth(
         'register',
@@ -535,16 +535,16 @@ export default function PricingModal({
 
         {/* Compact Comparison Matrix */}
         <details className="pricing-details" style={{ marginTop: 14 }}>
-          <summary>Xem bảng so sánh chi tiết 9 tính năng giữa Free / Dùng thử 7 ngày / Pro / Premium</summary>
+          <summary>Xem bảng so sánh chi tiết 9 tính năng giữa Free / Pro / Premium / Agency</summary>
           <div className="pricing-table-wrap">
             <table className="pricing-table">
               <thead>
                 <tr>
                   <th>Tính năng</th>
                   <th>Free (0đ)</th>
-                  <th>Trial 7 ngày</th>
                   <th>Pro (149k)</th>
                   <th>Premium (349k)</th>
+                  <th>Agency (699k)</th>
                 </tr>
               </thead>
               <tbody>
@@ -552,9 +552,9 @@ export default function PricingModal({
                   <tr key={r.label}>
                     <td>{r.label}</td>
                     <td>{r.free}</td>
-                    <td>{r.trial}</td>
                     <td><strong>{r.pro}</strong></td>
                     <td><strong>{r.premium}</strong></td>
+                    <td><strong style={{ color: '#5e2ce8' }}>{r.agency}</strong></td>
                   </tr>
                 ))}
               </tbody>

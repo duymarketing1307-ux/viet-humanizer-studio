@@ -163,13 +163,40 @@ export function PenBotAvatar({
 }
 
 /**
- * Rich animated Progress Stage Card with PenBot Mascot + % counter + step pills.
+ * Calibrated realistic duration estimate (seconds) for full multi-pass Humanizer pipeline.
+ * Reflects actual multi-step LLM rewrite + audit + refinement latency so users never see misleading ETAs.
+ */
+export function estimateHumanizeSeconds(wordCount: number): number {
+  const safeWords = Math.max(80, wordCount || 400);
+  return Math.round(Math.min(210, Math.max(45, 38 + safeWords * 0.075)));
+}
+
+function formatClock(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mm = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
+function formatRemainingVi(sec: number): string {
+  const s = Math.max(5, Math.round(sec));
+  if (s < 60) return `~${s} giây`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (rem < 8) return `~${m} phút`;
+  return `~${m} phút ${rem} giây`;
+}
+
+/**
+ * Rich animated Progress Stage Card with PenBot Mascot + % counter + live stopwatch + calibrated ETA.
  */
 export function PenBotProgress({
   title,
   detail,
   percent,
   etaText,
+  startedAt,
+  estimatedTotalSec,
   milestones,
   activeMilestoneIdx = 0,
 }: {
@@ -177,10 +204,44 @@ export function PenBotProgress({
   detail: string;
   percent: number;
   etaText?: string;
+  startedAt?: number;
+  estimatedTotalSec?: number;
   milestones?: string[];
   activeMilestoneIdx?: number;
 }) {
   const safePct = Math.max(0, Math.min(100, Math.round(percent)));
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    if (!startedAt || safePct >= 100) {
+      if (!startedAt) setElapsedSec(0);
+      return;
+    }
+    const tick = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [startedAt, safePct]);
+
+  let computedEta = etaText || '';
+  if (startedAt && safePct < 100) {
+    const baseTotal = estimatedTotalSec && estimatedTotalSec > 0 ? estimatedTotalSec : 60;
+    // Dynamically calibrate remaining time using real progress pace once >= 28% and >= 12s elapsed
+    let dynamicTotal = baseTotal;
+    if (safePct >= 28 && elapsedSec >= 12) {
+      const paceProjected = Math.round((elapsedSec / safePct) * 100);
+      dynamicTotal = Math.round(baseTotal * 0.45 + Math.min(260, paceProjected) * 0.55);
+    }
+    const remaining = dynamicTotal - elapsedSec;
+    if (remaining > 6) {
+      computedEta = `Đã chạy ${formatClock(elapsedSec)} · Còn ước tính ${formatRemainingVi(remaining)}`;
+    } else {
+      computedEta = `Đã chạy ${formatClock(elapsedSec)} · Đang chốt bước hoàn thiện cuối...`;
+    }
+  } else if (startedAt && safePct >= 100) {
+    computedEta = `Hoàn tất trong ${formatClock(elapsedSec)}`;
+  }
+
   return (
     <div className="penbot-progress-card" role="status" aria-live="polite">
       <PenBotAvatar mood={safePct >= 100 ? 'happy' : 'working'} size={82} />
@@ -213,7 +274,7 @@ export function PenBotProgress({
               })}
             </div>
           )}
-          {etaText && <span className="penbot-eta">{etaText}</span>}
+          {computedEta && <span className="penbot-eta">{computedEta}</span>}
         </div>
       </div>
     </div>

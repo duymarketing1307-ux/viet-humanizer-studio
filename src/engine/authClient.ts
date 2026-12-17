@@ -129,6 +129,7 @@ export async function registerAccount(payload: {
   email: string;
   password: string;
   fullName: string;
+  referralCode?: string;
 }): Promise<AuthResponse> {
   const res = await fetch('/api/auth/register', {
     method: 'POST',
@@ -162,7 +163,7 @@ export async function logoutAccount(): Promise<void> {
 }
 
 export async function createUpgradeRequest(payload: {
-  requestedPlan: 'pro' | 'premium';
+  requestedPlan: 'pro' | 'premium' | 'agency';
   billingCycle: BillingCycle;
   note?: string;
 }): Promise<{ order: UpgradeOrderItem; payment?: PaymentInstruction; message: string }> {
@@ -261,4 +262,118 @@ export async function adminResolveOrder(orderId: string, approve: boolean): Prom
   if (!res.ok) {
     throw new Error(data.error || `Không thể xử lý đơn nâng cấp (HTTP ${res.status})`);
   }
+}
+
+export interface SharedReportData {
+  slug: string;
+  brandName: string;
+  title: string;
+  articleText: string;
+  humanScore: number;
+  falseFlagRiskPct: number;
+  axes: Record<string, number>;
+  plagiarismSummary?: {
+    uniquePct: number;
+    overallPlagiarismPct: number;
+    sourcesScannedCount: number;
+  } | null;
+  views: number;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export async function createSharedReport(payload: {
+  title: string;
+  brandName?: string;
+  articleText: string;
+  humanScore: number;
+  falseFlagRiskPct: number;
+  axes: Record<string, number>;
+  plagiarismSummary?: {
+    uniquePct: number;
+    overallPlagiarismPct: number;
+    sourcesScannedCount: number;
+  } | null;
+}): Promise<{ slug: string; shareUrl: string; expiresAt: string; message: string }> {
+  const res = await fetch('/api/reports', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as {
+    slug?: string;
+    shareUrl?: string;
+    expiresAt?: string;
+    message?: string;
+    error?: string;
+    code?: string;
+  };
+  if (!res.ok || !data.shareUrl || !data.slug) {
+    const err = new Error(data.error || `Không thể tạo link báo cáo (HTTP ${res.status})`) as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = res.status;
+    err.code = data.code;
+    throw err;
+  }
+  return {
+    slug: data.slug,
+    shareUrl: data.shareUrl,
+    expiresAt: data.expiresAt || '',
+    message: data.message || 'Đã tạo link báo cáo duyệt bài!',
+  };
+}
+
+export async function fetchSharedReport(slug: string): Promise<SharedReportData> {
+  const res = await fetch(`/api/reports?slug=${encodeURIComponent(slug)}`);
+  const data = (await res.json()) as { report?: SharedReportData; error?: string };
+  if (!res.ok || !data.report) {
+    throw new Error(data.error || `Không tìm thấy báo cáo (HTTP ${res.status})`);
+  }
+  return data.report;
+}
+
+export async function publishToWordPress(payload: {
+  siteUrl: string;
+  username: string;
+  appPassword: string;
+  title: string;
+  htmlContent: string;
+  slug?: string;
+  excerpt?: string;
+  status?: 'draft' | 'publish';
+}): Promise<{ postId: number; status: string; link: string; editUrl: string; message: string }> {
+  const res = await fetch('/api/wp-publish', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as {
+    postId?: number;
+    status?: string;
+    link?: string;
+    editUrl?: string;
+    message?: string;
+    error?: string;
+    code?: string;
+  };
+  if (!res.ok || !data.postId) {
+    const err = new Error(data.error || `Không thể đẩy bài lên WordPress (HTTP ${res.status})`) as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = res.status;
+    err.code = data.code;
+    throw err;
+  }
+  return {
+    postId: data.postId,
+    status: data.status || 'draft',
+    link: data.link || '',
+    editUrl: data.editUrl || '',
+    message: data.message || 'Đã đẩy bài lên WordPress!',
+  };
 }
