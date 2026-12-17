@@ -618,7 +618,10 @@ export default function App() {
             className={`nav-ghost-btn ${activeBrandVoice ? 'active' : ''}`}
             onClick={() => setShowBrandModal(true)}
           >
-            <BookmarkCheck size={15} /> {activeBrandVoice ? `Brand: ${activeBrandVoice.name.slice(0, 16)}` : 'Brand Voice'}
+            <BookmarkCheck size={15} />{' '}
+            {activeBrandVoice
+              ? `Brand: ${activeBrandVoice.name.length > 16 ? `${activeBrandVoice.name.slice(0, 15)}…` : activeBrandVoice.name}`
+              : 'Brand Voice'}
           </button>
           {isAdmin && (
             <button ref={settingsBtnRef} className="nav-ghost-btn" onClick={() => setShowSettings(true)}>

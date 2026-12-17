@@ -476,7 +476,7 @@ export default function PlagiarismChecker({
               id="plag-main-textarea"
               aria-label="Văn bản cần kiểm tra đạo văn"
               className="editor-textarea"
-              placeholder="Dán bài viết cần kiểm tra đạo văn vào đây (hoặc nhập URL phía trên rồi bấm 'Lấy bài')...&#10;&#10;Hệ thống DeepSearch™ phát hiện cả sao chép nguyên văn (Exact Match) lẫn viết lại gần giống (Fuzzy Paraphrase)."
+              placeholder="Dán bài viết cần kiểm tra đạo văn vào đây (hoặc nhập đường dẫn bài viết phía trên rồi bấm 'Lấy bài')...&#10;&#10;Hệ thống tự động phát hiện cả đoạn trùng nguyên văn lẫn câu viết lại gần giống."
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
@@ -923,19 +923,19 @@ export default function PlagiarismChecker({
               )}
             </>
           ) : (
-            <div style={{ padding: '22px 14px', color: '#475569', fontSize: 13.5, background: '#f8fafc', borderRadius: 12 }}>
-              <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
-                Cách DeepSearch™ Kiểm Tra Đạo Văn Chính Xác:
+            <div style={{ padding: '22px 18px', color: '#47505e', fontSize: 14, lineHeight: 1.78, background: '#fafbfe', borderRadius: 16 }}>
+              <div style={{ fontWeight: 800, color: '#282c32', marginBottom: 10, fontSize: 15 }}>
+                Cách hệ thống kiểm tra đạo văn trong 3 bước:
               </div>
               <ul className="rec-list" style={{ marginTop: 0 }}>
                 <li>
-                  <strong>Tầng 1 — Dấu vân tay câu (Shingling):</strong> Tự động chọn các câu đặc trưng trải đều đầu, giữa và cuối bài viết.
+                  <strong>Bước 1 — Phân tích cấu trúc câu:</strong> Tự động chọn lọc các câu đặc trưng trải đều đầu, giữa và cuối bài viết để không bỏ sót đoạn sao chép nào.
                 </li>
                 <li>
-                  <strong>Tầng 2 — Quét Web thật + Đối chiếu toàn văn:</strong> Truy xuất nguồn qua Google Search Grounding / Serper + Wikipedia, tự giải mã URL gốc và tải toàn văn trang web để đối chiếu (có hỗ trợ <em>Exclude URLs</em>).
+                  <strong>Bước 2 — Quét &amp; đối chiếu trực tiếp trên Internet:</strong> Tìm các trang web có nội dung tương đồng, tải toàn văn trang nguồn để so khớp thực tế và cho phép loại trừ website của chính bạn.
                 </li>
                 <li>
-                  <strong>Tầng 3 — ColorGrade™ 2 lớp (0% đoán mò):</strong> Đo chính xác cụm nguyên văn (<em>Exact Match chuẩn tiếng Việt ≥ 8–10 âm tiết liên tiếp</em> — bôi đỏ) và diễn đạt gần giống (<em>Fuzzy Paraphrase</em> — bôi cam), kèm trích dẫn nguồn APA/MLA và nút chuyển 1 chạm sang viết lại 0% Đạo văn + 0% AI.
+                  <strong>Bước 3 — Bôi màu trực quan theo 2 mức độ:</strong> Bôi đỏ câu trùng nguyên văn, bôi cam câu viết lại gần giống, kèm nút lấy trích dẫn nguồn chuẩn APA và chuyển 1 chạm sang viết lại hoàn toàn độc bản.
                 </li>
               </ul>
             </div>

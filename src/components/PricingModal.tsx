@@ -24,14 +24,14 @@ const COMPARE_ROWS: Array<{
   pro: string;
   premium: string;
 }> = [
-  { label: 'Chấm điểm 5 trục AI & Google E-E-A-T cục bộ', free: 'Không giới hạn', trial: 'Không giới hạn', pro: 'Không giới hạn', premium: 'Không giới hạn' },
-  { label: 'Humanize 0% AI + AI Critic / tháng', free: '3 lượt (≤1.000t)', trial: '15 lượt / 7 ngày (≤3.000t)', pro: '60 lượt (≤4.500t)', premium: '250 lượt (≤8.000t)' },
-  { label: 'Check Đạo Văn Google Web DeepSearch™', free: '3 lượt (≤1.000t)', trial: '10 lượt / 7 ngày (≤3.500t)', pro: '50 lượt (≤6.000t)', premium: '200 lượt (≤8.000t)' },
-  { label: 'Phân tích Đối thủ Top 5 Google & Query Fan-Out', free: '1 lượt / tháng', trial: '5 lượt / 7 ngày', pro: '30 lượt / tháng', premium: '120 lượt / tháng' },
-  { label: 'Tải lên .docx / .pdf & Xuất Word / PDF Scorecard', free: 'Khóa', trial: 'Mở đầy đủ', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ' },
-  { label: 'Fetch URL tự động & Loại trừ URL (Exclude URLs)', free: 'Khóa', trial: 'Mở đầy đủ', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ' },
-  { label: 'So sánh nhiều nguồn đối thủ cùng lúc', free: '1 nguồn', trial: '5 nguồn', pro: '10 nguồn', premium: '25 nguồn' },
-  { label: 'Brand Voice riêng + Export/Import JSON đồng bộ team', free: '1 hồ sơ (không xuất)', trial: '2 hồ sơ + JSON', pro: '3 hồ sơ + JSON', premium: '20 hồ sơ + JSON' },
+  { label: 'Kiểm tra độ tự nhiên & độ tin cậy SEO miễn phí', free: 'Không giới hạn', trial: 'Không giới hạn', pro: 'Không giới hạn', premium: 'Không giới hạn' },
+  { label: 'Viết lại tự nhiên chuẩn người thật / tháng', free: '3 lượt (≤1.000t)', trial: '15 lượt / 7 ngày (≤3.000t)', pro: '60 lượt (≤4.500t)', premium: '250 lượt (≤8.000t)' },
+  { label: 'Kiểm tra Đạo văn trực tuyến toàn diện', free: '3 lượt (≤1.000t)', trial: '10 lượt / 7 ngày (≤3.500t)', pro: '50 lượt (≤6.000t)', premium: '200 lượt (≤8.000t)' },
+  { label: 'Phân tích Đối thủ Top 5 Google & Lập dàn ý SEO', free: '1 lượt / tháng', trial: '5 lượt / 7 ngày', pro: '30 lượt / tháng', premium: '120 lượt / tháng' },
+  { label: 'Tải lên .docx / .pdf & Xuất báo cáo Word / PDF', free: 'Khóa', trial: 'Mở đầy đủ', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ' },
+  { label: 'Lấy bài tự động từ URL & Loại trừ website riêng', free: 'Khóa', trial: 'Mở đầy đủ', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ' },
+  { label: 'So sánh nhiều bài đối thủ cùng lúc', free: '1 nguồn', trial: '5 nguồn', pro: '10 nguồn', premium: '25 nguồn' },
+  { label: 'Brand Voice riêng + Xuất/Nhập JSON cho team', free: '1 hồ sơ (không xuất)', trial: '2 hồ sơ + JSON', pro: '3 hồ sơ + JSON', premium: '20 hồ sơ + JSON' },
   { label: 'Lưu lịch sử bài viết', free: '5 bài', trial: '15 bài', pro: '30 bài', premium: '100 bài' },
 ];
 
