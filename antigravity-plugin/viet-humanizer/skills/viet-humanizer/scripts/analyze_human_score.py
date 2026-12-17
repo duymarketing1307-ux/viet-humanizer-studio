@@ -468,13 +468,22 @@ def parse_brand_voice_banned(
     brand_voice_path: Optional[str] = None,
     banned_words_csv: Optional[str] = None,
 ) -> Tuple[Optional[str], List[str]]:
-    """Loads company banned words from Web App Brand Voice JSON (object or array) and/or CSV."""
+    """Loads company banned words from Web App Brand Voice JSON (v1 bundle, array, or object) and/or CSV."""
     brand_name: Optional[str] = None
     words: List[str] = []
 
     if brand_voice_path:
-        raw_obj = json.loads(Path(brand_voice_path).read_text(encoding="utf-8-sig"))
-        profiles = raw_obj if isinstance(raw_obj, list) else [raw_obj]
+        bv_path = Path(brand_voice_path)
+        sample = bv_path.read_bytes()[:8192]
+        if b"\x00" in sample:
+            raise ValueError("Tệp Brand Voice là tệp nhị phân không hợp lệ (chứa byte NULL).")
+        raw_obj = json.loads(bv_path.read_text(encoding="utf-8-sig"))
+        if isinstance(raw_obj, dict) and isinstance(raw_obj.get("profiles"), list):
+            profiles = raw_obj["profiles"]
+        elif isinstance(raw_obj, list):
+            profiles = raw_obj
+        else:
+            profiles = [raw_obj]
         names: List[str] = []
         for item in profiles:
             if not isinstance(item, dict):
@@ -482,11 +491,12 @@ def parse_brand_voice_banned(
             nm = str(item.get("name", "")).strip()
             if nm:
                 names.append(nm)
-            bw = item.get("bannedWords", item.get("banned_words", []))
-            if isinstance(bw, str):
-                words.extend(x.strip() for x in re.split(r"[,;\n]+", bw) if x.strip())
-            elif isinstance(bw, list):
-                words.extend(str(x).strip() for x in bw if str(x).strip())
+            for key in ("bannedPhrases", "banned_phrases", "bannedWords", "banned_words"):
+                bw = item.get(key)
+                if isinstance(bw, str):
+                    words.extend(x.strip() for x in re.split(r"[,;\n]+", bw) if x.strip())
+                elif isinstance(bw, list):
+                    words.extend(str(x).strip() for x in bw if str(x).strip())
         if names:
             brand_name = ", ".join(names[:3])
 
@@ -1337,15 +1347,30 @@ def main() -> int:
         return 2
 
     try:
+        if b"\x00" in input_path.read_bytes()[:8192]:
+            print(
+                f"ERROR: Tệp đầu vào '{input_path}' là tệp nhị phân (.docx/.pdf/...). Vui lòng truyền tệp văn bản UTF-8 (.txt/.md).",
+                file=sys.stderr,
+            )
+            return 2
         raw_text = input_path.read_text(encoding="utf-8-sig")
-        source_text = Path(args.source).read_text(encoding="utf-8-sig") if args.source else None
+        source_text = None
+        if args.source:
+            src_path = Path(args.source)
+            if b"\x00" in src_path.read_bytes()[:8192]:
+                print(
+                    f"ERROR: Tệp nguồn '{src_path}' là tệp nhị phân. Vui lòng truyền tệp văn bản UTF-8 (.txt/.md).",
+                    file=sys.stderr,
+                )
+                return 2
+            source_text = src_path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         print(f"ERROR: Could not read text file: {exc}", file=sys.stderr)
         return 2
 
     try:
         brand_name, banned_words = parse_brand_voice_banned(args.brand_voice, args.banned_words)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: Invalid Brand Voice JSON file '{args.brand_voice}': {exc}", file=sys.stderr)
         return 2
 

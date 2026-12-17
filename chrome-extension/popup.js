@@ -1,6 +1,53 @@
+const MAX_SAFE_ENCODED_LEN = 3600;
 const txt = document.getElementById('txt');
 const btnHumanize = document.getElementById('btnHumanize');
 const btnPlag = document.getElementById('btnPlag');
+const metaEl = document.getElementById('meta');
+
+function trimToSafeEncodedLength(rawText, maxEncoded = MAX_SAFE_ENCODED_LEN) {
+  const clean = (rawText || '').trim();
+  if (!clean) return { encoded: '', truncated: false };
+  const fullEncoded = encodeURIComponent(clean);
+  if (fullEncoded.length <= maxEncoded) {
+    return { encoded: fullEncoded, truncated: false };
+  }
+  let lo = 0;
+  let hi = clean.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (encodeURIComponent(clean.slice(0, mid)).length <= maxEncoded) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  let cut = clean.slice(0, lo);
+  const lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace > cut.length * 0.7) {
+    cut = cut.slice(0, lastSpace);
+  }
+  return { encoded: encodeURIComponent(cut.trim()), truncated: true };
+}
+
+function updateMeta(note) {
+  if (!metaEl || !txt) return;
+  const val = txt.value.trim();
+  const words = val ? val.split(/\s+/).length : 0;
+  const encodedLen = val ? encodeURIComponent(val).length : 0;
+  if (note) {
+    metaEl.textContent = note;
+    return;
+  }
+  if (!val) {
+    metaEl.textContent = '0 từ · Sẵn sàng chuyển sang viethumanizer.io.vn';
+  } else if (encodedLen > MAX_SAFE_ENCODED_LEN) {
+    metaEl.textContent = `${words} từ · Văn bản dài — sẽ tự copy toàn văn + gửi phần đầu an toàn`;
+  } else {
+    metaEl.textContent = `${words} từ · Chuyển trọn vẹn 100% sang Studio`;
+  }
+}
+
+txt?.addEventListener('input', () => updateMeta());
 
 // Auto-grab highlighted text from the active browser tab when opening popup
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -13,17 +60,33 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     })
     .then((res) => {
       const sel = (res?.[0]?.result || '').trim();
-      if (sel && txt) txt.value = sel;
+      if (sel && txt) {
+        txt.value = sel;
+        updateMeta();
+      }
     })
     .catch(() => {});
 });
 
-function openStudio(hash) {
+async function openStudio(hash) {
   const val = (txt?.value || '').trim();
   const base = 'https://viethumanizer.io.vn/';
-  const url = val ? `${base}?text=${encodeURIComponent(val.slice(0, 3500))}#${hash}` : `${base}#${hash}`;
-  chrome.tabs.create({ url });
+  if (!val) {
+    chrome.tabs.create({ url: `${base}#${hash}` });
+    return;
+  }
+  const { encoded, truncated } = trimToSafeEncodedLength(val, MAX_SAFE_ENCODED_LEN);
+  if (truncated) {
+    try {
+      await navigator.clipboard.writeText(val);
+      updateMeta('Đã copy toàn văn vào Clipboard + mở Studio!');
+    } catch {
+      updateMeta('Đang mở Studio với đoạn đầu an toàn...');
+    }
+  }
+  chrome.tabs.create({ url: `${base}?text=${encoded}#${hash}` });
 }
 
 btnHumanize?.addEventListener('click', () => openStudio('humanizer'));
 btnPlag?.addEventListener('click', () => openStudio('plagiarism'));
+updateMeta();

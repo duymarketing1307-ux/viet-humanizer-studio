@@ -52,6 +52,10 @@ function escapeHtml(s: string): string {
 
 function formatInlineMd(s: string): string {
   return escapeHtml(s)
+    .replace(
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    )
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>');
 }
@@ -159,6 +163,8 @@ export default function PublishKitModal({
   onToast,
 }: PublishKitModalProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const allowWpPush = !saasAuthEnabled || Boolean(user?.limits.allowWordPressPush);
 
   const initialTitle = useMemo(() => {
@@ -210,21 +216,47 @@ export default function PublishKitModal({
       setSlug(toSlug(keyword || initialTitle));
       setWpError(null);
       setWpSuccess(null);
-      window.setTimeout(() => dialogRef.current?.focus(), 0);
     }
   }, [open, initialTitle, initialDesc, keyword]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
+    const prevFocused = document.activeElement as HTMLElement | null;
+    window.setTimeout(() => dialogRef.current?.focus(), 0);
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      prevFocused?.focus?.();
+    };
+  }, [open]);
 
   const cleanHtml = useMemo(() => markdownToCleanWordPressHtml(articleMarkdown), [articleMarkdown]);
   const faqPairs = useMemo(() => extractFaqPairs(articleMarkdown), [articleMarkdown]);
@@ -338,20 +370,20 @@ export default function PublishKitModal({
           </button>
         </div>
 
-        <div className="tabs" role="tablist">
+        <div className="tabs publish-modal-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={activeTab === 'seo'} className={`tab-btn ${activeTab === 'seo' ? 'active' : ''}`} onClick={() => setActiveTab('seo')}>
-            <Code2 size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} /> Meta SEO, Google Docs &amp; Schema
+            <Code2 size={14} /> <span>Meta &amp; Schema</span>
           </button>
           <button type="button" role="tab" aria-selected={activeTab === 'wordpress'} className={`tab-btn ${activeTab === 'wordpress' ? 'active' : ''}`} onClick={() => setActiveTab('wordpress')}>
-            <Send size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} /> Đăng nháp WordPress 1 chạm
+            <Send size={14} /> <span>Đẩy WordPress</span>
           </button>
           <button type="button" role="tab" aria-selected={activeTab === 'chrome'} className={`tab-btn ${activeTab === 'chrome' ? 'active' : ''}`} onClick={() => setActiveTab('chrome')}>
-            <Chrome size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} /> Tiện ích Chrome PenBot
+            <Chrome size={14} /> <span>Chrome PenBot</span>
           </button>
         </div>
 
         {activeTab === 'seo' && (
-          <div style={{ display: 'grid', gap: 14 }}>
+          <div className="publish-tab-pane">
             {/* Live Google SERP Preview */}
             <div className="serp-snippet-preview">
               <div className="serp-prev-url">
@@ -423,7 +455,7 @@ export default function PublishKitModal({
         )}
 
         {activeTab === 'wordpress' && (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="publish-tab-pane">
             {!allowWpPush && (
               <div className="auth-reason-box">
                 <Lock size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -520,7 +552,7 @@ export default function PublishKitModal({
         )}
 
         {activeTab === 'chrome' && (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="publish-tab-pane">
             <div className="serp-intent-box">
               <div style={{ fontSize: 14, fontWeight: 800, color: '#282c32', marginBottom: 6 }}>
                 Tiện ích Chrome PenBot (Manifest V3) — Bôi đen sửa nhanh ngay trên Google Docs &amp; WordPress!

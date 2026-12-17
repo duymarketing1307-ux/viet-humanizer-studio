@@ -7,7 +7,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      width: 340px;
+      width: 348px;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background: linear-gradient(135deg, #f7f4ff 0%, #ffffff 55%, #f0fdf8 100%);
       color: #282c32;
@@ -15,22 +15,26 @@
     }
     .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .badge {
-      width: 34px; height: 34px; border-radius: 10px;
+      width: 36px; height: 36px; border-radius: 10px;
       background: linear-gradient(135deg, #7444fd, #10b981);
       color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center;
-      font-size: 16px;
+      font-size: 16px; overflow: hidden; flex-shrink: 0;
     }
+    .badge img { width: 100%; height: 100%; display: block; }
     h1 { margin: 0; font-size: 15px; font-weight: 800; }
     .sub { font-size: 11.5px; color: #667080; }
     textarea {
-      width: 100%; min-height: 115px; padding: 10px; border-radius: 12px;
+      width: 100%; min-height: 118px; padding: 10px; border-radius: 12px;
       border: 1px solid #d8d4fe; font-family: inherit; font-size: 13px; line-height: 1.55;
       resize: vertical; outline: none; background: #fff;
     }
     textarea:focus { border-color: #7444fd; }
+    .meta {
+      font-size: 11.5px; color: #5b6472; margin-top: 6px; min-height: 16px;
+    }
     .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     button {
-      border: none; border-radius: 999px; padding: 9px 12px; font-weight: 700; font-size: 12.5px;
+      border: none; border-radius: 999px; padding: 10px 12px; font-weight: 700; font-size: 12.5px;
       cursor: pointer; transition: transform .12s ease;
     }
     button:hover { transform: translateY(-1px); }
@@ -41,19 +45,20 @@
 </head>
 <body>
   <div class="head">
-    <div class="badge">✎</div>
+    <div class="badge"><img src="icons/icon48.png" alt="PenBot" /></div>
     <div>
       <h1>Viet Humanizer PenBot</h1>
       <div class="sub">viethumanizer.io.vn · 0% AI &amp; Chuẩn SEO</div>
     </div>
   </div>
   <textarea id="txt" placeholder="Dán đoạn văn hoặc bôi đen chữ trên Google Docs / WordPress rồi bấm nút bên dưới..."></textarea>
+  <div id="meta" class="meta">0 từ · Sẵn sàng chuyển sang viethumanizer.io.vn</div>
   <div class="btns">
     <button id="btnHumanize" class="primary">✨ Viết lại tự nhiên</button>
     <button id="btnPlag" class="secondary">🔍 Check Đạo văn</button>
   </div>
   <div class="hint">
-    Mẹo nhanh: Bôi đen bất kỳ đoạn văn nào trên trang web hoặc trình soạn thảo, bấm <strong>chuột phải</strong> → chọn <strong>Viết lại tự nhiên với PenBot</strong>.
+    Mẹo nhanh: Bôi đen bất kỳ đoạn văn nào trên Google Docs, WordPress hoặc trang web, bấm <strong>chuột phải</strong> → chọn <strong>Viết lại tự nhiên với PenBot</strong>.
   </div>
   <script src="popup.js"></script>
 </body>

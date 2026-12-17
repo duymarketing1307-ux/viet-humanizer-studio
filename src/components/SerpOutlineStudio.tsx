@@ -332,7 +332,7 @@ export default function SerpOutlineStudio({
               ? serperConfiguredOnServer || serperApiKey.trim()
                 ? '✓ Google Search Việt Nam (Serper) sẵn sàng'
                 : 'Chưa gắn Serper Key — hỗ trợ dán URL đối thủ'
-              : '✓ Hệ thống phân tích Top Google Việt Nam sẵn sàng'}
+              : '✓ Phân tích Top Google Việt Nam sẵn sàng'}
           </span>
         </div>
 

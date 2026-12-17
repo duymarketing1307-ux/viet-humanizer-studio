@@ -18,6 +18,10 @@
 | BUG-014 | HTML Scorecard gắn cứng nhãn xanh `"● Đạt chuẩn xuất bản 0% AI"` cho cả bài `FAIL`, thiếu responsive Mobile & fallback copy `file://` | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (v5.0.0) | 2026-12-17 (round-005-retest) | [round-005-retest.md](./round-005-retest.md) |
 | BUG-015 | `analyze_human_score.py` thiếu cờ `--brand-voice`/`--banned-words` như `plugin.json` công bố và `check_plagiarism.py` dùng `USER_AGENT` `.pages.dev` cũ | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (v5.0.0) | 2026-12-17 (round-005-retest) | [round-005-retest.md](./round-005-retest.md) |
 | BUG-016 | Không đồng nhất nhãn phiên bản (`v3.0`/`v4.0`/`v4.2`/`4 trục`) trên 9 tệp tài liệu & script của Plugin v5.0.0 | P3 | VERIFIED | Windows NT 10.0 Physical (v5.0.0) | 2026-12-17 (round-005-retest) | [round-005-retest.md](./round-005-retest.md) |
+| BUG-017 | `analyze_human_score.py --brand-voice` không đọc được đúng cấu trúc Brand Voice JSON xuất từ Web App (`profiles` + `bannedPhrases`) | P1 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (v5.0.0) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-018 | Chrome Extension PenBot (`background.js` & `popup.js`) nối thẳng 3.500 ký tự tiếng Việt vào `?text=...` tạo URL > 9.600 byte (nguy cơ `HTTP 414`) | P1 | VERIFIED | Windows NT 10.0 Physical, Node.js (`chrome-extension/` v1.1.0) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-019 | Chrome Extension PenBot thiếu bộ icon PNG `16/48/128px` trong `manifest.json` và thiếu `HUONG_DAN_CAI_DAT.txt` trong gói ZIP | P2 | VERIFIED | Windows NT 10.0 Physical (`chrome-extension/` v1.1.0) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
+| BUG-020 | `perturb_humanizer.py` crash stack trace `UnicodeDecodeError` khi truyền tệp nhị phân (`.docx`/`.pdf`) | P2 | VERIFIED | Windows NT 10.0 Physical, Python 3.14.7 (v5.0.0) | 2026-12-17 (round-007-retest) | [round-007-retest.md](./round-007-retest.md) |
 
 ## Lịch sử chuyển trạng thái
 
@@ -37,3 +41,7 @@
 - **BUG-014**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code) → `VERIFIED` (round-005-retest).
 - **BUG-015**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code) → `VERIFIED` (round-005-retest).
 - **BUG-016**: `OPEN` (round-005-tester) → `PLANNED` (round-005-planner) → `READY_FOR_RETEST` (round-005-code) → `VERIFIED` (round-005-retest).
+- **BUG-017**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).
+- **BUG-018**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).
+- **BUG-019**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).
+- **BUG-020**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).

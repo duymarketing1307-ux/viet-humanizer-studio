@@ -193,10 +193,24 @@ def main() -> int:
 
     in_path = Path(args.input)
     if not in_path.exists():
-        print(f"ERROR: Input file not found: {in_path}", file=sys.stderr)
+        print(f"ERROR: Không tìm thấy tệp đầu vào: {in_path}", file=sys.stderr)
         return 2
 
-    text = in_path.read_text(encoding="utf-8-sig")
+    try:
+        sample = in_path.read_bytes()[:8192]
+        if b"\x00" in sample:
+            print(
+                f"ERROR: Tệp đầu vào '{in_path}' là tệp nhị phân (.docx/.pdf/...). Vui lòng xuất sang văn bản UTF-8 (.txt/.md) trước khi chạy perturb_humanizer.py.",
+                file=sys.stderr,
+            )
+            return 2
+        text = in_path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(
+            f"ERROR: Không thể đọc tệp văn bản UTF-8 '{in_path}': {exc}",
+            file=sys.stderr,
+        )
+        return 2
     keywords = [k.strip() for k in args.keywords.split(",") if k.strip()] if args.keywords else []
     out_text, changes = perturb_text(text, keywords=keywords, intensity=args.intensity, seed=args.seed)
 

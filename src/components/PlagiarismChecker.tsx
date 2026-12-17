@@ -597,7 +597,7 @@ export default function PlagiarismChecker({
               onChange={(e) => setText(e.target.value)}
             />
           ) : (
-            <div className="colorgrade-box" aria-label="Kết quả bôi màu ColorGrade">
+            <div className="colorgrade-box" aria-label="Kết quả bôi màu đoạn trùng lặp">
               <div className="cg-legend">
                 <span className="cg-dot-lbl">
                   <span className="cg-swatch cg-exact" /> Trùng nguyên văn ({report.exactSentenceCount} câu)

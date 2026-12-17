@@ -854,8 +854,17 @@ export default function App() {
         <div className="hero-inner">
           {!currentUser && saasAuthEnabled && (
             <button type="button" className="niotech-badge" onClick={() => openAuthGate('register')}>
-              <span className="niotech-badge-tag">Mới!</span>
-              <span>Tặng ngay 7 ngày dùng thử Pro miễn phí — Không cần thẻ 🔥</span>
+              {capturedRefCode ? (
+                <>
+                  <span className="niotech-badge-tag">Quà mời {capturedRefCode}</span>
+                  <span>Tặng ngay 10 ngày dùng thử Pro miễn phí (7 + 3 ngày thưởng) — Không cần thẻ 🎁</span>
+                </>
+              ) : (
+                <>
+                  <span className="niotech-badge-tag">Mới!</span>
+                  <span>Tặng ngay 7 ngày dùng thử Pro miễn phí — Không cần thẻ 🔥</span>
+                </>
+              )}
             </button>
           )}
 
@@ -977,12 +986,21 @@ export default function App() {
                 <>
                   <span>
                     <Gift size={14} style={{ verticalAlign: '-2px', marginRight: 6, color: '#7444fd' }} />
-                    <strong>Kiểm tra độ tự nhiên miễn phí không giới hạn.</strong> Đăng ký 15 giây nhận ngay{' '}
-                    <strong>7 ngày Pro (0đ)</strong> để viết lại bài, quét đạo văn Internet &amp; phân tích Top Google!
+                    {capturedRefCode ? (
+                      <>
+                        <strong>Mã mời {capturedRefCode} đã kích hoạt!</strong> Đăng ký 15 giây nhận ngay{' '}
+                        <strong>10 ngày Pro (0đ)</strong> để viết lại bài, quét đạo văn &amp; phân tích Top Google!
+                      </>
+                    ) : (
+                      <>
+                        <strong>Kiểm tra độ tự nhiên miễn phí không giới hạn.</strong> Đăng ký 15 giây nhận ngay{' '}
+                        <strong>7 ngày Pro (0đ)</strong> để viết lại bài, quét đạo văn Internet &amp; phân tích Top Google!
+                      </>
+                    )}
                   </span>
                   <div key="saas-guest-actions" className="saas-strip-actions">
                     <button key="guest-trial-cta" type="button" className="btn btn-primary btn-sm" onClick={() => openAuthGate('register')}>
-                      Nhận 7 ngày Pro 0đ <ArrowRight size={13} />
+                      {capturedRefCode ? 'Nhận 10 ngày Pro 0đ' : 'Nhận 7 ngày Pro 0đ'} <ArrowRight size={13} />
                     </button>
                     <button key="guest-pricing-cta" type="button" className="btn btn-secondary btn-sm" onClick={() => openUpgradeGate()}>
                       Xem bảng giá
