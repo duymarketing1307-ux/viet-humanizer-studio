@@ -769,91 +769,130 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Niotech-Style Clean Pill Navbar — 1 row on Desktop, compact 2 rows on Mobile */}
-      <header className="topbar anim-up">
-        <div className="topbar-main-row">
-          <div className="brand">
-            <img src="/favicon.svg" alt="Viet Humanizer" />
-            <div>
-              <div className="brand-title">
-                Viet Humanizer
-                {isAdmin && <span className="ver-pill">Admin · v7.0</span>}
+      {/* Niotech-Style Clean Navbar — 1 spacious primary row + sleek Admin telemetry ribbon */}
+      <header className={`topbar anim-up ${isAdmin ? 'topbar-admin' : ''}`}>
+        <div className="topbar-primary">
+          <div className="topbar-main-row">
+            <div className="brand">
+              <img src="/favicon.svg" alt="Viet Humanizer" />
+              <div className="brand-copy">
+                <div className="brand-title">
+                  Viet Humanizer
+                  {isAdmin && <span className="ver-pill">Admin</span>}
+                </div>
+                <div className="brand-sub">
+                  {isAdmin
+                    ? 'Quản trị hệ thống · Toàn quyền điều hành'
+                    : 'Viết lại tự nhiên · Kiểm tra Đạo văn · Phân tích SEO'}
+                </div>
               </div>
-              <div className="brand-sub">
-                {isAdmin
-                  ? 'Chế độ Quản trị viên — Toàn quyền cấu hình AI, Model & SaaS'
-                  : 'Viết lại tự nhiên · Kiểm tra Đạo văn · Phân tích SEO'}
-              </div>
+            </div>
+
+            <div className="topbar-auth-slot">
+              {currentUser ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm user-nav-btn"
+                  onClick={() => setShowAccountModal(true)}
+                  title={currentUser.fullName}
+                >
+                  {isAdmin ? <Shield size={14} color="#7444fd" /> : <User size={14} />}
+                  <span className={`plan-mini-pill plan-pill-${isAdmin ? 'admin' : currentUser.plan}`}>
+                    {isAdmin
+                      ? 'ADMIN'
+                      : currentUser.plan === 'trial'
+                        ? `TRIAL ${currentUser.daysLeft ?? 7}N`
+                        : currentUser.plan.toUpperCase()}
+                  </span>
+                  <span className="user-nav-name">{currentUser.fullName}</span>
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm topbar-cta-btn" onClick={() => openAuthGate('register')}>
+                  Bắt đầu miễn phí <ArrowRight size={14} />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="topbar-auth-slot">
-            {currentUser ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm user-nav-btn"
-                onClick={() => setShowAccountModal(true)}
-              >
-                {isAdmin ? <Shield size={14} color="#7444fd" /> : <User size={14} />}
-                <span className={`plan-mini-pill plan-pill-${isAdmin ? 'admin' : currentUser.plan}`}>
-                  {isAdmin
-                    ? 'ADMIN'
-                    : currentUser.plan === 'trial'
-                      ? `TRIAL ${currentUser.daysLeft ?? 7}N`
-                      : currentUser.plan.toUpperCase()}
-                </span>
-                <span className="user-nav-name">{currentUser.fullName.slice(0, 14)}</span>
-              </button>
-            ) : (
-              <button type="button" className="btn btn-primary btn-sm topbar-cta-btn" onClick={() => openAuthGate('register')}>
-                Bắt đầu miễn phí <ArrowRight size={14} />
+          <nav className={`topbar-actions topbar-nav-links ${isAdmin ? 'is-admin' : ''}`} aria-label="Điều hướng chính">
+            <button type="button" className="nav-ghost-btn" onClick={() => openUpgradeGate()}>
+              <Crown size={15} color="#7444fd" /> Bảng giá
+            </button>
+            <button type="button" className="nav-ghost-btn" onClick={() => setShowHistoryModal(true)}>
+              <Clock size={15} /> Lịch sử ({historyItems.length})
+            </button>
+            <button
+              type="button"
+              className={`nav-ghost-btn ${activeBrandVoice ? 'active' : ''}`}
+              onClick={() => setShowBrandModal(true)}
+            >
+              <BookmarkCheck size={15} />
+              <span className="brand-btn-full">
+                {activeBrandVoice
+                  ? `Brand: ${activeBrandVoice.name.length > 14 ? `${activeBrandVoice.name.slice(0, 13)}…` : activeBrandVoice.name}`
+                  : 'Brand Voice'}
+              </span>
+              <span className="brand-btn-short">{activeBrandVoice ? 'Brand ✓' : 'Brand Voice'}</span>
+            </button>
+            {isAdmin && (
+              <button ref={settingsBtnRef} type="button" className="nav-ghost-btn" onClick={() => setShowSettings(true)}>
+                <Settings size={15} /> Cài đặt AI
               </button>
             )}
-          </div>
+          </nav>
         </div>
 
-        <div className={`topbar-actions topbar-nav-links ${isAdmin ? 'is-admin' : ''}`}>
-          {isAdmin && (
-            <div className="status-chip" title="Thông số vận hành nội bộ (Chỉ Admin nhìn thấy)">
-              <span
-                className={`status-dot ${
-                  hasValidKeyReady ? 'dot-green' : statusLoading ? 'dot-slate' : 'dot-amber'
-                }`}
-              />
-              {settings.customApiKey.trim()
-                ? `Key cá nhân · ${settings.model}`
-                : serverStatus?.serverKeyConfigured
-                  ? `${serverStatus.usRelayActive ? 'US Relay · ' : ''}${settings.model || serverStatus.defaultModels.gemini}${serverStatus.serperConfigured ? ' · Serper ✓' : ''}`
+        {isAdmin && (
+          <div className="admin-telemetry-bar" aria-label="Trạng thái vận hành hệ thống Admin">
+            <div className="admin-telemetry-pills">
+              <button
+                type="button"
+                className="telemetry-pill telemetry-pill-live"
+                onClick={() => setShowSettings(true)}
+                title="Bấm để mở Cài đặt AI & Model"
+              >
+                <span
+                  className={`status-dot ${
+                    hasValidKeyReady ? 'dot-green' : statusLoading ? 'dot-slate' : 'dot-amber'
+                  }`}
+                />
+                {hasValidKeyReady
+                  ? 'Hệ thống sẵn sàng'
                   : statusLoading
                     ? 'Đang kiểm tra...'
                     : 'Chưa cấu hình API Key'}
+              </button>
+
+              {settings.customApiKey.trim() ? (
+                <span className="telemetry-pill telemetry-pill-mono">Key cá nhân · {settings.model}</span>
+              ) : (
+                <>
+                  {serverStatus?.usRelayActive && <span className="telemetry-pill">US Relay</span>}
+                  {(settings.model || serverStatus?.defaultModels.gemini) && (
+                    <span className="telemetry-pill telemetry-pill-mono">
+                      {settings.model || serverStatus?.defaultModels.gemini}
+                    </span>
+                  )}
+                  {serverStatus?.serperConfigured && (
+                    <span className="telemetry-pill telemetry-pill-ok">Serper ✓</span>
+                  )}
+                </>
+              )}
+
+              <span className="telemetry-pill telemetry-pill-ver">
+                v{serverStatus?.version || '7.0.4'}
+              </span>
             </div>
-          )}
-          <button type="button" className="nav-ghost-btn" onClick={() => openUpgradeGate()}>
-            <Crown size={15} color="#7444fd" /> Bảng giá
-          </button>
-          <button type="button" className="nav-ghost-btn" onClick={() => setShowHistoryModal(true)}>
-            <Clock size={15} /> Lịch sử ({historyItems.length})
-          </button>
-          <button
-            type="button"
-            className={`nav-ghost-btn ${activeBrandVoice ? 'active' : ''}`}
-            onClick={() => setShowBrandModal(true)}
-          >
-            <BookmarkCheck size={15} />
-            <span className="brand-btn-full">
-              {activeBrandVoice
-                ? `Brand: ${activeBrandVoice.name.length > 16 ? `${activeBrandVoice.name.slice(0, 15)}…` : activeBrandVoice.name}`
-                : 'Brand Voice'}
-            </span>
-            <span className="brand-btn-short">{activeBrandVoice ? 'Brand ✓' : 'Brand Voice'}</span>
-          </button>
-          {isAdmin && (
-            <button ref={settingsBtnRef} className="nav-ghost-btn" onClick={() => setShowSettings(true)}>
-              <Settings size={15} /> Cài đặt AI
+
+            <button
+              type="button"
+              className="telemetry-action-link"
+              onClick={() => setShowAccountModal(true)}
+            >
+              Quản lý User &amp; Đơn hàng <ArrowRight size={13} />
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </header>
 
       {/* Niotech Rounded Pastel Hero Showcase */}

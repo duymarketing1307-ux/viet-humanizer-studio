@@ -169,24 +169,43 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Niotech Airy Header */
 .topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 20px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: 0 6px 24px rgba(40, 44, 50, 0.05);
   margin-bottom: 24px;
-  flex-wrap: wrap;
+  overflow: hidden;
 }
 
-@media (max-width: 960px) {
-  .topbar {
-    border-radius: 22px;
-    padding: 14px 16px;
+.topbar.topbar-admin {
+  border-radius: 22px;
+  border-color: rgba(116, 68, 253, 0.2);
+  box-shadow: 0 8px 28px rgba(116, 68, 253, 0.07);
+}
+
+.topbar-primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 20px;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 1120px) and (min-width: 961px) {
+  .topbar-primary {
+    padding: 11px 16px;
+    gap: 10px;
+  }
+
+  .brand-sub {
+    font-size: 11.5px;
+  }
+
+  .nav-ghost-btn {
+    padding: 7px 10px;
+    font-size: 13px;
   }
 }
 
@@ -194,6 +213,12 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.brand-copy {
+  min-width: 0;
 }
 
 .brand img {
@@ -201,6 +226,7 @@ h1, h2, h3, h4, h5, h6 {
   height: 40px;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(116, 68, 253, 0.22);
+  flex-shrink: 0;
 }
 
 .brand-title {
@@ -213,7 +239,7 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .ver-pill {
@@ -224,6 +250,7 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
+  white-space: nowrap;
 }
 
 .brand-sub {
@@ -231,6 +258,7 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--muted);
   line-height: 1.45;
   margin-top: 1px;
+  white-space: nowrap;
 }
 
 .topbar-main-row {
@@ -241,6 +269,20 @@ h1, h2, h3, h4, h5, h6 {
   order: 3;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
+}
+
+.user-nav-btn {
+  max-width: 280px;
+}
+
+.user-nav-name {
+  display: inline-block;
+  max-width: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .topbar-actions {
@@ -248,8 +290,97 @@ h1, h2, h3, h4, h5, h6 {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+/* Sleek Admin Executive Telemetry Ribbon (2nd tier inside Admin topbar) */
+.admin-telemetry-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
   flex-wrap: wrap;
+  padding: 8px 20px;
+  background: linear-gradient(90deg, #faf8ff 0%, #f7f9ff 55%, #f2fcf8 100%);
+  border-top: 1px solid rgba(116, 68, 253, 0.12);
+}
+
+.admin-telemetry-pills {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid #e2dcf9;
+  background: #ffffff;
+  color: #4b5563;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.telemetry-pill-live {
+  cursor: pointer;
+  color: #4c2ac8;
+  border-color: #d8d4fe;
+  background: #f6f3ff;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.telemetry-pill-live:hover {
+  background: #ede9fe;
+  border-color: var(--accent);
+}
+
+.telemetry-pill-mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #4c2ac8;
+  background: #fbfaff;
+}
+
+.telemetry-pill-ok {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #86efac;
+  color: #047857;
+}
+
+.telemetry-pill-ver {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+
+.telemetry-action-link {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.telemetry-action-link:hover {
+  background: rgba(116, 68, 253, 0.1);
+  color: var(--accent-hover);
 }
 
 .brand-btn-short {
@@ -2782,14 +2913,17 @@ input[type='checkbox'] {
   flex-shrink: 0;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .topbar {
+    margin-bottom: 14px;
+    border-radius: 20px;
+  }
+
+  .topbar-primary {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    padding: 11px 13px;
-    margin-bottom: 14px;
-    border-radius: 20px;
+    padding: 12px 15px;
   }
 
   .topbar-main-row {
@@ -2808,7 +2942,7 @@ input[type='checkbox'] {
   .topbar-cta-btn,
   .user-nav-btn {
     min-height: 38px;
-    padding: 8px 13px;
+    padding: 8px 12px;
     font-size: 12.5px;
     white-space: nowrap;
   }
@@ -2823,9 +2957,24 @@ input[type='checkbox'] {
   }
 
   .topbar-nav-links.is-admin {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .admin-telemetry-bar {
+    padding: 8px 15px;
+    gap: 8px;
+  }
+
+  .telemetry-pill {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+
+  .telemetry-action-link {
+    padding-left: 0;
+    font-size: 11.5px;
   }
 
   .topbar-nav-links .nav-ghost-btn {
@@ -2849,6 +2998,22 @@ input[type='checkbox'] {
 }
 
 @media (max-width: 640px) {
+  .topbar-primary {
+    padding: 11px 13px;
+  }
+
+  .topbar-nav-links.is-admin {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-telemetry-bar {
+    padding: 8px 13px;
+  }
+
+  .user-nav-name {
+    max-width: 102px;
+  }
+
   .brand {
     gap: 9px;
     min-width: 0;
