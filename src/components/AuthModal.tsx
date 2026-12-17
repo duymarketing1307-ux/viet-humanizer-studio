@@ -28,6 +28,8 @@ export default function AuthModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const hasReferralBonus = referralCode.trim().length >= 5;
+  const trialDays = hasReferralBonus ? 10 : 7;
 
   useEffect(() => {
     const prevFocused = document.activeElement as HTMLElement | null;
@@ -95,7 +97,7 @@ export default function AuthModal({
         res.user,
         res.message ||
           (mode === 'register'
-            ? 'Đăng ký thành công! Đã kích hoạt gói Dùng thử Pro 7 ngày miễn phí.'
+            ? `Đăng ký thành công! Đã kích hoạt gói Dùng thử Pro ${trialDays} ngày miễn phí.`
             : `Chào mừng quay trở lại, ${res.user.fullName}!`)
       );
     } catch (err) {
@@ -118,7 +120,9 @@ export default function AuthModal({
       >
         <div className="modal-head">
           <h3 id="auth-modal-title">
-            {mode === 'register' ? 'Tạo tài khoản & Nhận 7 ngày Pro miễn phí' : 'Đăng nhập Viet Humanizer Studio'}
+            {mode === 'register'
+              ? `Tạo tài khoản & Nhận ${trialDays} ngày Pro miễn phí`
+              : 'Đăng nhập Viet Humanizer Studio'}
           </h3>
           <button type="button" className="btn btn-secondary btn-sm" aria-label="Đóng hộp thoại tài khoản" onClick={onClose}>
             <X size={15} />
@@ -145,7 +149,7 @@ export default function AuthModal({
             }}
           >
             <UserPlus size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-            Đăng ký (Tặng 7 ngày Pro)
+            Đăng ký (Tặng {trialDays} ngày Pro)
           </button>
           <button
             type="button"
@@ -167,9 +171,12 @@ export default function AuthModal({
           <div className="trial-gift-box">
             <Gift size={17} style={{ flexShrink: 0, marginTop: 1 }} />
             <div>
-              <strong>Tự động kích hoạt gói Dùng thử Pro 7 ngày (0đ):</strong> 15 lượt Humanize 0% AI, 10 lượt Check Đạo
-              Văn Google Web + Exclude URLs, 5 lượt Phân tích Top 5 Google &amp; mở khóa xuất Word/PDF Scorecard. Không
-              cần thẻ tín dụng!
+              <strong>
+                Tự động kích hoạt gói Dùng thử Pro {trialDays} ngày (0đ)
+                {hasReferralBonus ? ' (gồm +3 ngày quà mời)' : ''}:
+              </strong>{' '}
+              15 lượt Viết lại tự nhiên, 10 lượt Kiểm tra Đạo văn Web + Exclude URLs, 5 lượt Phân tích Top 5 Google
+              &amp; mở khóa xuất Word/PDF Scorecard. Không cần thẻ tín dụng!
             </div>
           </div>
         )}
@@ -247,7 +254,7 @@ export default function AuthModal({
             {submitting
               ? 'Đang xác thực...'
               : mode === 'register'
-                ? referralCode.trim()
+                ? hasReferralBonus
                   ? 'Tạo tài khoản & Nhận 10 ngày Pro 0đ'
                   : 'Tạo tài khoản & Kích hoạt 7 ngày Pro 0đ'
                 : 'Đăng nhập ngay'}

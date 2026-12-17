@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!isAdmin) {
     return new Response(
       JSON.stringify({
-        version: '7.0.1',
+        version: '7.0.2',
         saasAuthEnabled: Boolean(env.DB),
         ready: providers.gemini || providers.openai || providers.openrouter,
         webSearchReady: serperConfigured,
@@ -60,7 +60,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   return new Response(
     JSON.stringify({
-      version: '7.0.1',
+      version: '7.0.2',
       saasAuthEnabled: Boolean(env.DB),
       ready: providers.gemini || providers.openai || providers.openrouter,
       webSearchReady: serperConfigured,
