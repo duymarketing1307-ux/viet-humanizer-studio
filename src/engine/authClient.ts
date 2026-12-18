@@ -100,6 +100,28 @@ export interface PaymentTransactionItem {
   createdAt: string;
 }
 
+export interface GrowthConfigAdmin {
+  zaloUrl: string;
+  ga4Id: string;
+  clarityId: string;
+  googleClientId: string;
+  emailFrom: string;
+  resendConfigured: boolean;
+}
+
+export interface Funnel7dStats {
+  pageViews: number;
+  audits: number;
+  humanizes: number;
+  registrations: number;
+  pricingViews: number;
+  qrOrders: number;
+  paymentsApproved: number;
+  supportClicks: number;
+  expiringSoonCount: number;
+  topSources: Array<{ source: string; count: number }>;
+}
+
 export interface AdminDashboardData {
   summary: {
     monthKey: string;
@@ -114,6 +136,8 @@ export interface AdminDashboardData {
   users: AdminUserItem[];
   orders: AdminOrderItem[];
   paymentConfig?: PaymentConfigAdmin;
+  growthConfig?: GrowthConfigAdmin;
+  funnel7d?: Funnel7dStats;
   recentTransactions?: PaymentTransactionItem[];
 }
 
@@ -154,6 +178,23 @@ export async function loginAccount(payload: { email: string; password: string })
   const data = (await res.json()) as AuthResponse;
   if (!res.ok) {
     throw new Error(data.error || `Đăng nhập thất bại (HTTP ${res.status})`);
+  }
+  return data;
+}
+
+export async function loginWithGoogle(payload: {
+  idToken: string;
+  referralCode?: string;
+}): Promise<AuthResponse & { isNewUser?: boolean }> {
+  const res = await fetch('/api/auth/google', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as AuthResponse & { isNewUser?: boolean };
+  if (!res.ok) {
+    throw new Error(data.error || `Đăng nhập Google thất bại (HTTP ${res.status})`);
   }
   return data;
 }
@@ -232,6 +273,41 @@ export async function adminSavePaymentConfig(payload: {
     throw new Error(data.error || `Không thể lưu cấu hình thanh toán (HTTP ${res.status})`);
   }
   return data.message || 'Đã lưu cấu hình thanh toán!';
+}
+
+export async function adminSaveGrowthConfig(payload: {
+  zaloUrl: string;
+  ga4Id: string;
+  clarityId: string;
+  googleClientId: string;
+  resendApiKey?: string;
+  emailFrom?: string;
+}): Promise<string> {
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'save_growth_config', ...payload }),
+  });
+  const data = (await res.json()) as { message?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Không thể lưu cấu hình tăng trưởng (HTTP ${res.status})`);
+  }
+  return data.message || 'Đã lưu cấu hình tăng trưởng!';
+}
+
+export async function adminSendExpiryReminders(): Promise<string> {
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'send_expiry_reminders' }),
+  });
+  const data = (await res.json()) as { message?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Không thể gửi email nhắc gia hạn (HTTP ${res.status})`);
+  }
+  return data.message || 'Đã xử lý gửi email nhắc gia hạn.';
 }
 
 export async function adminSetUserPlan(payload: {

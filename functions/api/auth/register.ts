@@ -1,3 +1,4 @@
+import { sendWelcomeTrialEmail, type EmailEnv } from '../../_lib/email';
 import {
   buildAuthUserProfile,
   buildSessionCookie,
@@ -6,7 +7,6 @@ import {
   isConfiguredAdminEmail,
   jsonResponse,
   randomHex,
-  type SaasEnv,
 } from '../../_lib/saas';
 
 interface RegisterBody {
@@ -21,7 +21,7 @@ const TRIAL_DAYS = 7;
 const REFERRAL_NEW_USER_BONUS_DAYS = 3;
 const REFERRAL_INVITER_REWARD_DAYS = 7;
 
-export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<EmailEnv> = async ({ request, env }) => {
   if (!env.DB) {
     return jsonResponse({ error: 'Hệ thống tài khoản (D1 Database) chưa được gắn kết trên server.' }, 503);
   }
@@ -119,6 +119,12 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
       } catch {
         // Non-blocking referral credit error
       }
+    }
+
+    try {
+      await sendWelcomeTrialEmail(env, { to: email, fullName: displayName, trialDays: totalTrialDays });
+    } catch {
+      // non-blocking email
     }
 
     const sessionToken = await createSession(env.DB, userId, request);

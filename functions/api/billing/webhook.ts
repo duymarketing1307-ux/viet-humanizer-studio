@@ -1,3 +1,4 @@
+import { sendPlanActivatedEmail, type EmailEnv } from '../../_lib/email';
 import {
   extractOrderCodeFromText,
   loadBankPaymentConfig,
@@ -5,6 +6,8 @@ import {
   type PaymentEnv,
 } from '../../_lib/payment';
 import { jsonResponse } from '../../_lib/saas';
+
+type WebhookEnv = PaymentEnv & EmailEnv;
 
 interface SePayWebhookBody {
   id?: number | string;
@@ -47,7 +50,7 @@ function extractPresentedApiKey(request: Request): string {
   return alt;
 }
 
-export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<WebhookEnv> = async ({ request, env }) => {
   if (!env.DB) {
     return jsonResponse({ success: false, error: 'Database unavailable' }, 503);
   }
@@ -203,6 +206,42 @@ export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env })
       order.user_id
     ),
   ]);
+
+  // Log conversion event into funnel_events & send receipt email (non-blocking)
+  try {
+    await env.DB.prepare(
+      `INSERT INTO funnel_events (id, event_name, page_path, referrer, utm_source, utm_medium, utm_campaign, user_id, meta_json, created_at)
+       VALUES (?, 'payment_approved', '/', '', 'sepay_webhook', ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        crypto.randomUUID(),
+        order.billing_cycle,
+        order.requested_plan,
+        order.user_id,
+        JSON.stringify({ orderCode: order.order_code, amountVnd: cumulativePaid }),
+        nowIso
+      )
+      .run();
+  } catch {
+    // non-blocking
+  }
+
+  try {
+    const buyer = await env.DB.prepare('SELECT email, full_name FROM users WHERE id = ?')
+      .bind(order.user_id)
+      .first<{ email: string; full_name: string }>();
+    if (buyer?.email) {
+      await sendPlanActivatedEmail(env, {
+        to: buyer.email,
+        fullName: buyer.full_name,
+        planLabel: order.requested_plan.toUpperCase(),
+        orderCode: order.order_code,
+        expiresAt: nextExpiresAt,
+      });
+    }
+  } catch {
+    // non-blocking
+  }
 
   return jsonResponse(
     {

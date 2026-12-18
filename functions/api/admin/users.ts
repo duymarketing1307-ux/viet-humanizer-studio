@@ -1,6 +1,9 @@
 import type { PlanId } from '../../../src/engine/plans';
+import { loadEmailConfig, sendExpiryReminderEmail, type EmailEnv } from '../../_lib/email';
 import { loadBankPaymentConfig, saveBankPaymentConfig, type PaymentEnv } from '../../_lib/payment';
 import { getAuthenticatedUser, getMonthKey, jsonResponse } from '../../_lib/saas';
+
+type AdminEnv = PaymentEnv & EmailEnv & { GOOGLE_CLIENT_ID?: string };
 
 interface AdminUserRow {
   id: string;
@@ -49,7 +52,7 @@ interface PaymentTxRow {
 }
 
 interface AdminActionBody {
-  action?: 'set_plan' | 'resolve_order' | 'save_payment_config';
+  action?: 'set_plan' | 'resolve_order' | 'save_payment_config' | 'save_growth_config' | 'send_expiry_reminders';
   userId?: string;
   plan?: PlanId;
   durationDays?: number;
@@ -59,16 +62,23 @@ interface AdminActionBody {
   accountNumber?: string;
   accountName?: string;
   webhookKey?: string;
+  zaloUrl?: string;
+  ga4Id?: string;
+  clarityId?: string;
+  googleClientId?: string;
+  resendApiKey?: string;
+  emailFrom?: string;
 }
 
-export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) => {
   if (!env.DB) return jsonResponse({ error: 'D1 Database chưa sẵn sàng.' }, 503);
   const caller = await getAuthenticatedUser(request, env);
   if (!caller) return jsonResponse({ error: 'Chưa đăng nhập.', code: 'AUTH_REQUIRED' }, 401);
   if (caller.role !== 'admin') return jsonResponse({ error: 'Chỉ Quản trị viên (Admin) mới có quyền truy cập.' }, 403);
 
   const monthKey = getMonthKey();
-  const [usersRes, ordersRes, txRes, bankCfg] = await Promise.all([
+  const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const [usersRes, ordersRes, txRes, bankCfg, growthRowsRes, funnelRowsRes, utmRowsRes] = await Promise.all([
     env.DB.prepare(
       `SELECT u.id, u.email, u.full_name, u.role, u.plan, u.plan_expires_at, u.created_at, u.last_login_at,
               m.humanize_runs, m.plagiarism_web_runs, m.serp_runs, m.words_processed
@@ -97,6 +107,31 @@ export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) 
       .all<PaymentTxRow>()
       .catch(() => ({ results: [] as PaymentTxRow[] })),
     loadBankPaymentConfig(env),
+    env.DB.prepare(
+      "SELECT key, value FROM app_settings WHERE key IN ('growth_zalo_url', 'growth_ga4_id', 'growth_clarity_id', 'growth_google_client_id', 'growth_resend_api_key', 'growth_email_from')"
+    )
+      .all<{ key: string; value: string }>()
+      .catch(() => ({ results: [] as Array<{ key: string; value: string }> })),
+    env.DB.prepare(
+      `SELECT event_name, COUNT(*) AS cnt
+       FROM funnel_events
+       WHERE created_at >= ?
+       GROUP BY event_name`
+    )
+      .bind(sevenDaysAgoIso)
+      .all<{ event_name: string; cnt: number }>()
+      .catch(() => ({ results: [] as Array<{ event_name: string; cnt: number }> })),
+    env.DB.prepare(
+      `SELECT CASE WHEN TRIM(utm_source) != '' THEN utm_source ELSE 'direct/organic' END AS src, COUNT(*) AS cnt
+       FROM funnel_events
+       WHERE event_name = 'page_view' AND created_at >= ?
+       GROUP BY src
+       ORDER BY cnt DESC
+       LIMIT 6`
+    )
+      .bind(sevenDaysAgoIso)
+      .all<{ src: string; cnt: number }>()
+      .catch(() => ({ results: [] as Array<{ src: string; cnt: number }> })),
   ]);
 
   const users = (usersRes.results || []).map((u) => ({
@@ -159,6 +194,47 @@ export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) 
   };
 
   const origin = new URL(request.url).origin;
+  const growthConfig = {
+    zaloUrl: 'https://zalo.me/0919113630',
+    ga4Id: '',
+    clarityId: '',
+    googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(),
+    emailFrom: (env.EMAIL_FROM || 'Viet Humanizer <hello@viethumanizer.io.vn>').trim(),
+    resendConfigured: Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length >= 10),
+  };
+  for (const row of growthRowsRes.results || []) {
+    const val = (row.value || '').trim();
+    if (row.key === 'growth_zalo_url' && val) growthConfig.zaloUrl = val;
+    if (row.key === 'growth_ga4_id') growthConfig.ga4Id = val;
+    if (row.key === 'growth_clarity_id') growthConfig.clarityId = val;
+    if (row.key === 'growth_google_client_id' && val && !growthConfig.googleClientId) {
+      growthConfig.googleClientId = val;
+    }
+    if (row.key === 'growth_email_from' && val) growthConfig.emailFrom = val;
+    if (row.key === 'growth_resend_api_key' && val.length >= 10) growthConfig.resendConfigured = true;
+  }
+  const nowMs = Date.now();
+  const expiringSoonCount = users.filter((u) => {
+    if (u.role === 'admin' || !u.planExpiresAt || u.plan === 'free') return false;
+    const expMs = Date.parse(u.planExpiresAt);
+    return Number.isFinite(expMs) && expMs > nowMs && expMs - nowMs <= 48 * 60 * 60 * 1000;
+  }).length;
+  const funnelCounts: Record<string, number> = {};
+  for (const row of funnelRowsRes.results || []) {
+    funnelCounts[row.event_name] = Number(row.cnt) || 0;
+  }
+  const funnel7d = {
+    pageViews: funnelCounts.page_view || 0,
+    audits: funnelCounts.run_audit || 0,
+    humanizes: funnelCounts.run_humanize || 0,
+    registrations: funnelCounts.register_trial || 0,
+    pricingViews: funnelCounts.open_pricing || 0,
+    qrOrders: funnelCounts.create_qr_order || 0,
+    paymentsApproved: funnelCounts.payment_approved || 0,
+    supportClicks: funnelCounts.click_support || 0,
+    expiringSoonCount,
+    topSources: (utmRowsRes.results || []).map((r) => ({ source: r.src, count: Number(r.cnt) || 0 })),
+  };
 
   return jsonResponse(
     {
@@ -166,6 +242,8 @@ export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) 
       users,
       orders,
       recentTransactions,
+      growthConfig,
+      funnel7d,
       paymentConfig: {
         bankCode: bankCfg.bankCode,
         accountNumber: bankCfg.accountNumber,
@@ -181,7 +259,7 @@ export const onRequestGet: PagesFunction<PaymentEnv> = async ({ request, env }) 
   );
 };
 
-export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) => {
   if (!env.DB) return jsonResponse({ error: 'D1 Database chưa sẵn sàng.' }, 503);
   const caller = await getAuthenticatedUser(request, env);
   if (!caller) return jsonResponse({ error: 'Chưa đăng nhập.', code: 'AUTH_REQUIRED' }, 401);
@@ -192,6 +270,94 @@ export const onRequestPost: PagesFunction<PaymentEnv> = async ({ request, env })
     body = (await request.json()) as AdminActionBody;
   } catch {
     return jsonResponse({ error: 'Payload JSON không hợp lệ.' }, 400);
+  }
+
+  if (body.action === 'send_expiry_reminders') {
+    const emailCfg = await loadEmailConfig(env);
+    if (!emailCfg.configured) {
+      return jsonResponse({ error: 'Chưa nhập Resend API Key để gửi email nhắc gia hạn.' }, 400);
+    }
+    const nowMs = Date.now();
+    const res = await env.DB.prepare(
+      `SELECT id, email, full_name, plan, plan_expires_at
+       FROM users
+       WHERE role != 'admin' AND plan IN ('trial', 'pro', 'premium', 'agency') AND plan_expires_at IS NOT NULL`
+    ).all<{ id: string; email: string; full_name: string; plan: string; plan_expires_at: string }>();
+
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const u of res.results || []) {
+      const expMs = Date.parse(u.plan_expires_at);
+      if (!Number.isFinite(expMs) || expMs <= nowMs || expMs - nowMs > 48 * 60 * 60 * 1000) continue;
+      const hoursLeft = Math.max(1, Math.round((expMs - nowMs) / (60 * 60 * 1000)));
+      const out = await sendExpiryReminderEmail(env, {
+        to: u.email,
+        fullName: u.full_name,
+        plan: u.plan,
+        hoursLeft,
+      });
+      if (out.sent) sentCount++;
+      else failedCount++;
+    }
+    return jsonResponse(
+      {
+        ok: true,
+        sentCount,
+        failedCount,
+        message:
+          sentCount > 0
+            ? `Đã gửi ${sentCount} email nhắc gia hạn / sắp hết dùng thử thành công${failedCount > 0 ? ` (${failedCount} lỗi)` : ''}!`
+            : 'Hiện chưa có tài khoản nào còn dưới 48 giờ hết hạn.',
+      },
+      200
+    );
+  }
+
+  if (body.action === 'save_growth_config') {
+    const rawZalo = String(body.zaloUrl || '').trim();
+    const rawGa4 = String(body.ga4Id || '').trim().toUpperCase();
+    const rawClarity = String(body.clarityId || '').trim();
+    const rawGoogleClientId = String(body.googleClientId || '').trim();
+    const rawResendKey = typeof body.resendApiKey === 'string' ? body.resendApiKey.trim() : undefined;
+    const rawEmailFrom = String(body.emailFrom || '').trim();
+
+    if (rawZalo && !/^https:\/\/(zalo\.me|chat\.zalo\.me|m\.me|t\.me)\//i.test(rawZalo)) {
+      return jsonResponse(
+        { error: 'Link hỗ trợ cần bắt đầu bằng https://zalo.me/, https://m.me/ hoặc https://t.me/.' },
+        400
+      );
+    }
+    if (rawGa4 && !/^G-[A-Z0-9]{6,16}$/.test(rawGa4)) {
+      return jsonResponse({ error: 'Mã Google Analytics 4 cần có dạng G-XXXXXXXXXX.' }, 400);
+    }
+    if (rawClarity && !/^[a-zA-Z0-9]{6,20}$/.test(rawClarity)) {
+      return jsonResponse({ error: 'Microsoft Clarity Project ID chỉ gồm 6–20 ký tự chữ/số.' }, 400);
+    }
+    if (rawGoogleClientId && !/\.apps\.googleusercontent\.com$/i.test(rawGoogleClientId)) {
+      return jsonResponse({ error: 'Google OAuth Client ID cần kết thúc bằng .apps.googleusercontent.com' }, 400);
+    }
+
+    const nowIso = new Date().toISOString();
+    const pairs: Array<[string, string]> = [
+      ['growth_zalo_url', rawZalo || 'https://zalo.me/0919113630'],
+      ['growth_ga4_id', rawGa4],
+      ['growth_clarity_id', rawClarity],
+      ['growth_google_client_id', rawGoogleClientId],
+      ['growth_email_from', rawEmailFrom || 'Viet Humanizer <hello@viethumanizer.io.vn>'],
+    ];
+    if (rawResendKey !== undefined && rawResendKey.length > 0) {
+      pairs.push(['growth_resend_api_key', rawResendKey]);
+    }
+    for (const [k, v] of pairs) {
+      await env.DB.prepare(
+        `INSERT INTO app_settings (key, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+        .bind(k, v, nowIso)
+        .run();
+    }
+    return jsonResponse({ ok: true, message: 'Đã lưu cấu hình Tăng trưởng (Zalo, GA4, Clarity, Google Login & Email)!' }, 200);
   }
 
   if (body.action === 'save_payment_config') {

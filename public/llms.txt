@@ -2,16 +2,24 @@
 
 > Nền tảng tối ưu nội dung tiếng Việt chuẩn SEO Google E-E-A-T: viết lại nội dung tự nhiên như người thật (giữ nguyên số liệu và từ khóa), kiểm tra đạo văn trực tuyến và phân tích đối thủ Top 5 Google Việt Nam.
 
-## Tính năng chính
-- Viết lại nội dung tự nhiên (Viet Humanizer): Chấm điểm 5 trục (Trực diện & Số liệu, Nhịp câu & Phân đoạn, Tự nhiên & Chống lặp, Độ tin cậy E-E-A-T, Cấu trúc chuẩn SEO Google), khóa dữ kiện Fact-Sheet, 4 phong cách viết và Brand Voice riêng.
-- Kiểm tra Đạo văn trực tuyến (DeepSearch): Quét trùng lặp nguyên văn và diễn đạt gần giống trên Internet, hỗ trợ loại trừ URL tên miền chính chủ và so sánh trực tiếp bài đối thủ.
-- Phân tích Đối thủ Top 5 Google & Lập dàn ý SEO: Quét cấu trúc H1–H3 từ kết quả Top Google Việt Nam, phát hiện khoảng trống nội dung và gợi ý dàn ý hoàn chỉnh.
-- Nhập/Xuất linh hoạt: Hỗ trợ tải lên .docx, .pdf, .txt, .md; xuất báo cáo Word (.docx), PDF, link chia sẻ duyệt bài công khai và đăng bản nháp lên WordPress.
+## Công cụ chính
+- [Trang chủ & Ứng dụng Viet Humanizer](https://viethumanizer.io.vn/): Kiểm tra độ tự nhiên 5 trục miễn phí không giới hạn & tặng 7 ngày dùng thử Pro 0đ.
+- [Công cụ Viết lại văn bản tự nhiên](https://viethumanizer.io.vn/cong-cu-viet-lai-van-ban/): Khử mùi AI tiếng Việt, khóa số liệu Fact-Sheet, Brand Voice & sửa riêng từng câu 1 chạm.
+- [Kiểm tra Đạo văn trực tuyến](https://viethumanizer.io.vn/kiem-tra-dao-van-truc-tuyen/): Quét trùng lặp Exact & Paraphrase trên Google Việt Nam, loại trừ URL chính chủ & so sánh trực tiếp đối thủ.
+- [Phân tích Đối thủ Top 5 Google](https://viethumanizer.io.vn/phan-tich-doi-thu-seo/): Quét H1–H3 Top 5 Google Việt Nam, phát hiện khoảng trống nội dung & tạo dàn ý SEO.
 
-## Các trang chính thức
-- [Trang chủ & Ứng dụng Viet Humanizer](https://viethumanizer.io.vn/): Trải nghiệm kiểm tra độ tự nhiên miễn phí không giới hạn và đăng ký nhận 7 ngày dùng thử Pro 0đ.
-- [Giới thiệu Viet Humanizer](https://viethumanizer.io.vn/gioi-thieu/): Tổng quan nền tảng, tiêu chuẩn 5 trục E-E-A-T và công nghệ khóa dữ kiện Fact-Sheet.
-- [Bảng giá các gói dịch vụ](https://viethumanizer.io.vn/bang-gia/): Chi tiết các gói Miễn phí (0đ), Dùng thử Pro 7 ngày (0đ), Pro (149.000đ/tháng), Premium (349.000đ/tháng) và Agency (699.000đ/tháng).
-- [Hướng dẫn sử dụng](https://viethumanizer.io.vn/huong-dan/): Hướng dẫn từng bước viết lại nội dung chuẩn SEO, kiểm tra đạo văn và phân tích đối thủ Top Google.
-- [Chính sách bảo mật](https://viethumanizer.io.vn/chinh-sach-bao-mat/): Cam kết bảo vệ dữ liệu bài viết, tệp tải lên và thông tin tài khoản người dùng.
-- [Điều khoản sử dụng](https://viethumanizer.io.vn/dieu-khoan/): Quy định sử dụng nền tảng và các gói dịch vụ tại viethumanizer.io.vn.
+## Blog SEO & Hướng dẫn thực chiến
+- [Blog Viet Humanizer](https://viethumanizer.io.vn/blog/): Tổng hợp bài hướng dẫn Content SEO tiếng Việt.
+- [Cách viết lại bài ChatGPT tự nhiên, tránh bị đánh dấu AI](https://viethumanizer.io.vn/blog/cach-khu-mui-ai-tieng-viet/)
+- [Cách kiểm tra đạo văn tiếng Việt & hạ trùng lặp dưới 10%](https://viethumanizer.io.vn/blog/cach-kiem-tra-dao-van-tieng-viet/)
+- [Checklist viết bài chuẩn Google E-E-A-T & AI Overviews](https://viethumanizer.io.vn/blog/checklist-bai-viet-chuan-google-eeat/)
+- [Quy trình viết hàng chục bài dự án BĐS không trùng lặp](https://viethumanizer.io.vn/blog/quy-trinh-viet-bai-bds-khong-trung-lap/)
+- [Cách phân tích đối thủ Top 5 Google để lập dàn ý vượt trội](https://viethumanizer.io.vn/blog/cach-phan-tich-doi-thu-top-5-google/)
+
+## Thông tin & Pháp lý
+- [Bảng giá các gói dịch vụ](https://viethumanizer.io.vn/bang-gia/): Free 0đ, Dùng thử Pro 7 ngày 0đ, Pro 149.000đ/tháng, Premium 349.000đ/tháng, Agency 699.000đ/tháng.
+- [Giới thiệu Viet Humanizer](https://viethumanizer.io.vn/gioi-thieu/)
+- [Hướng dẫn sử dụng](https://viethumanizer.io.vn/huong-dan/)
+- [Chính sách bảo mật](https://viethumanizer.io.vn/chinh-sach-bao-mat/)
+- [Điều khoản sử dụng](https://viethumanizer.io.vn/dieu-khoan/)
+- Hỗ trợ trực tiếp Zalo: https://zalo.me/0919113630

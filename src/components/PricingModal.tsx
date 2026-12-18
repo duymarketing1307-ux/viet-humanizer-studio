@@ -25,9 +25,11 @@ import {
   type PaymentInstruction,
   type UpgradeOrderItem,
 } from '../engine/authClient';
+import { trackFunnelEvent } from '../engine/analytics';
 
 interface PricingModalProps {
   user: AuthUserProfile | null;
+  zaloUrl?: string;
   reason?: string | null;
   onOpenAuth: (mode: 'login' | 'register', reason?: string) => void;
   onPlanActivated?: (updatedUser: AuthUserProfile) => void;
@@ -55,6 +57,7 @@ const COMPARE_ROWS: Array<{
 
 export default function PricingModal({
   user,
+  zaloUrl = 'https://zalo.me/0919113630',
   reason,
   onOpenAuth,
   onPlanActivated,
@@ -172,6 +175,7 @@ export default function PricingModal({
       });
       setCreatedOrder(res.order);
       setPaymentInfo(res.payment || null);
+      trackFunnelEvent('create_qr_order', { plan: planId, cycle: billingCycle });
       window.setTimeout(() => checkoutBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể khởi tạo mã thanh toán VietQR.');
@@ -561,6 +565,21 @@ export default function PricingModal({
             </table>
           </div>
         </details>
+
+        <div className="pricing-zalo-bar">
+          <span>
+            Cần tư vấn gói <strong>Premium / Agency</strong> cho đội nhóm hoặc hỗ trợ nâng cấp nhanh?
+          </span>
+          <a
+            href={zaloUrl || 'https://zalo.me/0919113630'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary btn-sm"
+            onClick={() => trackFunnelEvent('click_support', { source: 'pricing_modal' })}
+          >
+            Nhắn Zalo hỗ trợ (0919 113 630)
+          </a>
+        </div>
       </div>
     </div>
   );

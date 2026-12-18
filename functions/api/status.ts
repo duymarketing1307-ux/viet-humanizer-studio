@@ -12,6 +12,7 @@ interface Env extends SaasEnv {
   SERPER_API_KEY?: string;
   Serper?: string;
   SERPER?: string;
+  GOOGLE_CLIENT_ID?: string;
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
@@ -34,11 +35,36 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const caller = env.DB ? await getAuthenticatedUser(request, env) : null;
   const isAdmin = caller?.role === 'admin';
 
+  const growthConfig = {
+    zaloUrl: 'https://zalo.me/0919113630',
+    ga4Id: '',
+    clarityId: '',
+    googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(),
+  };
+  if (env.DB) {
+    try {
+      const gRes = await env.DB.prepare(
+        "SELECT key, value FROM app_settings WHERE key IN ('growth_zalo_url', 'growth_ga4_id', 'growth_clarity_id', 'growth_google_client_id')"
+      ).all<{ key: string; value: string }>();
+      for (const row of gRes.results || []) {
+        const val = (row.value || '').trim();
+        if (row.key === 'growth_zalo_url' && val) growthConfig.zaloUrl = val;
+        if (row.key === 'growth_ga4_id') growthConfig.ga4Id = val;
+        if (row.key === 'growth_clarity_id') growthConfig.clarityId = val;
+        if (row.key === 'growth_google_client_id' && val && !growthConfig.googleClientId) {
+          growthConfig.googleClientId = val;
+        }
+      }
+    } catch {
+      // Ignore if settings rows don't exist yet
+    }
+  }
+
   // White-label response for guests & normal customers: never leak internal AI models, providers, or relay names!
   if (!isAdmin) {
     return new Response(
       JSON.stringify({
-        version: '7.0.4',
+        version: '7.1.0',
         saasAuthEnabled: Boolean(env.DB),
         ready: providers.gemini || providers.openai || providers.openrouter,
         webSearchReady: serperConfigured,
@@ -47,6 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         providers: { gemini: true, openai: false, openrouter: false },
         defaultProvider: 'gemini',
         defaultModels: { gemini: '', openai: '', openrouter: '' },
+        growthConfig,
       }),
       {
         status: 200,
@@ -60,7 +87,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   return new Response(
     JSON.stringify({
-      version: '7.0.4',
+      version: '7.1.0',
       saasAuthEnabled: Boolean(env.DB),
       ready: providers.gemini || providers.openai || providers.openrouter,
       webSearchReady: serperConfigured,
@@ -74,6 +101,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         openai: env.OPENAI_MODEL || 'gpt-4o-mini',
         openrouter: env.OPENROUTER_MODEL || 'google/gemini-3.8-flash',
       },
+      growthConfig,
     }),
     {
       status: 200,

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Gift, LogIn, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { loginAccount, registerAccount } from '../engine/authClient';
+import { loginAccount, loginWithGoogle, registerAccount } from '../engine/authClient';
+import { trackFunnelEvent } from '../engine/analytics';
 import type { AuthUserProfile } from '../engine/plans';
 
 interface AuthModalProps {
   initialMode?: 'login' | 'register';
   initialReferralCode?: string;
+  googleClientId?: string;
   reason?: string | null;
   onSuccess: (user: AuthUserProfile, message?: string) => void;
   onClose: () => void;
@@ -14,6 +16,7 @@ interface AuthModalProps {
 export default function AuthModal({
   initialMode = 'register',
   initialReferralCode = '',
+  googleClientId = '',
   reason,
   onSuccess,
   onClose,
@@ -26,10 +29,95 @@ export default function AuthModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const referralCodeRef = useRef(referralCode);
+  referralCodeRef.current = referralCode;
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const hasReferralBonus = referralCode.trim().length >= 5;
   const trialDays = hasReferralBonus ? 10 : 7;
+
+  // Render official Google 1-click Sign-In button when GOOGLE_CLIENT_ID is configured
+  useEffect(() => {
+    const cid = (googleClientId || '').trim();
+    if (!cid || typeof window === 'undefined') return;
+    let cancelled = false;
+
+    const renderBtn = () => {
+      if (cancelled || !googleBtnRef.current) return;
+      const g = (
+        window as unknown as {
+          google?: {
+            accounts?: {
+              id?: {
+                initialize: (cfg: {
+                  client_id: string;
+                  callback: (resp: { credential?: string }) => void;
+                }) => void;
+                renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+              };
+            };
+          };
+        }
+      ).google;
+      if (!g?.accounts?.id) return;
+      g.accounts.id.initialize({
+        client_id: cid,
+        callback: async (resp: { credential?: string }) => {
+          if (!resp.credential) return;
+          setError(null);
+          setSubmitting(true);
+          try {
+            const res = await loginWithGoogle({
+              idToken: resp.credential,
+              referralCode: referralCodeRef.current.trim() || undefined,
+            });
+            if (!res.user) throw new Error('Không nhận được thông tin tài khoản Google.');
+            if (res.isNewUser) {
+              trackFunnelEvent('register_trial', { method: 'google', hasRef: referralCodeRef.current.trim().length >= 5 });
+            }
+            onSuccessRef.current(res.user, res.message);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+          } finally {
+            setSubmitting(false);
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      g.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: 360,
+        text: mode === 'register' ? 'signup_with' : 'signin_with',
+        locale: 'vi',
+        shape: 'pill',
+      });
+    };
+
+    const existing = document.getElementById('vh-google-gsi-sdk') as HTMLScriptElement | null;
+    if (existing) {
+      renderBtn();
+      existing.addEventListener('load', renderBtn);
+      return () => {
+        cancelled = true;
+        existing.removeEventListener('load', renderBtn);
+      };
+    }
+
+    const script = document.createElement('script');
+    script.id = 'vh-google-gsi-sdk';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderBtn;
+    document.head.appendChild(script);
+    return () => {
+      cancelled = true;
+    };
+  }, [googleClientId, mode]);
 
   useEffect(() => {
     const prevFocused = document.activeElement as HTMLElement | null;
@@ -93,6 +181,9 @@ export default function AuthModal({
             })
           : await loginAccount({ email: trimmedEmail, password });
       if (!res.user) throw new Error('Không nhận được thông tin tài khoản.');
+      if (mode === 'register') {
+        trackFunnelEvent('register_trial', { method: 'email', hasRef: hasReferralBonus });
+      }
       onSuccess(
         res.user,
         res.message ||
@@ -182,6 +273,26 @@ export default function AuthModal({
         )}
 
         {error && <div className="error-box" style={{ marginBottom: 12 }}>{error}</div>}
+
+        {googleClientId.trim().length > 10 && (
+          <div style={{ marginBottom: 14 }}>
+            <div ref={googleBtnRef} style={{ display: 'flex', justifyContent: 'center', minHeight: 42 }} />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                marginTop: 12,
+                fontSize: 12,
+                color: '#94a3b8',
+              }}
+            >
+              <span style={{ flex: 1, height: 1, background: '#e2e8f0' }} />
+              <span>hoặc dùng Email</span>
+              <span style={{ flex: 1, height: 1, background: '#e2e8f0' }} />
+            </div>
+          </div>
+        )}
 
         <form className="form-stack" onSubmit={(e) => void handleSubmit(e)}>
           {mode === 'register' && (

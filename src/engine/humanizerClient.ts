@@ -1,4 +1,5 @@
 import { analyzeText, type AuditReport } from './analyzer';
+import type { GrowthPublicConfig } from './analytics';
 import { VOICE_PROFILES, type VoiceProfileId } from './dictionaries';
 import type { BrandVoiceProfile } from './studioStorage';
 
@@ -13,6 +14,7 @@ export interface ServerStatus {
   providers: Record<AiProvider, boolean>;
   defaultProvider: AiProvider;
   defaultModels: Record<AiProvider, string>;
+  growthConfig?: GrowthPublicConfig;
 }
 
 export class ApiGateError extends Error {

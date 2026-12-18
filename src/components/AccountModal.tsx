@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Chrome, Copy, Crown, Download, Gift, KeyRound, LogOut, QrCode, RefreshCw, Shield, User as UserIcon, X } from 'lucide-react';
 import {
   adminResolveOrder,
+  adminSaveGrowthConfig,
   adminSavePaymentConfig,
+  adminSendExpiryReminders,
   adminSetUserPlan,
   fetchAdminDashboard,
   fetchMyUpgradeOrders,
@@ -56,6 +58,14 @@ export default function AccountModal({
   const [payAccountName, setPayAccountName] = useState('');
   const [payWebhookKey, setPayWebhookKey] = useState('');
   const [savingPayCfg, setSavingPayCfg] = useState(false);
+  const [growthZaloUrl, setGrowthZaloUrl] = useState('https://zalo.me/0919113630');
+  const [growthGa4Id, setGrowthGa4Id] = useState('');
+  const [growthClarityId, setGrowthClarityId] = useState('');
+  const [growthGoogleClientId, setGrowthGoogleClientId] = useState('');
+  const [growthResendKey, setGrowthResendKey] = useState('');
+  const [growthEmailFrom, setGrowthEmailFrom] = useState('Viet Humanizer <hello@viethumanizer.io.vn>');
+  const [savingGrowthCfg, setSavingGrowthCfg] = useState(false);
+  const [sendingNurture, setSendingNurture] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -117,6 +127,13 @@ export default function AccountModal({
         setPayAccountNumber(data.paymentConfig.accountNumber || '');
         setPayAccountName(data.paymentConfig.accountName || '');
         setPayWebhookKey(data.paymentConfig.webhookKey || '');
+      }
+      if (data.growthConfig) {
+        setGrowthZaloUrl(data.growthConfig.zaloUrl || 'https://zalo.me/0919113630');
+        setGrowthGa4Id(data.growthConfig.ga4Id || '');
+        setGrowthClarityId(data.growthConfig.clarityId || '');
+        setGrowthGoogleClientId(data.growthConfig.googleClientId || '');
+        setGrowthEmailFrom(data.growthConfig.emailFrom || 'Viet Humanizer <hello@viethumanizer.io.vn>');
       }
     } catch (err) {
       setAdminErr(err instanceof Error ? err.message : 'Không tải được dữ liệu quản trị.');
@@ -190,6 +207,41 @@ export default function AccountModal({
       setAdminErr(err instanceof Error ? err.message : 'Không thể lưu cấu hình thanh toán.');
     } finally {
       setSavingPayCfg(false);
+    }
+  };
+
+  const handleSaveGrowthCfg = async () => {
+    setSavingGrowthCfg(true);
+    setAdminErr(null);
+    try {
+      const msg = await adminSaveGrowthConfig({
+        zaloUrl: growthZaloUrl,
+        ga4Id: growthGa4Id,
+        clarityId: growthClarityId,
+        googleClientId: growthGoogleClientId,
+        resendApiKey: growthResendKey.trim() || undefined,
+        emailFrom: growthEmailFrom,
+      });
+      setGrowthResendKey('');
+      onToast(msg);
+      await loadAdmin();
+    } catch (err) {
+      setAdminErr(err instanceof Error ? err.message : 'Không thể lưu cấu hình tăng trưởng.');
+    } finally {
+      setSavingGrowthCfg(false);
+    }
+  };
+
+  const handleSendExpiryReminders = async () => {
+    setSendingNurture(true);
+    setAdminErr(null);
+    try {
+      const msg = await adminSendExpiryReminders();
+      onToast(msg);
+    } catch (err) {
+      setAdminErr(err instanceof Error ? err.message : 'Không gửi được email nhắc gia hạn.');
+    } finally {
+      setSendingNurture(false);
     }
   };
 
@@ -566,6 +618,131 @@ export default function AccountModal({
                         onClick={() => void handleSavePaymentCfg()}
                       >
                         {savingPayCfg ? 'Đang lưu...' : 'Lưu cấu hình VietQR & SePay'}
+                      </button>
+                    </div>
+                  </div>
+                </details>
+
+                {/* 7-Day Conversion Funnel & Growth Stack (Zalo, GA4, Clarity, Google 1-Click, Email) */}
+                {adminData.funnel7d && (
+                  <div className="funnel-admin-box">
+                    <div className="funnel-admin-head">
+                      <strong>Phễu chuyển đổi 7 ngày gần nhất (D1 nội bộ)</strong>
+                      <span style={{ fontSize: 12, color: '#64748b' }}>
+                        Sắp hết hạn ≤48h: <strong>{adminData.funnel7d.expiringSoonCount}</strong>
+                      </span>
+                    </div>
+                    <div className="funnel-mini-grid">
+                      <div><span>Lượt vào</span><strong>{adminData.funnel7d.pageViews}</strong></div>
+                      <div><span>Kiểm tra</span><strong>{adminData.funnel7d.audits}</strong></div>
+                      <div><span>Đăng ký</span><strong>{adminData.funnel7d.registrations}</strong></div>
+                      <div><span>Xem giá</span><strong>{adminData.funnel7d.pricingViews}</strong></div>
+                      <div><span>Tạo QR</span><strong>{adminData.funnel7d.qrOrders}</strong></div>
+                      <div><span>Đã mua</span><strong style={{ color: '#059669' }}>{adminData.funnel7d.paymentsApproved}</strong></div>
+                    </div>
+                    {adminData.funnel7d.topSources.length > 0 && (
+                      <div style={{ fontSize: 12, color: '#475569', marginTop: 8 }}>
+                        Nguồn UTM: {adminData.funnel7d.topSources.map((s) => `${s.source} (${s.count})`).join(' · ')}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <details className="tech-details" style={{ padding: '14px 16px', borderRadius: 16, boxShadow: 'none' }}>
+                  <summary style={{ fontSize: 13.5 }}>
+                    <span>Cấu hình Tăng trưởng (Zalo · GA4 · Clarity · Google Login · Email tự động)</span>
+                    <span className={`seo-chip ${adminData.growthConfig?.resendConfigured || adminData.growthConfig?.googleClientId ? 'seo-ok' : 'seo-warn'}`}>
+                      Zalo ✓ {adminData.growthConfig?.ga4Id ? '· GA4 ✓' : ''}{adminData.growthConfig?.googleClientId ? ' · Google ✓' : ''}{adminData.growthConfig?.resendConfigured ? ' · Email ✓' : ''}
+                    </span>
+                  </summary>
+                  <div className="form-stack" style={{ gap: 10 }}>
+                    <div className="pay-cfg-grid">
+                      <div>
+                        <label className="field-label" htmlFor="adm-zalo-url">Link Zalo hỗ trợ nổi</label>
+                        <input
+                          id="adm-zalo-url"
+                          className="text-input"
+                          value={growthZaloUrl}
+                          onChange={(e) => setGrowthZaloUrl(e.target.value)}
+                          placeholder="https://zalo.me/0919113630"
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="adm-ga4-id">Google Analytics 4 ID</label>
+                        <input
+                          id="adm-ga4-id"
+                          className="text-input"
+                          value={growthGa4Id}
+                          onChange={(e) => setGrowthGa4Id(e.target.value)}
+                          placeholder="G-XXXXXXXXXX"
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="adm-clarity-id">Microsoft Clarity ID</label>
+                        <input
+                          id="adm-clarity-id"
+                          className="text-input"
+                          value={growthClarityId}
+                          onChange={(e) => setGrowthClarityId(e.target.value)}
+                          placeholder="Ví dụ: p8abc12def"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="adm-google-cid">
+                        Google OAuth Web Client ID (bật nút "Tiếp tục với Google" 1 chạm)
+                      </label>
+                      <input
+                        id="adm-google-cid"
+                        className="text-input"
+                        value={growthGoogleClientId}
+                        onChange={(e) => setGrowthGoogleClientId(e.target.value)}
+                        placeholder="1234567890-xxxx.apps.googleusercontent.com"
+                      />
+                    </div>
+                    <div className="pay-cfg-grid">
+                      <div>
+                        <label className="field-label" htmlFor="adm-resend-key">
+                          Resend API Key {adminData.growthConfig?.resendConfigured ? '(Đã cấu hình — để trống nếu giữ nguyên)' : '(miễn phí 3.000 mail/tháng)'}
+                        </label>
+                        <input
+                          id="adm-resend-key"
+                          type="password"
+                          className="text-input"
+                          value={growthResendKey}
+                          onChange={(e) => setGrowthResendKey(e.target.value)}
+                          placeholder="re_xxxxxxxx..."
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="adm-email-from">Email người gửi (From)</label>
+                        <input
+                          id="adm-email-from"
+                          className="text-input"
+                          value={growthEmailFrom}
+                          onChange={(e) => setGrowthEmailFrom(e.target.value)}
+                          placeholder="Viet Humanizer <hello@viethumanizer.io.vn>"
+                        />
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={sendingNurture || !adminData.growthConfig?.resendConfigured}
+                        onClick={() => void handleSendExpiryReminders()}
+                      >
+                        {sendingNurture
+                          ? 'Đang gửi nhắc...'
+                          : `Gửi email nhắc hết hạn ≤48h (${adminData.funnel7d?.expiringSoonCount ?? 0})`}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={savingGrowthCfg}
+                        onClick={() => void handleSaveGrowthCfg()}
+                      >
+                        {savingGrowthCfg ? 'Đang lưu...' : 'Lưu cấu hình Tăng trưởng'}
                       </button>
                     </div>
                   </div>

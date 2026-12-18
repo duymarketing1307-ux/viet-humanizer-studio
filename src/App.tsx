@@ -44,6 +44,7 @@ import {
   type ServerStatus,
 } from './engine/humanizerClient';
 import { createSharedReport, fetchCurrentUser, logoutAccount } from './engine/authClient';
+import { initThirdPartyAnalytics, trackFunnelEvent } from './engine/analytics';
 import { ADMIN_UNLIMITED_LIMITS, PLAN_CATALOG, type AuthUserProfile, type PlanLimits } from './engine/plans';
 import { exportReportToDocx, exportScorecardPdf, importDocumentFile } from './engine/docFiles';
 import {
@@ -208,6 +209,7 @@ export default function App() {
   }, [saasAuthEnabled, currentUser]);
 
   const openAuthGate = (mode: 'login' | 'register' = 'register', reason?: string) => {
+    trackFunnelEvent('open_auth', { mode });
     setAuthInitialMode(mode);
     setAuthReason(reason || null);
     setShowPricingModal(false);
@@ -215,6 +217,7 @@ export default function App() {
   };
 
   const openUpgradeGate = (reason?: string) => {
+    trackFunnelEvent('open_pricing', { hasReason: Boolean(reason) });
     setPricingReason(reason || null);
     setShowAuthModal(false);
     setShowPricingModal(true);
@@ -341,6 +344,7 @@ export default function App() {
       const data = (await r.json()) as ServerStatus;
       setServerStatus(data);
       if (typeof data.saasAuthEnabled === 'boolean') setSaasAuthEnabled(data.saasAuthEnabled);
+      if (data.growthConfig) initThirdPartyAnalytics(data.growthConfig);
     } catch {
       // Ignore when running pure vite dev without wrangler pages dev
     } finally {
@@ -349,6 +353,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    trackFunnelEvent('page_view');
     void refreshCurrentUser();
     void fetchServerStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -424,6 +429,7 @@ export default function App() {
       setErrorMsg('Vui lòng dán nội dung vào ô bên trái trước khi kiểm tra 5 trục.');
       return;
     }
+    trackFunnelEvent('run_audit', { words: tokenizeWords(target).length });
     setErrorMsg(null);
     const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList, activeBannedPhrases);
     setManualAudit(report);
@@ -762,7 +768,19 @@ export default function App() {
           onExitToStudio={() => switchAppTab('humanizer')}
           onToast={showToast}
         />
-        {toast && <div className="toast">{toast}</div>}
+        <a
+        href={serverStatus?.growthConfig?.zaloUrl || 'https://zalo.me/0919113630'}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="floating-zalo-btn"
+        aria-label="Hỗ trợ trực tiếp qua Zalo 0919 113 630"
+        onClick={() => trackFunnelEvent('click_support', { source: 'floating_zalo' })}
+      >
+        <span className="floating-zalo-badge">Zalo</span>
+        <span className="floating-zalo-text">Hỗ trợ · 0919 113 630</span>
+      </a>
+
+      {toast && <div className="toast">{toast}</div>}
       </>
     );
   }
@@ -1869,6 +1887,72 @@ export default function App() {
         />
       </div>
 
+      {/* Before vs After Real Conversion Showcase */}
+      <section className="ba-showcase" aria-label="Ví dụ thực tế trước và sau khi dùng Viet Humanizer">
+        <div className="ba-head">
+          <span className="ba-pill">Hiệu quả thực tế · Giữ trọn 100% số liệu &amp; từ khóa</span>
+          <h2>So sánh Trước &amp; Sau 1 chạm trên Viet Humanizer</h2>
+          <p>
+            Xem cách hệ thống biến đoạn văn ChatGPT khô cứng, dễ bị báo oan AI thành văn phong tự nhiên như biên tập viên
+            viết thực địa mà không sai lệch một con số nào.
+          </p>
+        </div>
+
+        <div className="ba-grid">
+          <article className="ba-card ba-before">
+            <div className="ba-card-top">
+              <strong>Trước khi xử lý (Bản nháp AI gốc)</strong>
+              <span className="ba-badge-bad">Tự nhiên 38/100 · Báo oan AI 86%</span>
+            </div>
+            <p className="ba-sample">
+              &ldquo;Trong bối cảnh thị trường bất động sản ngày càng phát triển mạnh mẽ, dự án sở hữu vị trí đắc địa với
+              diện tích 12,5 ha và mật độ xây dựng 28% không chỉ mang đến không gian sống đẳng cấp mà còn mở ra cơ hội đầu
+              tư sinh lời vượt trội cho mọi khách hàng.&rdquo;
+            </p>
+            <div className="ba-notes">Lỗi thường gặp: Mở câu sáo rỗng, câu thắt nơ &ldquo;không chỉ... mà còn&rdquo;, giọng quảng cáo thổi phồng.</div>
+          </article>
+
+          <article className="ba-card ba-after">
+            <div className="ba-card-top">
+              <strong>Sau 1 chạm Viet Humanizer</strong>
+              <span className="ba-badge-good">Tự nhiên 96/100 · Báo oan AI 5%</span>
+            </div>
+            <p className="ba-sample">
+              &ldquo;Trên quỹ đất rộng 12,5 ha, chủ đầu tư chỉ dành 28% diện tích cho khối công trình, phần lớn diện tích
+              còn lại ưu tiên cho cây xanh và lối dạo bộ. Với người mua ở thực, tỷ lệ xây dựng thấp giúp không gian đỡ bí
+              bách; còn nhà đầu tư dễ thanh khoản hơn nhờ yếu tố thoáng mật độ.&rdquo;
+            </p>
+            <div className="ba-notes">✓ Khóa nguyên số liệu (12,5 ha · 28%) · Ngắt nhịp câu linh hoạt · Chuẩn E-E-A-T Google.</div>
+          </article>
+        </div>
+
+        <div className="ba-cta-row">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              trackFunnelEvent('click_before_after_cta', { loggedIn: Boolean(currentUser) });
+              if (!currentUser && saasAuthEnabled) openAuthGate('register');
+              else {
+                handleLoadSample();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+          >
+            {currentUser ? 'Nạp bài mẫu & Thử ngay' : 'Nhận 7 ngày dùng thử Pro miễn phí (0đ)'} <ArrowRight size={15} />
+          </button>
+          <a
+            href={serverStatus?.growthConfig?.zaloUrl || 'https://zalo.me/0919113630'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary"
+            onClick={() => trackFunnelEvent('click_support', { source: 'before_after_cta' })}
+          >
+            Tư vấn gói Team / Agency qua Zalo
+          </a>
+        </div>
+      </section>
+
       {/* SEO Product Overview, FAQ & Footer (consistent with pre-rendered initial HTML & JSON-LD) */}
       <section className="seo-overview-section" aria-label="Giới thiệu bộ công cụ Viet Humanizer">
         <div className="seo-overview-head">
@@ -1966,15 +2050,10 @@ export default function App() {
           <p>Nền tảng viết lại nội dung tự nhiên, kiểm tra đạo văn trực tuyến &amp; phân tích đối thủ SEO Việt Nam.</p>
         </div>
         <nav className="site-footer-links" aria-label="Điều hướng nhanh">
-          <button type="button" onClick={() => switchAppTab('humanizer')}>
-            Viết lại tự nhiên
-          </button>
-          <button type="button" onClick={() => switchAppTab('plagiarism')}>
-            Kiểm tra Đạo văn
-          </button>
-          <button type="button" onClick={() => switchAppTab('serp')}>
-            Phân tích Đối thủ SEO
-          </button>
+          <a href="/cong-cu-viet-lai-van-ban/">Viết lại tự nhiên</a>
+          <a href="/kiem-tra-dao-van-truc-tuyen/">Kiểm tra Đạo văn</a>
+          <a href="/phan-tich-doi-thu-seo/">Phân tích SEO</a>
+          <a href="/blog/">Blog SEO</a>
           <a href="/gioi-thieu/">Giới thiệu</a>
           <a href="/huong-dan/">Hướng dẫn</a>
           <a href="/bang-gia/">Bảng giá</a>
@@ -2045,6 +2124,7 @@ export default function App() {
         <AuthModal
           initialMode={authInitialMode}
           initialReferralCode={capturedRefCode}
+          googleClientId={serverStatus?.growthConfig?.googleClientId || ''}
           reason={authReason}
           onSuccess={(u, msg) => {
             setCurrentUser(u);
@@ -2086,6 +2166,7 @@ export default function App() {
       {showPricingModal && (
         <PricingModal
           user={currentUser}
+          zaloUrl={serverStatus?.growthConfig?.zaloUrl || 'https://zalo.me/0919113630'}
           reason={pricingReason}
           onOpenAuth={(mode, reason) => openAuthGate(mode, reason)}
           onPlanActivated={(updatedUser) => setCurrentUser(updatedUser)}
@@ -2137,6 +2218,18 @@ export default function App() {
           onClose={() => setShowHistoryModal(false)}
         />
       )}
+
+      <a
+        href={serverStatus?.growthConfig?.zaloUrl || 'https://zalo.me/0919113630'}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="floating-zalo-btn"
+        aria-label="Hỗ trợ trực tiếp qua Zalo 0919 113 630"
+        onClick={() => trackFunnelEvent('click_support', { source: 'floating_zalo' })}
+      >
+        <span className="floating-zalo-badge">Zalo</span>
+        <span className="floating-zalo-text">Hỗ trợ · 0919 113 630</span>
+      </a>
 
       {toast && <div className="toast">{toast}</div>}
     </div>

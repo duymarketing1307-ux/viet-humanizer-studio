@@ -7,16 +7,70 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://viethumanizer.io.vn/gioi-thieu/</loc>
+    <loc>https://viethumanizer.io.vn/cong-cu-viet-lai-van-ban/</loc>
     <lastmod>2026-12-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/kiem-tra-dao-van-truc-tuyen/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/phan-tich-doi-thu-seo/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://viethumanizer.io.vn/bang-gia/</loc>
     <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/cach-khu-mui-ai-tieng-viet/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/cach-kiem-tra-dao-van-tieng-viet/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/checklist-bai-viet-chuan-google-eeat/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/quy-trinh-viet-bai-bds-khong-trung-lap/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/cach-phan-tich-doi-thu-top-5-google/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/gioi-thieu/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://viethumanizer.io.vn/huong-dan/</loc>
