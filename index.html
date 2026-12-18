@@ -10,7 +10,12 @@
     <link rel="alternate" hreflang="vi-VN" href="https://viethumanizer.io.vn/" />
     <link rel="alternate" hreflang="x-default" href="https://viethumanizer.io.vn/" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:url" content="https://viethumanizer.io.vn/" />
@@ -26,7 +31,6 @@
     <meta name="twitter:description" content="Bộ công cụ tối ưu nội dung, kiểm tra đạo văn và phân tích đối thủ SEO tại viethumanizer.io.vn." />
     <meta name="twitter:image" content="https://viethumanizer.io.vn/og-image.png" />
     <meta name="theme-color" content="#7444FD" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Nunito:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -39,13 +43,19 @@
             "@id": "https://viethumanizer.io.vn/#organization",
             "name": "Viet Humanizer",
             "url": "https://viethumanizer.io.vn/",
-            "logo": "https://viethumanizer.io.vn/favicon.svg"
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://viethumanizer.io.vn/favicon-192x192.png",
+              "width": 192,
+              "height": 192
+            }
           },
           {
             "@type": "WebSite",
             "@id": "https://viethumanizer.io.vn/#website",
             "url": "https://viethumanizer.io.vn/",
             "name": "Viet Humanizer",
+            "alternateName": ["VietHumanizer", "viethumanizer.io.vn"],
             "description": "Nền tảng viết lại nội dung tự nhiên như người thật, kiểm tra đạo văn trực tuyến và phân tích đối thủ Top Google dành cho đội ngũ Content & SEO Việt Nam.",
             "inLanguage": "vi-VN",
             "publisher": {
