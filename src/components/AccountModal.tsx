@@ -707,7 +707,9 @@ export default function AccountModal({
                         </label>
                         <input
                           id="adm-resend-key"
+                          name="vh_resend_api_key_secret"
                           type="password"
+                          autoComplete="new-password"
                           className="text-input"
                           value={growthResendKey}
                           onChange={(e) => setGrowthResendKey(e.target.value)}
