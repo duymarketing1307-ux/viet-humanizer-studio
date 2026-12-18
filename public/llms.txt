@@ -1,0 +1,17 @@
+# Viet Humanizer (viethumanizer.io.vn)
+
+> Nền tảng tối ưu nội dung tiếng Việt chuẩn SEO Google E-E-A-T: viết lại nội dung tự nhiên như người thật (giữ nguyên số liệu và từ khóa), kiểm tra đạo văn trực tuyến và phân tích đối thủ Top 5 Google Việt Nam.
+
+## Tính năng chính
+- Viết lại nội dung tự nhiên (Viet Humanizer): Chấm điểm 5 trục (Trực diện & Số liệu, Nhịp câu & Phân đoạn, Tự nhiên & Chống lặp, Độ tin cậy E-E-A-T, Cấu trúc chuẩn SEO Google), khóa dữ kiện Fact-Sheet, 4 phong cách viết và Brand Voice riêng.
+- Kiểm tra Đạo văn trực tuyến (DeepSearch): Quét trùng lặp nguyên văn và diễn đạt gần giống trên Internet, hỗ trợ loại trừ URL tên miền chính chủ và so sánh trực tiếp bài đối thủ.
+- Phân tích Đối thủ Top 5 Google & Lập dàn ý SEO: Quét cấu trúc H1–H3 từ kết quả Top Google Việt Nam, phát hiện khoảng trống nội dung và gợi ý dàn ý hoàn chỉnh.
+- Nhập/Xuất linh hoạt: Hỗ trợ tải lên .docx, .pdf, .txt, .md; xuất báo cáo Word (.docx), PDF, link chia sẻ duyệt bài công khai và đăng bản nháp lên WordPress.
+
+## Các trang chính thức
+- [Trang chủ & Ứng dụng Viet Humanizer](https://viethumanizer.io.vn/): Trải nghiệm kiểm tra độ tự nhiên miễn phí không giới hạn và đăng ký nhận 7 ngày dùng thử Pro 0đ.
+- [Giới thiệu Viet Humanizer](https://viethumanizer.io.vn/gioi-thieu/): Tổng quan nền tảng, tiêu chuẩn 5 trục E-E-A-T và công nghệ khóa dữ kiện Fact-Sheet.
+- [Bảng giá các gói dịch vụ](https://viethumanizer.io.vn/bang-gia/): Chi tiết các gói Miễn phí (0đ), Dùng thử Pro 7 ngày (0đ), Pro (149.000đ/tháng), Premium (349.000đ/tháng) và Agency (699.000đ/tháng).
+- [Hướng dẫn sử dụng](https://viethumanizer.io.vn/huong-dan/): Hướng dẫn từng bước viết lại nội dung chuẩn SEO, kiểm tra đạo văn và phân tích đối thủ Top Google.
+- [Chính sách bảo mật](https://viethumanizer.io.vn/chinh-sach-bao-mat/): Cam kết bảo vệ dữ liệu bài viết, tệp tải lên và thông tin tài khoản người dùng.
+- [Điều khoản sử dụng](https://viethumanizer.io.vn/dieu-khoan/): Quy định sử dụng nền tảng và các gói dịch vụ tại viethumanizer.io.vn.

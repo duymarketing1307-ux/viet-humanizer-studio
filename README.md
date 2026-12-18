@@ -2,7 +2,7 @@
 
 Hệ thống content SEO toàn diện **v5.0**: **Khử AI 5 trục E-E-A-T**, **Brand Voice & Từ cấm công ty**, **Lịch sử bài viết (Autosave)**, **Nhập/Xuất `.docx` / `.pdf` & PDF Scorecard**, **Check Đạo Văn DeepSearch™ + ColorGrade™**, và **Phân tích đối thủ Top Google + Dàn ý Query Fan-Out**.
 
-- **Web App live:** https://viethumanizer.io.vn *(dự phòng: https://viet-humanizer-studio.pages.dev)*
+- **Web App chính thức:** https://viethumanizer.io.vn/ ([Giới thiệu](https://viethumanizer.io.vn/gioi-thieu/) · [Hướng dẫn sử dụng](https://viethumanizer.io.vn/huong-dan/) · [Bảng giá](https://viethumanizer.io.vn/bang-gia/))
 - **Kho mã nguồn:** https://github.com/duymarketing1307-ux/viet-humanizer-studio
 
 ---
@@ -22,7 +22,7 @@ Hệ thống content SEO toàn diện **v5.0**: **Khử AI 5 trục E-E-A-T**, *
 ## 1. Dành cho Team Content — Hai cách sử dụng
 
 ### Cách A: Dùng ngay Web App trên trình duyệt (Không cần cài đặt)
-1. Mở **https://viet-humanizer-studio.pages.dev** (bấm **Ctrl + F5** mỗi khi có bản cập nhật).
+1. Mở **https://viethumanizer.io.vn/** (bấm **Ctrl + F5** mỗi khi có bản cập nhật).
 2. **Tab Khử AI & Chuẩn SEO E-E-A-T (5 Trục):** Dán bản nháp từ ChatGPT/Gemini → chọn giọng văn (mặc định *Thực địa BĐS*) → nhập từ khóa SEO → bấm **Humanize 0% AI**. Sau khi xong, bấm 1 chạm **Check Đạo Văn bài này** để rà trùng lặp ngay.
 3. **Tab Check Đạo Văn (DeepSearch™):** Hỗ trợ 2 chế độ — **Quét Web Trực Tuyến** (nhập văn bản hoặc lấy trực tiếp từ URL tự bỏ header/menu/footer, hỗ trợ loại trừ URL miễn phí) và **So sánh Nguồn Trực Tiếp** (đối chiếu 100% chính xác với 1 hay nhiều bài gốc/bài đối thủ). Bấm **Đưa sang viết lại 0% Đạo văn & 0% AI** để xử lý ngay các câu bị tô đỏ/vàng.
 4. Mặc định sử dụng **`gemini-4-hydrogen`** qua **US Relay** bằng Server Key chung của team. Có thể đổi model, nhập Gemini Key riêng hoặc thêm **Serper.dev Key miễn phí (2.500 lượt Google Search)** trong mục **Cài đặt AI (⚙️)**.

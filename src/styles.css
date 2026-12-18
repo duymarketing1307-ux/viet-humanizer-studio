@@ -3734,7 +3734,8 @@ input[type='checkbox'] {
   flex-wrap: wrap;
 }
 
-.site-footer-links button {
+.site-footer-links button,
+.site-footer-links a {
   background: none;
   border: none;
   padding: 4px 2px;
@@ -3742,9 +3743,11 @@ input[type='checkbox'] {
   font-weight: 700;
   color: var(--body-ink);
   cursor: pointer;
+  text-decoration: none;
 }
 
-.site-footer-links button:hover {
+.site-footer-links button:hover,
+.site-footer-links a:hover {
   color: var(--accent);
 }
 

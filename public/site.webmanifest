@@ -1,0 +1,17 @@
+{
+  "name": "Viet Humanizer",
+  "short_name": "Viet Humanizer",
+  "description": "Viết lại nội dung tự nhiên như người thật, kiểm tra đạo văn trực tuyến và phân tích đối thủ Top 5 Google.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7444FD",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

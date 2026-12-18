@@ -1975,9 +1975,11 @@ export default function App() {
           <button type="button" onClick={() => switchAppTab('serp')}>
             Phân tích Đối thủ SEO
           </button>
-          <button type="button" onClick={() => openUpgradeGate()}>
-            Bảng giá
-          </button>
+          <a href="/gioi-thieu/">Giới thiệu</a>
+          <a href="/huong-dan/">Hướng dẫn</a>
+          <a href="/bang-gia/">Bảng giá</a>
+          <a href="/chinh-sach-bao-mat/">Bảo mật</a>
+          <a href="/dieu-khoan/">Điều khoản</a>
         </nav>
       </footer>
 
