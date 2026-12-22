@@ -71,3 +71,17 @@
 - **BUG-031**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
 - **BUG-032**: `OPEN` (round-009-tester) → `PLANNED` (round-009-planner) → `READY_FOR_RETEST` (round-009-code, `519e503`) → `VERIFIED` (round-009-retest).
 - **BUG-033**: `OPEN` (round-010-tester) → `PLANNED` (round-010-planner) → `READY_FOR_RETEST` (round-010-code, `22c8e4c`) → `VERIFIED` (round-010-retest).
+
+## Vòng 012 · Content và SEO · 22/12/2026
+
+| ID | Mức | Kết quả kiểm tra |
+|---|---|---|
+| BUG-034 | P2 | Metadata SEO và Schema khi xuất bài |
+| BUG-035 | P2 | Phân biệt đánh giá với báo giá |
+| BUG-036 | P2 | Bảng thiếu tiêu đề từ khóa |
+| BUG-037 | P2 | Hạn viết là ngày không tồn tại |
+| BUG-038 | P1 | Bài khác bị gắn điểm đạo văn của lần quét trước |
+| BUG-039 | P2 | Câu viết lại chưa đối chiếu bị gắn là độc bản |
+| BUG-040 | P3 | Phản hồi lỗi HTML hiện nguyên lỗi đọc JSON |
+
+Cả bảy ID đi qua OPEN → PLANNED → READY_FOR_RETEST → VERIFIED trên bản 7.1.2. [Bước tái hiện](round-012-tester.md) · [Kiểm tra lại](round-012-retest.md).

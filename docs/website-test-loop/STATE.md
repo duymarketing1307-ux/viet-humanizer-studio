@@ -1,5 +1,10 @@
 # Trạng Thái Vòng Kiểm Thử — website-test-loop
 
+## Vòng 012 · 22/12/2026 · Hoàn tất
+
+Bản 7.1.2, commit `7668b17`, viethumanizer.io.vn và D1 local. Tester xác minh bảy lỗi BUG-034 đến BUG-040. Bước cuối là kiểm tra lại trên website sau phát hành. [Phạm vi, giới hạn và kết quả](round-012-retest.md).
+
+
 ## Content Studio 7.1.0 · 22/12/2026
 
 Kết quả nghiệm thu của vòng 011 nằm trong [báo cáo Content Studio](round-011-retest.md).

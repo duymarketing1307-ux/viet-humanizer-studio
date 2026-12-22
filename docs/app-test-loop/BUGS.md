@@ -45,3 +45,7 @@
 - **BUG-018**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).
 - **BUG-019**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).
 - **BUG-020**: `OPEN` (round-007-tester) → `PLANNED` (round-007-planner) → `READY_FOR_RETEST` (round-007-code) → `VERIFIED` (round-007-retest).
+
+## Vòng 009 · Ứng dụng web · 22/12/2026
+
+Bảy lỗi của vòng kết hợp dùng ID website BUG-034 đến BUG-040. Tất cả đã VERIFIED. Xem [sổ lỗi dùng chung](../website-test-loop/BUGS.md) và [kết quả từng lỗi](../website-test-loop/round-012-retest.md).

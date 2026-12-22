@@ -1,5 +1,10 @@
 # Trạng Thái Vòng Kiểm Thử — app-test-loop
 
+## Vòng 009 · 22/12/2026 · Hoàn tất
+
+Kiểm thử ứng dụng web theo vai trò Content và SEO, phối hợp với vòng website 012. Bản 7.1.2 `7668b17`. Dùng chung ID của sổ lỗi website cho bảy vấn đề trong cùng sản phẩm. [Báo cáo nghiệm thu](round-009-retest.md). Các vòng trước dành cho plugin và tiện ích có lịch sử riêng bên dưới.
+
+
 - **Mục tiêu**: Hoàn tất 2 vòng QA chuyên sâu & hồi quy (`round-007` & `round-008`) cho Desktop Antigravity Plugin `viet-humanizer` v5.0.0 và ứng dụng đồng hành trình duyệt mới **Chrome Extension PenBot MV3** v1.1.0 (kế thừa lịch sử `BUG-001`..`BUG-016`).
 - **Chế độ**: Full loop
 - **Phạm vi**: Tương thích 100% Brand Voice JSON chuẩn Web App (`viet-humanizer-brand-voices/v1`, `profiles` + `bannedPhrases`, NFD/NFC, `profiles: []`), chống crash tệp nhị phân (`\x00`) trên cả `analyze_human_score.py` & `perturb_humanizer.py`, kiểm tra độ dài URL an toàn `<= 3.800` byte chống `HTTP 414` trên Chrome Extension PenBot, bộ icon PNG `16/48/128px` + `HUONG_DAN_CAI_DAT.txt` trong tệp ZIP, đối chiếu byte 3 chiều Plugin & 2 chiều Extension, và cài mới/cài đè/gỡ sạch trong sandbox Windows.
