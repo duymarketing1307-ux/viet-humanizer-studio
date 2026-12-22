@@ -1,0 +1,127 @@
+.deep-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: var(--ed-ink);
+}
+
+.deep-editor :is(p, blockquote) {
+  margin: 0;
+}
+.deep-editor :is(strong, summary) {
+  font-weight: 800;
+}
+.deep-editor :is(strong, button) svg {
+  vertical-align: -3px;
+}
+.deep-editor summary {
+  cursor: pointer;
+}
+.deep-editor details[open] > * + * {
+  margin-top: 10px;
+}
+.deep-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.deep-editor :is(.deep-locate, .deep-skip) {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  color: var(--ed-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.deep-editor .deep-skip {
+  color: var(--ed-muted);
+}
+.deep-editor :is(.deep-locate, .deep-skip):hover {
+  text-decoration: underline;
+}
+.deep-editor :is(textarea, select) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--ed-border);
+  border-radius: 9px;
+  padding: 8px;
+  font: inherit;
+  background: white;
+  color: inherit;
+}
+.deep-editor textarea {
+  resize: vertical;
+  width: 100%;
+}
+.deep-selection select {
+  flex: 1 1 140px;
+}
+.deep-editor :is(.deep-source, .deep-selection) {
+  background: color-mix(in srgb, var(--ed-accent) 5%, white);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.deep-editor :is(.deep-selection, .deep-result, .deep-issue, .deep-evidence) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.deep-editor .deep-result {
+  border-block: 1px solid var(--ed-border);
+  padding-block: 12px;
+}
+.deep-editor .deep-issue {
+  padding: 12px;
+  border: 1px solid var(--ed-border);
+  border-radius: 12px;
+}
+.deep-editor .deep-issue .deep-row:last-child {
+  justify-content: flex-end;
+}
+.deep-editor :is(blockquote, .deep-new) {
+  white-space: pre-wrap;
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: #fff7e6;
+  color: #73430b;
+}
+.deep-editor .deep-new {
+  background: #ecfaf5;
+  color: #066d52;
+}
+.deep-editor .deep-evidence {
+  border-top: 1px solid var(--ed-border);
+  padding-top: 10px;
+}
+.deep-editor .deep-evidence blockquote {
+  color: var(--ed-ink);
+  background: #f4f5f8;
+}
+.deep-editor .deep-evidence .match {
+  color: #066d52;
+}
+.deep-editor :is(.deep-evidence .conflict, .deep-alert) {
+  color: #a02919;
+}
+.deep-editor .deep-evidence .missing {
+  color: #865609;
+}
+@media (max-width: 650px) {
+  .deep-editor :is(.deep-locate, .deep-skip, summary) {
+    min-height: 38px;
+  }
+  .deep-editor summary {
+    line-height: 38px;
+  }
+}

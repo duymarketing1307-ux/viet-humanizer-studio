@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -95,7 +95,10 @@ export interface SerpOutlineResponse {
   };
 }
 
+import type { Seed } from '../editorial/model';
 interface SerpOutlineStudioProps {
+  seed?:{id:string;keyword:string};
+  onSendToEditor:(value:Seed)=>void;
   model: string;
   customGeminiKey?: string;
   serperApiKey?: string;
@@ -112,7 +115,7 @@ interface SerpOutlineStudioProps {
   onToast: (msg: string) => void;
 }
 
-export default function SerpOutlineStudio({
+export default function SerpOutlineStudio({ seed,onSendToEditor,
   model,
   customGeminiKey = '',
   serperApiKey = '',
@@ -154,6 +157,14 @@ export default function SerpOutlineStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<SerpOutlineResponse | null>(null);
   const [expandedComp, setExpandedComp] = useState<number | null>(1);
+
+  useEffect(()=>{if(seed){setStudioMode('new');setExistingUrl('');setKeyword(seed.keyword);setData(null);setGeneratedDraft(null);setErrorMsg(null)}},[seed]);
+  function sendEditorial(draft:boolean){
+    if(!data)return;
+    onSendToEditor({keyword:data.keyword,text:draft?generatedDraft?.draft:data.analysis.outlineMarkdown,
+      title:(draft?generatedDraft?.metaTitle:'')||data.analysis.recommendedH1||data.keyword,description:draft?generatedDraft?.metaDescription:'',
+      stage:draft?'draft':'outline',research:{keyword:data.keyword,intent:data.analysis.searchIntent,urls:data.competitors.map(c=>c.url),entities:data.topEntities||[],gaps:data.analysis.contentGaps}});
+  }
 
   const draftEntityStats = useMemo(() => {
     if (!generatedDraft || !data?.topEntities?.length) return null;
@@ -620,6 +631,7 @@ export default function SerpOutlineStudio({
                   >
                     <Copy size={13} /> Copy bài nháp
                   </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>sendEditorial(true)}>Biên tập bài nháp</button>
                   {onSendDraftToPlagiarism && (
                     <button
                       type="button"
@@ -871,6 +883,7 @@ export default function SerpOutlineStudio({
                   >
                     <Copy size={13} /> Copy Dàn ý
                   </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>sendEditorial(false)}>Biên tập dàn ý</button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleExportBrief()}>
                     {allowExportBrief ? <Download size={13} /> : <Lock size={13} />} Tải Brief (.docx)
                   </button>

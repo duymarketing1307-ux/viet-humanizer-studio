@@ -1,0 +1,230 @@
+.rv {
+  --rv-border: var(--ed-border, var(--border));
+  --rv-muted: var(--ed-muted, #596474);
+  --rv-ink: var(--ed-ink, var(--ink));
+  --rv-accent: var(--ed-accent, var(--accent));
+  color: var(--rv-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rv :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+}
+.rv h4 {
+  margin: 6px 0;
+}
+.rv p {
+  margin: 10px 0;
+}
+.rv small {
+  display: block;
+  font-size: 13px;
+  color: var(--rv-muted);
+  margin-top: 4px;
+}
+.rv :is(summary, label) {
+  color: var(--rv-ink);
+  font-weight: 700;
+}
+.rv summary {
+  cursor: pointer;
+  padding: 9px 0;
+  color: var(--rv-accent);
+}
+.rv label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin: 8px 0;
+}
+.rv :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  font: inherit;
+  font-weight: 500;
+  background: white;
+  color: var(--rv-ink);
+  border-radius: 10px;
+  border: 1px solid var(--rv-border);
+  padding: 8px 10px;
+}
+.rv :is(input, select, textarea, summary, button):focus-visible {
+  outline: 2px solid var(--rv-accent);
+  outline-offset: 2px;
+}
+.rv button {
+  min-height: 38px;
+  max-width: 100%;
+  white-space: normal;
+}
+.rv img {
+  max-width: 100%;
+  max-height: 60px;
+}
+.rv [role='alert'] {
+  color: #b91c1c;
+}
+.rv [role='status'],
+.rv [data-kind='approved'] {
+  color: #06734c;
+}
+.rv [data-kind='changes'],
+.rv-warning {
+  color: #975300;
+}
+.rv-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+.rv-row > :is(label, input) {
+  flex: 1 1 120px;
+}
+.rv-row > label:first-child {
+  flex-basis: 210px;
+}
+.rv-link {
+  padding: 12px;
+  border-radius: 12px;
+  background: #f3f5ff;
+  margin: 12px 0;
+}
+.rv-link .rv-row {
+  margin: 8px 0;
+}
+.rv-create,
+.rv-entry {
+  border-top: 1px solid var(--rv-border);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.rv-create > p {
+  margin-top: 0;
+}
+.rv-create > .rv-row:last-child {
+  margin-top: 6px;
+}
+.rv-entry > details:last-child {
+  margin-bottom: 6px;
+}
+.rv-comment {
+  border-top: 1px solid var(--rv-border);
+  padding: 12px 0 4px;
+  margin-top: 12px;
+}
+.rv-comment small {
+  margin: 2px 0 6px;
+}
+.rv-text,
+.rv blockquote {
+  white-space: pre-wrap;
+}
+.rv blockquote {
+  padding: 7px 10px;
+  border-left: 3px solid var(--rv-accent);
+  background: #f8f7ff;
+  margin: 8px 0;
+}
+.rv-diff {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: 8px;
+}
+.rv-diff > div {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff1f1;
+}
+.rv-diff > div + div {
+  background: #ecfdf5;
+}
+.rv-public {
+  max-width: 1190px;
+  margin: 0 auto;
+  padding: 22px 24px 60px;
+}
+.rv-public header {
+  justify-content: start;
+  margin-bottom: 18px;
+  font-size: 16px;
+}
+.rv-public header span {
+  margin-left: auto;
+  color: var(--rv-muted);
+  font-size: 14px;
+}
+.rv-public article {
+  line-height: 1.82;
+  font-size: 17px;
+}
+.rv-public textarea {
+  resize: vertical;
+}
+.rv-public h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin: 0 0 24px;
+}
+.rv-public h2 {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+.rv-public aside p {
+  color: var(--rv-muted);
+}
+.rv-public aside > .rv-row {
+  justify-content: start;
+  margin: 14px 0;
+}
+.rv-public aside > .rv-row .btn {
+  flex: 1 1 auto;
+}
+.rv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 33%);
+  gap: 18px;
+  align-items: start;
+}
+.rv-card {
+  min-width: 0;
+  background: white;
+  border-radius: 20px;
+  border: 1px solid var(--rv-border);
+  padding: clamp(18px, 3vw, 36px);
+  box-shadow: var(--shadow);
+}
+.rv-card:is(aside) {
+  padding: 22px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+@media (max-width: 780px) {
+  .rv-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rv-public {
+    padding: 16px 12px 40px;
+  }
+  .rv-public header span {
+    width: 100%;
+  }
+  .rv-card:is(aside) {
+    max-height: none;
+    position: static;
+    padding: 18px;
+  }
+  .rv-public :is(input, textarea) {
+    font-size: 16px;
+  }
+}

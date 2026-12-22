@@ -53,7 +53,7 @@ export function trackFunnelEvent(
   event: FunnelEventName,
   meta?: Record<string, string | number | boolean>
 ): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || location.hash.startsWith('#review=')) return;
   try {
     const utm = captureUtmFromUrl();
     const payload = JSON.stringify({
@@ -89,7 +89,7 @@ let loadedGa4 = '';
 let loadedClarity = '';
 
 export function initThirdPartyAnalytics(cfg?: GrowthPublicConfig | null): void {
-  if (typeof window === 'undefined' || !cfg) return;
+  if (typeof window === 'undefined' || !cfg || location.hash.startsWith('#review=')) return;
 
   if (cfg.ga4Id && /^G-[A-Z0-9]{6,16}$/.test(cfg.ga4Id) && loadedGa4 !== cfg.ga4Id) {
     loadedGa4 = cfg.ga4Id;

@@ -1,0 +1,226 @@
+.im-studio {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ed-ink, var(--ink));
+}
+.im-studio h3,
+.im-studio h4 {
+  margin: 0;
+}
+.im-studio h3 {
+  font-size: 19px;
+  margin-bottom: 4px;
+}
+.im-studio h4 {
+  font-size: 15px;
+}
+.im-row,
+.im-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.im-row {
+  justify-content: space-between;
+}
+.im-bar {
+  margin-bottom: 16px;
+  gap: 14px;
+}
+.im-layout {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(262px, 27%);
+  gap: 16px;
+  align-items: start;
+}
+.im-layout :is(.im-content, .im-preview, .ed-box, .ed-field, select, input, textarea) {
+  min-width: 0;
+}
+.im-settings,
+.im-editor,
+.im-fields,
+.im-overlay,
+.im-content,
+.im-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-content: start;
+}
+.im-studio .im-settings,
+.im-studio .im-editor {
+  padding: 18px;
+}
+.im-settings h4:not(:first-child) {
+  border-top: 1px solid var(--ed-border);
+  padding-top: 16px;
+}
+.im-settings input[type='range'] {
+  accent-color: var(--ed-accent);
+  margin: 0;
+  padding: 0;
+  height: 24px;
+  width: 100%;
+}
+.im-settings input[type='file'] {
+  font-size: 13px;
+  width: 100%;
+  max-width: 100%;
+  padding: 5px;
+}
+.im-settings input::file-selector-button {
+  border: none;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.im-settings .im-overlay {
+  gap: 6px;
+}
+.im-overlay .im-row {
+  font-size: 13px;
+}
+.im-overlay img {
+  height: 32px;
+  width: 40px;
+  object-fit: contain;
+  background: #eeeef6;
+}
+.im-overlay span {
+  flex: 1;
+}
+.im-dims,
+.im-work {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.im-work {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.im-drop {
+  border: 1.5px dashed #bcb9da;
+  background: #fafaff;
+  border-radius: 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 300px;
+  padding: 32px 18px;
+}
+.im-drop > svg {
+  color: var(--ed-accent);
+}
+.im-drop.compact {
+  flex-flow: row wrap;
+  min-height: 0;
+  padding: 12px;
+  justify-content: space-between;
+}
+.im-drop.drag {
+  border-color: var(--ed-accent);
+  background: #efedff;
+}
+.im-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 3px;
+}
+.im-strip button {
+  position: relative;
+  flex: 0 0 86px;
+  height: 65px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.im-strip img {
+  display: block;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+.im-strip svg {
+  color: #ffe27e;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  filter: drop-shadow(0 0 2px #37334e);
+}
+.im-strip button[aria-pressed='true'] {
+  border-color: var(--ed-accent);
+}
+.im-editor button[aria-pressed='true'] {
+  color: var(--ed-accent);
+}
+.im-editor .im-fields {
+  gap: 10px;
+}
+.im-fields textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+.im-canvas {
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  height: clamp(220px, 30cqi, 325px);
+  background: repeating-conic-gradient(#f7f8fb 0% 25%, #eceef4 0% 50%) 0 0/20px 20px;
+}
+.im-canvas img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  object-fit: contain;
+}
+.im-canvas span {
+  padding: 12px;
+  font-size: 14px;
+}
+.im-alert {
+  margin-bottom: 12px;
+  background: #fff7e9;
+  color: #805009;
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  white-space: pre-line;
+}
+@container (max-width: 920px) {
+  .im-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 670px) {
+  .im-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .im-studio .im-settings,
+  .im-studio .im-editor {
+    padding: 14px;
+  }
+  .im-studio .im-drop {
+    min-height: 220px;
+  }
+  .im-drop.compact {
+    min-height: 0;
+    justify-content: center;
+  }
+}

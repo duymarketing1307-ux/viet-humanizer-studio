@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowRight,
   BookmarkCheck,
@@ -81,6 +81,10 @@ import {
   type ProgressStage,
 } from './components/PenBotMascot';
 
+import type { Article, Seed } from './editorial/model';
+import type { Transfer } from './editorial/Workspace';
+const Workspace = lazy(() => import('./editorial/Workspace'));
+
 const AI_FIX_SENT_STAGES: ProgressStage[] = [
   { atPct: 15, label: 'Bút Bot đang phân tích lỗi câu này...', detail: 'Nhận diện cấu trúc sáo rỗng, lặp ý và khóa chặt số liệu gốc.' },
   { atPct: 48, label: 'Đang viết lại tự nhiên như người thật...', detail: 'Điều chỉnh nhịp câu mượt mà đúng giọng văn bạn đang chọn.' },
@@ -117,11 +121,12 @@ function loadSettings(): SavedSettings {
   }
 }
 
-type MainTabId = 'humanizer' | 'plagiarism' | 'serp';
+type MainTabId = 'humanizer' | 'plagiarism' | 'serp' | 'editorial';
 
 function parseTabFromHash(): MainTabId {
   if (typeof window === 'undefined') return 'humanizer';
   if (window.location.hash === '#plagiarism') return 'plagiarism';
+  if (window.location.hash === '#editorial') return 'editorial';
   if (window.location.hash === '#serp') return 'serp';
   return 'humanizer';
 }
@@ -138,6 +143,18 @@ export default function App() {
   const [plagiarismSeedText, setPlagiarismSeedText] = useState<string>('');
   const [plagiarismSeedKey, setPlagiarismSeedKey] = useState<number>(0);
   const [lastPlagiarismReport, setLastPlagiarismReport] = useState<PlagiarismReport | null>(null);
+  const [editorTransfer,setEditorTransfer] = useState<Transfer|null>(null);
+  const [serpSeed,setSerpSeed] = useState<{id:string;keyword:string}>();
+  const [publishFrom,setPublishFrom] = useState<Article|null>(null);
+  const [authReady,setAuthReady] = useState(false);
+  const [plagEvidence,setPlagEvidence] = useState<{text:string;report:PlagiarismReport}|null>(null);
+  const editorOrigin = useRef<{id:string;keyword:string;user:string}|null>(null);
+  const guestTransfer = useRef<Seed|null>(null);
+  function sendToEditor(seed:Seed) {
+    const origin=editorOrigin.current;
+    setEditorTransfer({id:crypto.randomUUID(),seed,target:origin?.keyword===seed.keyword&&origin?.user===(currentUser?.id||'guest')?origin?.id:undefined});
+    switchAppTab('editorial');
+  }
   const [capturedRefCode, setCapturedRefCode] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
     try {
@@ -157,7 +174,7 @@ export default function App() {
     setPublicReportSlug(null);
     setActiveAppTab(next);
     if (typeof window !== 'undefined') {
-      const targetHash = next === 'plagiarism' ? '#plagiarism' : next === 'serp' ? '#serp' : '#humanizer';
+      const targetHash = '#' + next;
       if (window.location.hash !== targetHash) {
         window.history.pushState({ tab: next }, '', targetHash);
       }
@@ -228,9 +245,13 @@ export default function App() {
       const me = await fetchCurrentUser();
       if (typeof me.saasAuthEnabled === 'boolean') setSaasAuthEnabled(me.saasAuthEnabled);
       setCurrentUser(me.user || null);
+      if(me.user && guestTransfer.current){
+        setEditorTransfer({id:crypto.randomUUID(),seed:guestTransfer.current});
+        guestTransfer.current=null;
+      }
     } catch {
       // ignore offline
-    }
+    } finally {setAuthReady(true)}
   };
 
   const activeBrandVoice = useMemo(
@@ -898,7 +919,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.0.4'}
+                v{serverStatus?.version || '7.1.0'}
               </span>
             </div>
 
@@ -950,6 +971,8 @@ export default function App() {
               <>
                 Kiểm tra Đạo văn &amp; <span className="hero-highlight">Độ độc bản trực tuyến</span>
               </>
+            ) : activeAppTab === 'editorial' ? (
+              <>Biên tập chuyên sâu <span className="hero-highlight">cho từng bài viết</span></>
             ) : (
               <>
                 Phân tích Đối thủ Top Google &amp; <span className="hero-highlight">Lập Dàn Ý Chuẩn SEO</span>
@@ -961,6 +984,7 @@ export default function App() {
               ? 'Dán bài viết hoặc tải file Word/PDF để kiểm tra độ tự nhiên, viết lại mượt như người thật, giữ trọn số liệu và xuất báo cáo gửi duyệt ngay.'
               : activeAppTab === 'plagiarism'
                 ? 'Phát hiện nhanh đoạn trùng lặp nguyên văn lẫn diễn đạt gần giống trên Internet hoặc so sánh trực tiếp với bài đối thủ chỉ trong vài giây.'
+                : activeAppTab === 'editorial' ? 'Quản lý kế hoạch, biên tập bản thảo và gửi đúng phiên bản cho người duyệt.'
                 : 'Nhập từ khóa chính để xem cấu trúc bài viết Top 5 Google Việt Nam, tìm khoảng trống nội dung và nhận dàn ý hoàn chỉnh cho đội ngũ viết.'}
           </p>
 
@@ -992,6 +1016,7 @@ export default function App() {
             >
               <Compass size={15} /> Phân tích Đối thủ SEO
             </button>
+            <button type="button" role="tab" aria-selected={activeAppTab==='editorial'} className={'mode-switch-btn '+(activeAppTab==='editorial'?'active':'')} onClick={()=>switchAppTab('editorial')}><BookmarkCheck size={15}/> Biên tập chuyên sâu</button>
           </div>
 
           {saasAuthEnabled && (
@@ -1216,6 +1241,7 @@ export default function App() {
               </button>
               {sourceWordCount >= 8 && (
                 <>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>sendToEditor({text:sourceText,keyword:keywordsList[0]||''})}><BookmarkCheck size={14}/>Biên tập bản thảo</button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleSaveManualHistory}>
                     <Clock size={14} /> Lưu lịch sử
                   </button>
@@ -1430,7 +1456,7 @@ export default function App() {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => setShowPublishModal(true)}
+                    onClick={() => {setPublishFrom(null);setShowPublishModal(true)}}
                   >
                     <Globe size={14} color="#7444fd" /> Xuất bản WordPress &amp; SEO Kit
                   </button>
@@ -1456,6 +1482,7 @@ export default function App() {
                     <FileSearch size={14} /> Check Đạo Văn bài này
                   </button>
                 </div>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={!sourceText.trim()&&!editedOutput.trim()} onClick={()=>sendToEditor({text:editedOutput||sourceText,keyword:keywordsList[0]||'',factSheet:result?.factSheet})}>Mở trong Biên tập chuyên sâu</button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleAuditOnly}>
                   <ScanSearch size={14} /> Đo lại sau khi tự sửa
                 </button>
@@ -1489,7 +1516,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setShowPublishModal(true)}
+                onClick={() => {setPublishFrom(null);setShowPublishModal(true)}}
               >
                 <Globe size={14} color="#7444fd" /> Xuất bản WordPress &amp; SEO Kit
               </button>
@@ -1838,7 +1865,7 @@ export default function App() {
           onRequireAuth={(reason) => openAuthGate('register', reason)}
           onRequireUpgrade={(reason) => openUpgradeGate(reason)}
           onQuotaUsed={() => void refreshCurrentUser()}
-          onReportReady={setLastPlagiarismReport}
+          onReportReady={(report,checkedText)=>{setLastPlagiarismReport(report);setPlagEvidence(checkedText?{text:checkedText,report}:null)}}
           onSendToHumanizer={(txt) => {
             setSourceText(txt);
             setResult(null);
@@ -1857,6 +1884,8 @@ export default function App() {
         aria-hidden={activeAppTab !== 'serp'}
       >
         <SerpOutlineStudio
+          seed={serpSeed}
+          onSendToEditor={sendToEditor}
           model={isAdmin ? settings.model : ''}
           customGeminiKey={isAdmin ? settings.customApiKey : ''}
           serperApiKey={isAdmin ? settings.serperApiKey || '' : ''}
@@ -1887,6 +1916,24 @@ export default function App() {
         />
       </div>
 
+      {activeAppTab==='editorial' && authReady && <Suspense fallback={<p>Đang mở Content Studio…</p>}>
+        <Workspace key={currentUser?.id||'guest'} user={currentUser} brand={activeBrandVoice}
+          config={isAdmin ? settings : undefined} transfer={editorTransfer} consumed={()=>setEditorTransfer(null)}
+          onLogin={a=>{
+            if(a&&!currentUser){const {id:_id,images:_images,...rest}=a;guestTransfer.current={...rest,stage:a.text?'draft':'idea'}}
+            openAuthGate('login','Đăng nhập để sử dụng chức năng này.');
+          }}
+          onUpgrade={()=>openUpgradeGate()} onRefresh={()=>void refreshCurrentUser()} plagiarism={plagEvidence}
+          onTool={(tool,a)=>{
+            if(tool==='publish'){setPublishFrom(a);setShowPublishModal(true);return}
+            if(tool==='humanizer'&&sourceText.trim()&&sourceText!==a.text&&!confirm('Thay văn bản đang mở trong Viết lại bằng bài này?'))return;
+            editorOrigin.current={id:a.id,keyword:a.keyword,user:currentUser?.id||'guest'};
+            if(tool==='humanizer'){setSourceText(a.text);setKeywordsInput(a.keyword);setResult(null);setManualAudit(null);setEditedOutput('')}
+            if(tool==='plagiarism'){setPlagiarismSeedText(a.text);setPlagiarismSeedKey(k=>k+1)}
+            if(tool==='serp')setSerpSeed({id:crypto.randomUUID(),keyword:a.keyword});
+            switchAppTab(tool);
+          }}/>
+      </Suspense>}
       {/* Before vs After Real Conversion Showcase */}
       <section className="ba-showcase" aria-label="Ví dụ thực tế trước và sau khi dùng Viet Humanizer">
         <div className="ba-head">
@@ -2128,6 +2175,7 @@ export default function App() {
           reason={authReason}
           onSuccess={(u, msg) => {
             setCurrentUser(u);
+            if(guestTransfer.current){setEditorTransfer({id:crypto.randomUUID(),seed:guestTransfer.current});guestTransfer.current=null}
             setShowAuthModal(false);
             setAuthReason(null);
             setCapturedRefCode('');
@@ -2139,6 +2187,7 @@ export default function App() {
             if (msg) showToast(msg);
           }}
           onClose={() => {
+            guestTransfer.current=null;
             setShowAuthModal(false);
             setAuthReason(null);
           }}
@@ -2147,9 +2196,9 @@ export default function App() {
 
       <PublishKitModal
         open={showPublishModal}
-        onClose={() => setShowPublishModal(false)}
-        articleMarkdown={editedOutput.trim() || sourceText.trim()}
-        keyword={keywordsList[0] || ''}
+        onClose={() => {setPublishFrom(null);setShowPublishModal(false)}}
+        articleMarkdown={publishFrom?.text ?? (editedOutput.trim() || sourceText.trim())}
+        keyword={publishFrom?.keyword ?? (keywordsList[0] || '')}
         user={currentUser}
         saasAuthEnabled={saasAuthEnabled}
         onRequireAuth={(reason) => {

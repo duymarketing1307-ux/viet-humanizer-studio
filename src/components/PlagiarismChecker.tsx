@@ -54,7 +54,7 @@ interface PlagiarismCheckerProps {
   onRequireAuth?: (reason: string) => void;
   onRequireUpgrade?: (reason: string) => void;
   onQuotaUsed?: () => void;
-  onReportReady?: (report: PlagiarismReport) => void;
+  onReportReady?: (report: PlagiarismReport, checkedText?:string) => void;
   onSendToHumanizer: (text: string) => void;
   onToast: (msg: string) => void;
 }
@@ -319,7 +319,7 @@ export default function PlagiarismChecker({
         setSelectedSentIdx(firstHit.sentenceIndex);
         setSelectedSourceId(firstHit.sourceId);
       }
-      onReportReady?.(localRep);
+      onReportReady?.(localRep,text);
       onToast(`Hoàn tất đối chiếu: ${localRep.overallPlagiarismPct}% trùng lặp · ${localRep.uniquePct}% độc bản!`);
       return;
     }
@@ -369,7 +369,7 @@ export default function PlagiarismChecker({
         setSelectedSentIdx(firstHit.sentenceIndex);
         setSelectedSourceId(firstHit.sourceId);
       }
-      onReportReady?.(data);
+      onReportReady?.(data,text);
       onQuotaUsed?.();
       onToast(
         `Đã quét ${data.sourcesScannedCount} nguồn web: ${data.overallPlagiarismPct}% trùng lặp · ${data.uniquePct}% độc bản!`

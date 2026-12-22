@@ -1,5 +1,11 @@
 # Trạng Thái Vòng Kiểm Thử — website-test-loop
 
+## Content Studio 7.1.0 · 22/12/2026
+
+Kết quả nghiệm thu của vòng 011 nằm trong [báo cáo Content Studio](round-011-retest.md).
+
+## Lịch sử đến vòng 010
+
 - **Mục tiêu**: Hoàn tất 2 vòng QA chuyên sâu & hồi quy khép kín (`round-009` & `round-010`) cho bản nâng cấp thương mại **Viet Humanizer Studio v7.0.0 → v7.0.2** (Sửa 1 câu tại chỗ, Tạo bài nháp từ SERP & Làm mới bài cũ theo URL, Bộ Xuất bản WordPress/Google Docs/Schema/Chrome PenBot, Link báo cáo công khai `#report=...`, Gói 4 tầng `Agency`, và Luồng mời bạn `?ref=...`) trên `https://viethumanizer.io.vn/` (kế thừa lịch sử `BUG-001`..`BUG-026`).
 - **Chế độ**: Full loop
 - **Phạm vi**: A11y Focus Trap & Focus Restore trên `PublishKitModal` và toàn bộ 5 Modals, khử tràn ngang Mobile `360x800` trong `PublishKitModal`, vùng chạm `>= 38px` trên Mobile, White-labeling (0 lộ tên mã nội bộ & model AI), luồng giới thiệu `?ref=VH777888` đồng nhất Hero ↔ `AuthModal`, luồng nhận chữ từ Chrome Extension `?text=...#plagiarism`, trang báo cáo 404 `#report=...`, điều hướng Back/Forward, kiểm tra đa màn hình (`1440x900`, `768x1024`, `390x844`, `375x812`, `360x800`), Console/Network.
