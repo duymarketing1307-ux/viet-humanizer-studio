@@ -199,6 +199,10 @@ export function importRows(rows: string[][]) {
     ),
   );
   const hasHeader = map[0] >= 0;
+  const otherColumns = map.slice(1).filter((column) => column >= 0);
+  if (!hasHeader && (otherColumns.includes(0) || otherColumns.length > 1)) {
+    throw new Error('Bảng có tiêu đề nhưng thiếu cột “Từ khóa chính”. Hãy bổ sung cột này trước khi nhập.');
+  }
   const body = rows.slice(hasHeader ? 1 : 0);
   if (body.length > 500) throw new Error('Mỗi lần nhập tối đa 500 dòng.');
   const result: Article[] = [];
@@ -212,7 +216,12 @@ export function importRows(rows: string[][]) {
     if (!a.keyword) throw new Error('Mỗi dòng cần từ khóa chính. Kiểm tra tiêu đề cột hoặc dùng bảng mẫu.');
     if (a.keyword.length > 300) throw new Error('Từ khóa quá dài (tối đa 300 ký tự).');
     if (a.url && !siteUrl(a.url)) throw new Error('URL bài phải là địa chỉ HTTPS công khai.');
-    if (a.due && !/^\d{4}-\d\d-\d\d$/.test(a.due)) throw new Error('Nhập hạn viết theo mẫu YYYY-MM-DD.');
+    if (a.due) {
+      if (!/^\d{4}-\d\d-\d\d$/.test(a.due)) throw new Error('Nhập hạn viết theo mẫu YYYY-MM-DD.');
+      const date = new Date(a.due + 'T00:00:00Z');
+      if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() < 1 || date.toISOString().slice(0, 10) !== a.due)
+        throw new Error('Hạn viết không hợp lệ: ' + a.due + '. Hãy kiểm tra ngày, tháng và năm.');
+    }
     result.push(a);
   }
   if (!result.length) throw new Error('Chưa có dòng nào để nhập.');
@@ -220,7 +229,7 @@ export function importRows(rows: string[][]) {
 }
 export function intent(keyword: string) {
   const q = ' ' + fold(keyword) + ' ';
-  if (/ (bao gia|gia|chi phi|bao nhieu tien) /.test(q)) return 'Báo giá';
+  if (/ (bao gia|gia|chi phi|bao nhieu tien) /.test(q.replace(/\bdanh gia\b/g, ' '))) return 'Báo giá';
   if (/ (huong dan|cach|quy trinh) /.test(q)) return 'Hướng dẫn';
   if (/ (la gi|khai niem|vi sao|tai sao) /.test(q)) return 'Tìm hiểu';
   if (/ (so sanh|hay hon|tot nhat|danh gia) /.test(q)) return 'So sánh';

@@ -497,7 +497,15 @@ export async function fixSingleSentence(params: {
       model: params.config.model,
     }),
   });
-  const data = (await res.json()) as { rewritten?: string; error?: string; code?: string };
+  let data: { rewritten?: string; error?: string; code?: string };
+  try {
+    data = await res.json();
+  } catch {
+    throw new ApiGateError(
+      `Dịch vụ sửa câu tạm thời chưa trả được kết quả (HTTP ${res.status}). Hãy thử lại. Nội dung vẫn được giữ nguyên.`,
+      res.status,
+    );
+  }
   if (!res.ok || !data.rewritten) {
     throw new ApiGateError(data.error || `Không thể sửa câu này (${res.status})`, res.status, data.code);
   }

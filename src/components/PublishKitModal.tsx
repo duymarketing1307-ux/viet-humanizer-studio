@@ -20,6 +20,8 @@ interface PublishKitModalProps {
   onClose: () => void;
   articleMarkdown: string;
   keyword: string;
+  seoTitle?: string;
+  seoDescription?: string;
   user: AuthUserProfile | null;
   saasAuthEnabled: boolean;
   onRequireAuth: (reason: string) => void;
@@ -156,6 +158,8 @@ export default function PublishKitModal({
   onClose,
   articleMarkdown,
   keyword,
+  seoTitle,
+  seoDescription,
   user,
   saasAuthEnabled,
   onRequireAuth,
@@ -168,18 +172,20 @@ export default function PublishKitModal({
   const allowWpPush = !saasAuthEnabled || Boolean(user?.limits.allowWordPressPush);
 
   const initialTitle = useMemo(() => {
+    if (seoTitle?.trim()) return seoTitle.trim();
     const m = articleMarkdown.match(/^#\s+(.+)$/m);
     return (m ? m[1].trim() : keyword || 'Bài viết chuẩn SEO').slice(0, 75);
-  }, [articleMarkdown, keyword]);
+  }, [articleMarkdown, keyword, seoTitle]);
 
   const initialDesc = useMemo(() => {
+    if (seoDescription?.trim()) return seoDescription.trim();
     const firstPara = articleMarkdown
       .replace(/^#.*$/gm, '')
       .split(/\n{2,}/)
       .map((p) => p.replace(/[*_`[\]()#]/g, '').trim())
       .find((p) => p.length > 45);
     return (firstPara || initialTitle).replace(/\s+/g, ' ').slice(0, 155);
-  }, [articleMarkdown, initialTitle]);
+  }, [articleMarkdown, initialTitle, seoDescription]);
 
   const [metaTitle, setMetaTitle] = useState(initialTitle);
   const [metaDesc, setMetaDesc] = useState(initialDesc);

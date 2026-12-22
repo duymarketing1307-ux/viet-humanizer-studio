@@ -142,7 +142,6 @@ export default function App() {
   const [activeAppTab, setActiveAppTab] = useState<MainTabId>(parseTabFromHash);
   const [plagiarismSeedText, setPlagiarismSeedText] = useState<string>('');
   const [plagiarismSeedKey, setPlagiarismSeedKey] = useState<number>(0);
-  const [lastPlagiarismReport, setLastPlagiarismReport] = useState<PlagiarismReport | null>(null);
   const [editorTransfer,setEditorTransfer] = useState<Transfer|null>(null);
   const [serpSeed,setSerpSeed] = useState<{id:string;keyword:string}>();
   const [publishFrom,setPublishFrom] = useState<Article|null>(null);
@@ -413,6 +412,8 @@ export default function App() {
     [sourceText, sourceWordCount, keywordsList, activeBannedPhrases]
   );
 
+  const checkedArticleText = editedOutput.trim() || sourceText.trim();
+  const matchingPlagiarism = plagEvidence?.text.trim() === checkedArticleText ? plagEvidence.report : null;
   const activeAudit = manualAudit || result?.afterAudit || liveSourceAudit;
   const activeBefore = result?.beforeAudit || null;
 
@@ -506,7 +507,7 @@ export default function App() {
         beforeScore: activeBefore?.humanScore,
         afterScore: activeAudit?.humanScore,
         falseFlagPct: activeAudit?.falseFlagRiskPct,
-        plagiarismPct: lastPlagiarismReport?.overallPlagiarismPct,
+        plagiarismPct: matchingPlagiarism?.overallPlagiarismPct,
         wordCount: tokenizeWords(target).length,
       },
       effectiveLimits.maxHistoryItems
@@ -540,7 +541,7 @@ export default function App() {
         afterAudit: activeAudit,
         factSheet: result?.factSheet,
         criticVerdict: result?.criticVerdict,
-        plagiarismReport: lastPlagiarismReport,
+        plagiarismReport: matchingPlagiarism,
       });
       showToast(`Đã xuất file Word báo cáo: ${fname}`);
     } catch (err) {
@@ -573,7 +574,7 @@ export default function App() {
       afterAudit: activeAudit,
       factSheet: result?.factSheet,
       criticVerdict: result?.criticVerdict,
-      plagiarismReport: lastPlagiarismReport,
+      plagiarismReport: matchingPlagiarism,
     });
     showToast(
       res.openedPrint
@@ -753,11 +754,11 @@ export default function App() {
         humanScore: activeAudit.humanScore,
         falseFlagRiskPct: activeAudit.falseFlagRiskPct,
         axes: activeAudit.axes as unknown as Record<string, number>,
-        plagiarismSummary: lastPlagiarismReport
+        plagiarismSummary: matchingPlagiarism
           ? {
-              uniquePct: lastPlagiarismReport.uniquePct,
-              overallPlagiarismPct: lastPlagiarismReport.overallPlagiarismPct,
-              sourcesScannedCount: lastPlagiarismReport.sourcesScannedCount,
+              uniquePct: matchingPlagiarism.uniquePct,
+              overallPlagiarismPct: matchingPlagiarism.overallPlagiarismPct,
+              sourcesScannedCount: matchingPlagiarism.sourcesScannedCount,
             }
           : null,
       });
@@ -919,7 +920,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.1.1'}
+                v{serverStatus?.version || '7.1.2'}
               </span>
             </div>
 
@@ -1865,7 +1866,7 @@ export default function App() {
           onRequireAuth={(reason) => openAuthGate('register', reason)}
           onRequireUpgrade={(reason) => openUpgradeGate(reason)}
           onQuotaUsed={() => void refreshCurrentUser()}
-          onReportReady={(report,checkedText)=>{setLastPlagiarismReport(report);setPlagEvidence(checkedText?{text:checkedText,report}:null)}}
+          onReportReady={(report, text) => setPlagEvidence({ text, report })}
           onSendToHumanizer={(txt) => {
             setSourceText(txt);
             setResult(null);
@@ -2199,6 +2200,8 @@ export default function App() {
         onClose={() => {setPublishFrom(null);setShowPublishModal(false)}}
         articleMarkdown={publishFrom?.text ?? (editedOutput.trim() || sourceText.trim())}
         keyword={publishFrom?.keyword ?? (keywordsList[0] || '')}
+        seoTitle={publishFrom?.title}
+        seoDescription={publishFrom?.description}
         user={currentUser}
         saasAuthEnabled={saasAuthEnabled}
         onRequireAuth={(reason) => {

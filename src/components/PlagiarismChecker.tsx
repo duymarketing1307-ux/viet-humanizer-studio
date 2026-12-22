@@ -54,7 +54,7 @@ interface PlagiarismCheckerProps {
   onRequireAuth?: (reason: string) => void;
   onRequireUpgrade?: (reason: string) => void;
   onQuotaUsed?: () => void;
-  onReportReady?: (report: PlagiarismReport, checkedText?:string) => void;
+  onReportReady?: (report: PlagiarismReport, checkedText: string) => void;
   onSendToHumanizer: (text: string) => void;
   onToast: (msg: string) => void;
 }
@@ -135,6 +135,9 @@ export default function PlagiarismChecker({
   const [report, setReport] = useState<PlagiarismReport | null>(null);
   const [selectedSentIdx, setSelectedSentIdx] = useState<number | null>(null);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+
+  const currentScan = useRef({ text, report });
+  currentScan.current = { text, report };
 
   const wordCount = useMemo(() => normTokens(text).length, [text]);
 
@@ -275,6 +278,41 @@ export default function PlagiarismChecker({
     onToast('Đã nạp bài mẫu kiểm tra đạo văn (gồm 1 câu copy nguyên văn, 1 câu paraphrase và 1 câu độc bản)!');
   };
 
+  function compareLocal(candidate: string) {
+    const validDocs: CandidateSourceDoc[] = compareSources
+      .filter((s) => s.text.trim().length >= 25)
+      .map((s, idx) => ({
+        id: s.id,
+        url: s.url.trim() || `local://source-${idx + 1}`,
+        domain: s.url.trim() ? extractDomain(s.url) : `Nguồn nội bộ #${idx + 1}`,
+        title: s.title.trim() || `Bài nguồn đối chiếu #${idx + 1}`,
+        text: s.text,
+        verification: 'LOCAL_SOURCE',
+      }));
+    if (validDocs.length === 0) {
+      setErrorMsg('Vui lòng dán nội dung (hoặc lấy từ URL) cho ít nhất 1 bài nguồn đối chiếu bên phải.');
+      return null;
+    }
+    const effectiveCount = validDocs.filter((d) => !isUrlExcluded(d.url, excludeList)).length;
+    const localRep = runPlagiarismComparison({
+      inputText: candidate,
+      candidateDocs: validDocs,
+      mode: 'compare',
+      sensitivity,
+      excludedUrls: excludeList,
+      webSearchProvider: `Đối chiếu trực tiếp ${effectiveCount} nguồn cục bộ (100% chính xác)`,
+    });
+    return localRep;
+  }
+
+  function showComparison(checked: PlagiarismReport, candidate: string) {
+    setReport(checked);
+    const first = checked.sentences.find(s => s.kind !== 'UNIQUE');
+    setSelectedSentIdx(first?.sentenceIndex ?? null);
+    setSelectedSourceId(first?.sourceId ?? null);
+    onReportReady?.(checked, candidate);
+  }
+
   const handleRunScan = async () => {
     if (wordCount < 8) {
       setErrorMsg('Nội dung quá ngắn (cần tối thiểu 8 từ để quét đạo văn chính xác).');
@@ -289,37 +327,10 @@ export default function PlagiarismChecker({
     setSelectedSourceId(null);
 
     if (scanMode === 'compare') {
-      const validDocs: CandidateSourceDoc[] = compareSources
-        .filter((s) => s.text.trim().length >= 25)
-        .map((s, idx) => ({
-          id: s.id,
-          url: s.url.trim() || `local://source-${idx + 1}`,
-          domain: s.url.trim() ? extractDomain(s.url) : `Nguồn nội bộ #${idx + 1}`,
-          title: s.title.trim() || `Bài nguồn đối chiếu #${idx + 1}`,
-          text: s.text,
-          verification: 'LOCAL_SOURCE',
-        }));
-      if (validDocs.length === 0) {
-        setErrorMsg('Vui lòng dán nội dung (hoặc lấy từ URL) cho ít nhất 1 bài nguồn đối chiếu bên phải.');
-        return;
-      }
-      const effectiveCount = validDocs.filter((d) => !isUrlExcluded(d.url, excludeList)).length;
-      const localRep = runPlagiarismComparison({
-        inputText: text,
-        candidateDocs: validDocs,
-        mode: 'compare',
-        sensitivity,
-        excludedUrls: excludeList,
-        webSearchProvider: `Đối chiếu trực tiếp ${effectiveCount} nguồn cục bộ (100% chính xác)`,
-      });
-      setReport(localRep);
+      const localRep = compareLocal(text);
+      if (!localRep) return;
+      showComparison(localRep, text);
       setFixedSentIndices([]);
-      const firstHit = localRep.sentences.find((s) => s.kind !== 'UNIQUE');
-      if (firstHit) {
-        setSelectedSentIdx(firstHit.sentenceIndex);
-        setSelectedSourceId(firstHit.sourceId);
-      }
-      onReportReady?.(localRep,text);
       onToast(`Hoàn tất đối chiếu: ${localRep.overallPlagiarismPct}% trùng lặp · ${localRep.uniquePct}% độc bản!`);
       return;
     }
@@ -403,58 +414,29 @@ export default function PlagiarismChecker({
         brandVoice: activeBrandVoice,
         config: { provider: 'gemini', model, customApiKey: customGeminiKey },
       });
-      // Replace that exact sentence in article text
-      setText((prev) => (prev.includes(sent.text) ? prev.replace(sent.text, rewritten) : prev));
-      setFixedSentIndices((prev) => (prev.includes(sent.sentenceIndex) ? prev : [...prev, sent.sentenceIndex]));
-      setReport((prev) => {
-        if (!prev) return prev;
-        const nextSents = prev.sentences.map((s) =>
-          s.sentenceIndex === sent.sentenceIndex
-            ? { ...s, text: rewritten, kind: 'UNIQUE' as const, similarityPct: 0 }
-            : s
-        );
-        const totalW = Math.max(1, prev.totalWords);
-        let exactW = 0;
-        let paraW = 0;
-        let exactC = 0;
-        let paraC = 0;
-        let uniqC = 0;
-        for (const s of nextSents) {
-          if (s.kind === 'EXACT') {
-            exactC++;
-            exactW += s.wordCount;
-          } else if (s.kind === 'PARAPHRASE') {
-            paraC++;
-            paraW += Math.round(s.wordCount * 0.7);
-          } else {
-            uniqC++;
-          }
-        }
-        const exactPct = Number(Math.min(100, (exactW / totalW) * 100).toFixed(1));
-        const paraPct = Number(Math.min(100 - exactPct, (paraW / totalW) * 100).toFixed(1));
-        const overallPct = Number(Math.min(100, exactPct + paraPct).toFixed(1));
-        const uniquePct = Number(Math.max(0, 100 - overallPct).toFixed(1));
-        const updated: PlagiarismReport = {
-          ...prev,
-          sentences: nextSents,
-          exactSentenceCount: exactC,
-          paraphraseSentenceCount: paraC,
-          uniqueSentenceCount: uniqC,
-          exactMatchPct: exactPct,
-          paraphraseMatchPct: paraPct,
-          overallPlagiarismPct: overallPct,
-          uniquePct,
-        };
-        onReportReady?.(updated);
-        return updated;
-      });
-      // Advance selection to the next remaining flagged sentence if any
-      const nextFlag = report?.sentences.find((s) => s.sentenceIndex !== sent.sentenceIndex && s.kind !== 'UNIQUE');
-      if (nextFlag) {
-        setSelectedSentIdx(nextFlag.sentenceIndex);
-        setSelectedSourceId(nextFlag.sourceId);
+      if (currentScan.current.text !== text || currentScan.current.report !== report) return;
+      if (rewritten === sent.text) {
+        onToast('AI trả lại nguyên câu. Kết quả đối chiếu vẫn giữ nguyên.');
+        return;
       }
-      onToast(`Đã viết lại sạch câu #${sent.sentenceIndex}! Bạn có thể tiếp tục sửa câu khác hoặc sao chép bài mới.`);
+      const start = text.indexOf(sent.text);
+      if (start < 0 || start !== text.lastIndexOf(sent.text)) {
+        setErrorMsg('Chưa xác định được duy nhất vị trí câu trong bản gốc. Hãy chỉnh sửa văn bản và quét lại.');
+        return;
+      }
+      const next = text.slice(0, start) + rewritten + text.slice(start + sent.text.length);
+      setText(next);
+      setFixedSentIndices(prev => [...new Set([...prev, sent.sentenceIndex])]);
+      const checked = scanMode === 'compare' ? compareLocal(next) : null;
+      if (checked) {
+        showComparison(checked, next);
+        onToast('Đã viết lại câu và đối chiếu lại bài với nguồn đã nhập.');
+      } else {
+        setReport(null);
+        setSelectedSentIdx(null);
+        setSelectedSourceId(null);
+        onToast('Đã viết lại câu. Hãy quét lại để kiểm tra bản vừa sửa.');
+      }
     } catch (err) {
       if (err instanceof ApiGateError) {
         if (err.code === 'AUTH_REQUIRED') onRequireAuth?.(err.message);
@@ -978,14 +960,14 @@ export default function PlagiarismChecker({
               {fixedSentIndices.length > 0 && (
                 <div className="plag-empty-ok" style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <span>
-                    ✓ Đã gỡ đạo văn tại chỗ {fixedSentIndices.length} câu — nội dung bài viết bên trái đã được tự động cập nhật!
+                    ✓ Đã viết lại tại chỗ {fixedSentIndices.length} câu — nội dung bài viết bên trái đã được tự động cập nhật!
                   </span>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => {
                       void navigator.clipboard.writeText(text);
-                      onToast('Đã sao chép toàn bài viết đã gỡ đạo văn!');
+                      onToast('Đã sao chép bài viết đã sửa.');
                     }}
                   >
                     <Copy size={13} /> Copy bài đã sửa
