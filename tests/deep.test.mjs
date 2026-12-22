@@ -51,6 +51,64 @@ test('Local source comparisons distinguish absent information from conflicting v
   assert.deepEqual(compareQuantities(text, ''), []);
 });
 
+test('A repeated photo credit is allowed; identical prose still needs review', () => {
+  const sentence = 'Thông tin kích thước cần được đối chiếu trên nhãn.';
+  const credit = 'Ảnh: Tư liệu doanh nghiệp cung cấp.';
+  const issues = checkWriting([sentence, credit, sentence, credit].join('\n\n')).filter(
+    (i) => i.category === 'Lặp ý',
+  );
+  assert.deepEqual(
+    issues.map((i) => i.original),
+    [sentence],
+  );
+});
+
+test('Numerical coincidence is distinct from evidence for a specific product and dimension', () => {
+  assert.equal(compareQuantities('Cuộn dài 600 m.', 'Chiều cao 600 m.')[0].state, 'partial');
+  assert.equal(compareQuantities('Mã XY60 chiều dài 600 m.', 'Mã AB60 chiều dài 600 m.')[0].state, 'missing');
+  assert.equal(compareQuantities('Mã AB60 chiều dài 600 m.', 'Mã AB60 chiều dài 600 m.')[0].state, 'match');
+  assert.equal(
+    compareQuantities('Mã AB60 chiều dài 650 m.', 'Mã AB60 chiều dài 600 m.')[0].state,
+    'conflict',
+  );
+  assert.equal(checkWriting('Mã AB60 chiều dài 600 m. Mã XY60 chiều dài 700 m.').length, 0);
+  const source = 'Mã AB60 rộng 19 mm.';
+  const text = 'Dây rộng 19 mm và dài 600 m.';
+  const report = parseEditorialReport(
+    JSON.stringify({ evidence: [{ original: text, quote: source, state: 'match', reason: 'Khớp' }] }),
+    text,
+    source,
+  );
+  assert.equal(report.evidence[0].state, 'partial');
+  assert.equal(report.evidence[0].quote, source);
+});
+
+test('Preserve the scope of the comparison even when both numerical values survive', () => {
+  const original =
+    'Hai cuộn dây 19 mm dài 600 m có thể khác nhau. Phân biệt lực đứt dây và độ bền hệ thống khi dùng đúng khóa.';
+  const unsafe = 'Dây 19 mm dài 600 m có độ bền khác nhau do khóa đi kèm.';
+  assert.equal(safeReplacement(original, unsafe), false);
+  assert.equal(safeReplacement('Hai cuộn có thể khác nhau.', 'Hai cuộn khác nhau.'), false);
+  assert.equal(safeReplacement('Hai cuộn chưa chắc giống nhau.', 'Hai cuộn có thể khác nhau.'), true);
+  assert.equal(applySuggestion(original, { start: 0, original, replacement: unsafe }), original);
+  assert.equal(
+    safeReplacement(
+      original,
+      'Cùng rộng 19 mm, dài 600 m, hai cuộn có thể khác nhau. Cần phân biệt lực đứt dây với độ bền hệ thống khi dùng đúng khóa.',
+    ),
+    true,
+  );
+  assert.equal(safeReplacement('Không tự tăng lực để bù trượt.', 'Tự tăng lực để bù trượt.'), false);
+  assert.equal(safeReplacement('Không tự tăng lực để bù trượt.', 'Không tự ý tăng lực để bù trượt.'), true);
+  assert.equal(safeReplacement('Bề rộng 19 mm, chiều dài 600 m.', 'Chiều dài 19 mm, bề rộng 600 m.'), false);
+  assert.equal(safeReplacement('HLVINA, mã AB60.', 'HLVINA, mã CD60.'), false);
+  assert.equal(safeReplacement('HLVINA, mã AB60.', 'CARGO, mã AB60.'), false);
+  assert.equal(
+    safeReplacement('Gửi thư tới sales@example.test.', 'Gửi thư tới support@example.test.'),
+    false,
+  );
+});
+
 test('AI patches require a unique verbatim quote. Unsupported citations and invalid JSON fail closed', () => {
   const text = 'Một. Hai. Hai.';
   const source = 'Bản gốc.';

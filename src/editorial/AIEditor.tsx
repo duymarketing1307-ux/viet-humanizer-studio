@@ -6,7 +6,7 @@ import {
   checkWriting,
   compareQuantities,
   rewriteActions,
-  safeReplacement,
+  replacementWarnings,
   type EditorialReport,
   type Evidence,
   type Suggestion,
@@ -37,7 +37,14 @@ function EvidenceList({ rows, onLocate }: { rows: Evidence[]; onLocate: (issue: 
   return rows.map((row, index) => (
     <div className="deep-evidence" key={anchor(row) + index}>
       <strong className={row.state}>
-        {{ match: 'Khớp', conflict: 'Có thể mâu thuẫn', missing: 'Chưa tìm thấy' }[row.state]}
+        {
+          {
+            match: 'Khớp',
+            partial: 'Cần đối chiếu phạm vi',
+            conflict: 'Có thể mâu thuẫn',
+            missing: 'Chưa tìm thấy',
+          }[row.state]
+        }
       </strong>
       <button className="deep-locate" onClick={() => onLocate(row)}>
         {row.original}
@@ -196,7 +203,8 @@ export function AIEditor({
   function suggestionCard(issue: Suggestion, ai = false) {
     const { original, category, reason, replacement } = issue;
     const changed = replacement && replacement !== original;
-    const safe = changed && safeReplacement(original, replacement);
+    const warnings = changed ? replacementWarnings(original, replacement) : [];
+    const safe = changed && !warnings.length;
     return (
       <div className="deep-issue" key={anchor(issue)}>
         <div className="deep-row">
@@ -206,11 +214,11 @@ export function AIEditor({
           </button>
         </div>
         <blockquote>{original}</blockquote>
-        {changed && <div className="deep-new">{replacement}</div>}
+        {changed && <div className={safe ? 'deep-new' : 'deep-caution'}>{replacement}</div>}
         <div>{reason}</div>
         {changed && !safe && (
           <span className="deep-alert">
-            Có thay đổi số liệu, đơn vị hoặc URL. Vui lòng kiểm tra và sửa thủ công.
+            Cần đối chiếu {warnings.join(', ')}. Hãy kiểm tra bản gốc trước khi sửa thủ công.
           </span>
         )}
         <div className="deep-row">

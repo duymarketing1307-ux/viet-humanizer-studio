@@ -60,7 +60,11 @@ function htmlToCleanMarkdown(rawHtml: string): string {
     if (tag === 'table') {
       const rows = Array.from(el.querySelectorAll('tr')).map((tr) =>
         Array.from(tr.querySelectorAll('th, td'))
-          .map((cell) => (cell.textContent || '').replace(/\s+/g, ' ').trim())
+          .map((cell) => {
+            const paragraphs = Array.from(cell.children).filter(child => child.tagName === 'P');
+            return (paragraphs.length ? paragraphs.map(inlineText).join('\n') : inlineText(cell))
+              .replace(/[ \t]+/g, ' ').trim();
+          })
           .join(' | ')
       );
       if (rows.length) blocks.push(rows.join('\n'));

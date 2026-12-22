@@ -7,7 +7,7 @@ export interface Suggestion {
 }
 
 export interface Evidence extends Suggestion {
-  state: 'match' | 'conflict' | 'missing';
+  state: 'match' | 'partial' | 'conflict' | 'missing';
   quote: string;
 }
 
@@ -49,7 +49,23 @@ const typoPattern = new RegExp(
   'giu',
 );
 
-type Quantity = { start: number; original: string; unit: string; value: string; metric: string };
+// Part numbers such as CS19ST contain facts beyond their numeric portion.
+function partNumbers(text: string): string[] {
+  return text.match(/\b(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b/g) || [];
+}
+
+function metricName(label: string) {
+  return label.replace(/^bề /, 'chiều ').replace(/^khổ(?: rộng)?$/, 'chiều rộng');
+}
+
+type Quantity = {
+  start: number;
+  original: string;
+  unit: string;
+  value: string;
+  metric: string;
+  models: string[];
+};
 
 /** Extract explicit quantities only. A shared unit is a hint, never proof of a contradiction. */
 function quantities(text: string): Quantity[] {
@@ -68,9 +84,19 @@ function quantities(text: string): Quantity[] {
     const prefix = text.slice(Math.max(0, m.index - 60), m.index).toLowerCase();
     const metric =
       prefix.match(
-        /(diện tích(?: đất| sàn| xây dựng)?|quy mô|giá(?: bán)?|số lượng|chiều (?:cao|rộng|dài)|cân nặng|tải trọng|trọng lượng|bảo hành)(?:[ \t,:*]*(?:là|hơn|khoảng|từ|đạt|có|gần|tới|lên tới)?[ \t:]*)$/u,
+        /(diện tích(?: đất| sàn| xây dựng)?|quy mô|giá(?: bán)?|số lượng|(?:chiều|bề) (?:cao|rộng|dài)|khổ(?: rộng)?|cân nặng|tải trọng|trọng lượng|bảo hành)(?:[ \t,:*]*(?:danh nghĩa|mỗi cuộn|cuộn)?[ \t]*(?:là|hơn|khoảng|từ|đạt|có|gần|tới|lên tới)?[ \t:]*)$/u,
       )?.[1] || '';
-    items.push({ start: m.index, original: m[0], unit, value, metric });
+    const line = text.slice(Math.max(0, m.index - 180), m.index);
+    // Limit ownership to this clause. Never pair data with a different explicit model.
+    const clause = line.split(/(?:[.!?]\s+|[;\n])/u).at(-1) || '';
+    items.push({
+      start: m.index,
+      original: m[0],
+      unit,
+      value,
+      metric: metricName(metric),
+      models: partNumbers(clause),
+    });
   }
   return items;
 }
@@ -117,7 +143,7 @@ export function checkWriting(text: string): Suggestion[] {
   const seen = new Set<string>();
   for (const m of text.matchAll(/[^.!?\n]+[.!?]*/gu)) {
     const original = m[0].trim();
-    if (original.length < 30) continue;
+    if (original.length < 30 || /^(?:ảnh|nguồn ảnh|tín dụng ảnh|photo credit)\s*:/iu.test(original)) continue;
     const key = original.toLowerCase().replace(/\s+/g, ' ');
     if (seen.has(key))
       issues.push({
@@ -131,7 +157,7 @@ export function checkWriting(text: string): Suggestion[] {
   const metrics = new Map<string, Quantity>();
   for (const item of quantities(text)) {
     if (!item.metric) continue;
-    const key = item.metric + '/' + item.unit;
+    const key = JSON.stringify([item.metric, item.unit, item.models]);
     const first = metrics.get(key);
     if (!first) metrics.set(key, item);
     else if (first.value !== item.value)
@@ -156,10 +182,26 @@ export function compareQuantities(text: string, source: string): Evidence[] {
   return quantities(text)
     .slice(0, 30)
     .map((q) => {
-      const pool = byUnit.get(q.unit) || [];
+      const pool = (byUnit.get(q.unit) || []).filter(
+        (row) => !q.models.length || !row.models.length || q.models.some((id) => row.models.includes(id)),
+      );
       const comparable = q.metric ? pool.filter((row) => row.metric === q.metric) : [];
-      const same = (comparable.length ? comparable : pool).find((row) => row.value === q.value);
-      const candidate = same || comparable[0];
+      const same = comparable.find((row) => row.value === q.value);
+      const numberOnly = pool.find(
+        (row) => row.value === q.value && (!q.metric || !row.metric || row.metric === q.metric),
+      );
+      const candidate = same || numberOnly || comparable[0];
+      const modelUnclear =
+        candidate &&
+        (candidate.models.length > 0 || q.models.length > 0) &&
+        !q.models.some((id) => candidate.models.includes(id));
+      const state: Evidence['state'] = !candidate
+        ? 'missing'
+        : same && !modelUnclear
+          ? 'match'
+          : numberOnly || modelUnclear
+            ? 'partial'
+            : 'conflict';
       const quote = candidate
         ? source
             .slice(Math.max(candidate.start - 56, 0), candidate.start + candidate.original.length + 40)
@@ -170,25 +212,72 @@ export function compareQuantities(text: string, source: string): Evidence[] {
         original: q.original,
         category: q.metric || 'Số liệu',
         quote,
-        state: same ? 'match' : candidate ? 'conflict' : 'missing',
-        reason: same
-          ? 'Trùng giá trị và đơn vị. Kiểm tra thêm ngữ cảnh.'
-          : candidate
-            ? `Nguồn ghi ${candidate.original}. Kiểm tra xem hai số liệu có cùng phạm vi.`
-            : 'Chưa thấy giá trị tương ứng trong phần nguồn đã nhập.',
+        state,
+        reason:
+          state === 'match'
+            ? 'Trùng giá trị, đơn vị và thuộc tính trong phần văn bản đối chiếu.'
+            : state === 'partial'
+              ? 'Cần so lại thuộc tính hoặc mã sản phẩm trước khi kết luận khớp.'
+              : state === 'conflict'
+                ? 'Nguồn ghi ' + candidate!.original + '. Kiểm tra đối tượng và điều kiện áp dụng.'
+                : 'Chưa thấy giá trị tương ứng trong phần nguồn đã nhập.',
       };
     });
 }
 
-/** Keep numbers, measurement units and links intact, even when the model forgets the constraint. */
+const sameList = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+
+export function replacementWarnings(original: string, replacement: string): string[] {
+  const issues: string[] = [];
+  const compare = (pattern: RegExp, label: string) => {
+    if (!sameList(original.match(pattern) || [], replacement.match(pattern) || [])) issues.push(label);
+  };
+  compare(/\d+(?:[.,]\d+)*%?/g, 'số liệu');
+  const before = quantities(original),
+    after = quantities(replacement);
+  if (
+    !sameList(
+      before.map((q) => q.unit),
+      after.map((q) => q.unit),
+    )
+  )
+    issues.push('đơn vị');
+  if (
+    before.some(
+      (q, i) => q.value === after[i]?.value && q.metric && after[i].metric && q.metric !== after[i].metric,
+    )
+  )
+    issues.push('thuộc tính đi cùng số liệu');
+  compare(/https?:\/\/[^\s)\]]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, 'đường dẫn hoặc email');
+  compare(/(?<![\p{L}\p{N}])[A-Z][A-Z0-9-]+(?![\p{L}\p{N}])/gu, 'tên viết tắt hoặc mã sản phẩm');
+  const uncertainty = /chưa chắc|có thể|có khả năng|không nhất thiết|không hẳn|có nguy cơ/iu;
+  if (uncertainty.test(original) && !uncertainty.test(replacement)) issues.push('mức độ chắc chắn');
+  // Keep explicit prohibitions and conditions open for human review if removed.
+  const protections = [
+    /(?<!\p{L})(?:không(?: được| nên| tự(?: ý)?)?|tuyệt đối không|tránh|cấm)\s+(?:tự(?: ý)?\s+)?(tăng|giảm|suy ra|lấy|vượt|dùng|sử dụng|thay thế)(?!\p{L})/giu,
+    /(?<!\p{L})khi\s+(?:sử dụng|dùng|lắp)\s+(đúng\s+(?:loại\s+)?(?:khóa|mã|dụng cụ))/giu,
+  ];
+  for (const pattern of protections) {
+    const terms = (s: string) => Array.from(s.matchAll(pattern), (m) => m[1].toLowerCase());
+    const remaining = terms(replacement);
+    if (
+      terms(original).some((term) => {
+        const index = remaining.indexOf(term);
+        if (index < 0) return true;
+        remaining.splice(index, 1);
+        return false;
+      })
+    ) {
+      issues.push('phủ định hoặc điều kiện áp dụng');
+      break;
+    }
+  }
+  return issues;
+}
 export function safeReplacement(original: string, replacement: string) {
-  const facts = (s: string) =>
-    JSON.stringify([
-      s.match(/\d+(?:[.,]\d+)*%?/g),
-      quantities(s).map((q) => q.unit),
-      s.match(/https?:\/\/[^\s)\]]+/gi),
-    ]);
-  return Boolean(replacement.trim() && original !== replacement && facts(original) === facts(replacement));
+  return Boolean(
+    replacement.trim() && original !== replacement && !replacementWarnings(original, replacement).length,
+  );
 }
 
 export function applySuggestion(text: string, issue: Suggestion) {
@@ -265,12 +354,22 @@ export function parseEditorialReport(
       const quote = clean(entry.quote);
       if (start < 0 || (state !== 'match' && state !== 'conflict' && state !== 'missing')) continue;
       if (state !== 'missing' && (!quote || !source.includes(quote))) continue;
+      const citedModels = partNumbers(quote),
+        claimModels = partNumbers(original);
+      const values = quantities(quote);
+      const differentModels = claimModels.some((id) => !citedModels.includes(id)) ||
+        citedModels.some((id) => !claimModels.includes(id));
+      const unsupportedValue = quantities(original).some((q) =>
+        !values.some((v) => v.value === q.value && v.unit === q.unit));
+      const needsScope = (state !== 'missing' && differentModels) || (state === 'match' && unsupportedValue);
       report.evidence.push({
         start,
         original,
-        reason: clean(entry.reason),
+        reason: needsScope
+          ? 'Trích dẫn chưa chứng minh cùng mã sản phẩm hoặc chưa đủ số liệu của câu này.'
+          : clean(entry.reason),
         category: 'Nguồn',
-        state,
+        state: needsScope ? 'partial' : state,
         quote: state === 'missing' ? '' : quote,
       });
     }

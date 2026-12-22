@@ -125,3 +125,13 @@
     line-height: 38px;
   }
 }
+
+.deep-editor .deep-caution {
+  background: #fff4df;
+  color: #6d490c;
+  padding: 7px 10px;
+  white-space: pre-wrap;
+}
+.deep-editor .deep-evidence .partial {
+  color: #865609;
+}
