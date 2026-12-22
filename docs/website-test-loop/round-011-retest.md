@@ -15,3 +15,7 @@ Ngày 22/12/2026. Nền ban đầu `f7c9257`. Phạm vi gồm AI Editor và sáu
 Giao diện cung cấp nhãn riêng cho textarea bài viết sau kiểm tra bằng công cụ trợ năng. Bản build có cảnh báo kích thước chunk PDF tải theo nhu cầu.
 
 Phạm vi chưa đánh giá gồm thiết bị iOS/Android vật lý, chất lượng biên tập AI trên tập bài thực của khách hàng và giao dịch WordPress, email hoặc thanh toán thực. Bài test AI dùng phản hồi nhà cung cấp mô phỏng. Bản ghi xác minh sau phát hành được đóng cùng gói bàn giao.
+
+## Kiểm tra tên miền sau lần phát hành đầu
+
+Kịch bản production đi hết các bước nhưng Chrome báo lỗi JavaScript ở thẻ Microsoft Clarity trên tải trang và tải lại. Trình nạp cũ thêm script trước khi khởi tạo hàng chờ toàn cục. Bản sửa khởi tạo hàng chờ trước khi tải script, bảo toàn cấu hình analytics hiện có. Trang duyệt riêng không khởi chạy analytics của ứng dụng. Xem kết quả kiểm tra cuối trong biên bản đi kèm gói ZIP.

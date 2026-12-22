@@ -109,6 +109,13 @@ export function initThirdPartyAnalytics(cfg?: GrowthPublicConfig | null): void {
 
   if (cfg.clarityId && /^[a-zA-Z0-9]{6,20}$/.test(cfg.clarityId) && loadedClarity !== cfg.clarityId) {
     loadedClarity = cfg.clarityId;
+    // The tag reads the global command queue as soon as it executes.
+    type ClarityQueue = ((...args: unknown[]) => void) & { q?: unknown[][] };
+    const host = window as Window & { clarity?: ClarityQueue };
+    if (!host.clarity) {
+      const queued: ClarityQueue = (...args) => { (queued.q ??= []).push(args); };
+      host.clarity = queued;
+    }
     const s = document.createElement('script');
     s.async = true;
     s.src = `https://www.clarity.ms/tag/${encodeURIComponent(cfg.clarityId)}`;
