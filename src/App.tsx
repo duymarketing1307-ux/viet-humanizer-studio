@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowRight,
   BookmarkCheck,
@@ -83,7 +83,6 @@ import {
 
 import type { Article, Seed } from './editorial/model';
 import type { Transfer } from './editorial/Workspace';
-const Workspace = lazy(() => import('./editorial/Workspace'));
 
 const AI_FIX_SENT_STAGES: ProgressStage[] = [
   { atPct: 15, label: 'Bút Bot đang phân tích lỗi câu này...', detail: 'Nhận diện cấu trúc sáo rỗng, lặp ý và khóa chặt số liệu gốc.' },
@@ -145,7 +144,21 @@ export default function App() {
   const [editorTransfer,setEditorTransfer] = useState<Transfer|null>(null);
   const [serpSeed,setSerpSeed] = useState<{id:string;keyword:string}>();
   const [publishFrom,setPublishFrom] = useState<Article|null>(null);
-  const [authReady,setAuthReady] = useState(false);
+  const [sessionState, setSessionState] = useState<'checking' | 'ready' | 'unavailable'>('checking');
+  const sessionRequest = useRef<AbortController | null>(null);
+  const [studioModule, setStudioModule] = useState<typeof import('./editorial/Workspace')>();
+  const [studioLoadFailed, setStudioLoadFailed] = useState(false);
+  const Workspace = studioModule?.default;
+  useEffect(() => {
+    if (activeAppTab !== 'editorial' || studioModule) return;
+    let active = true;
+    setStudioLoadFailed(false);
+    import('./editorial/Workspace').then(
+      module => { if (active) setStudioModule(module); },
+      () => { if (active) setStudioLoadFailed(true); },
+    );
+    return () => { active = false; };
+  }, [activeAppTab, studioModule]);
   const [plagEvidence,setPlagEvidence] = useState<{text:string;report:PlagiarismReport}|null>(null);
   const editorOrigin = useRef<{id:string;keyword:string;user:string}|null>(null);
   const guestTransfer = useRef<Seed|null>(null);
@@ -239,18 +252,37 @@ export default function App() {
     setShowPricingModal(true);
   };
 
+  const acceptSession = (user: AuthUserProfile | null) => {
+    sessionRequest.current?.abort();
+    sessionRequest.current = null;
+    setCurrentUser(user);
+    setSessionState('ready');
+  };
+
   const refreshCurrentUser = async () => {
+    sessionRequest.current?.abort();
+    const request = new AbortController();
+    sessionRequest.current = request;
+    setSessionState(state => state === 'ready' ? state : 'checking');
+    const timer = window.setTimeout(() => request.abort(), 8000);
     try {
-      const me = await fetchCurrentUser();
+      const me = await fetchCurrentUser(request.signal);
+      if (sessionRequest.current !== request) return;
+      if (me.error) throw new Error(me.error);
       if (typeof me.saasAuthEnabled === 'boolean') setSaasAuthEnabled(me.saasAuthEnabled);
       setCurrentUser(me.user || null);
+      setSessionState('ready');
       if(me.user && guestTransfer.current){
         setEditorTransfer({id:crypto.randomUUID(),seed:guestTransfer.current});
         guestTransfer.current=null;
       }
     } catch {
-      // ignore offline
-    } finally {setAuthReady(true)}
+      if (sessionRequest.current === request)
+        setSessionState(state => state === 'ready' ? state : 'unavailable');
+    } finally {
+      window.clearTimeout(timer);
+      if (sessionRequest.current === request) sessionRequest.current = null;
+    }
   };
 
   const activeBrandVoice = useMemo(
@@ -376,6 +408,7 @@ export default function App() {
     trackFunnelEvent('page_view');
     void refreshCurrentUser();
     void fetchServerStatus();
+    return () => { sessionRequest.current?.abort(); sessionRequest.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -920,7 +953,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.1.2'}
+                v{serverStatus?.version || '7.1.3'}
               </span>
             </div>
 
@@ -1917,7 +1950,20 @@ export default function App() {
         />
       </div>
 
-      {activeAppTab==='editorial' && authReady && <Suspense fallback={<p>Đang mở Content Studio…</p>}>
+      {activeAppTab === 'editorial' && (studioLoadFailed ? (
+        <div className="panel" role="alert">
+          <p>Chưa tải được Content Studio. Bạn có thể quay lại công cụ trước để lưu bài đang soạn.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>Tải lại trang</button>
+        </div>
+      ) : sessionState === 'unavailable' ? (
+        <div className="panel" role="alert">
+          <p>Chưa xác nhận được phiên đăng nhập. Hãy thử lại để mở dự án của tài khoản hoặc tiếp tục với dự án khách trên máy này.</p>
+          <button type="button" className="btn btn-primary" onClick={() => void refreshCurrentUser()}>Thử lại kết nối</button>{' '}
+          <button type="button" className="btn btn-secondary" onClick={() => acceptSession(null)}>Mở dự án khách</button>
+        </div>
+      ) : !Workspace || sessionState !== 'ready' ? (
+        <p role="status">{sessionState === 'checking' ? 'Đang kiểm tra phiên đăng nhập để mở Content Studio…' : 'Đang mở Content Studio…'}</p>
+      ) : (
         <Workspace key={currentUser?.id||'guest'} user={currentUser} brand={activeBrandVoice}
           config={isAdmin ? settings : undefined} transfer={editorTransfer} consumed={()=>setEditorTransfer(null)}
           onLogin={a=>{
@@ -1934,7 +1980,7 @@ export default function App() {
             if(tool==='serp')setSerpSeed({id:crypto.randomUUID(),keyword:a.keyword});
             switchAppTab(tool);
           }}/>
-      </Suspense>}
+      ))}
       {/* Before vs After Real Conversion Showcase */}
       <section className="ba-showcase" aria-label="Ví dụ thực tế trước và sau khi dùng Viet Humanizer">
         <div className="ba-head">
@@ -2175,7 +2221,7 @@ export default function App() {
           googleClientId={serverStatus?.growthConfig?.googleClientId || ''}
           reason={authReason}
           onSuccess={(u, msg) => {
-            setCurrentUser(u);
+            acceptSession(u);
             if(guestTransfer.current){setEditorTransfer({id:crypto.randomUUID(),seed:guestTransfer.current});guestTransfer.current=null}
             setShowAuthModal(false);
             setAuthReason(null);
@@ -2221,7 +2267,7 @@ export default function App() {
           zaloUrl={serverStatus?.growthConfig?.zaloUrl || 'https://zalo.me/0919113630'}
           reason={pricingReason}
           onOpenAuth={(mode, reason) => openAuthGate(mode, reason)}
-          onPlanActivated={(updatedUser) => setCurrentUser(updatedUser)}
+          onPlanActivated={acceptSession}
           onToast={showToast}
           onClose={() => {
             setShowPricingModal(false);
@@ -2237,7 +2283,7 @@ export default function App() {
           onOpenPricing={() => openUpgradeGate()}
           onLogout={async () => {
             await logoutAccount();
-            setCurrentUser(null);
+            acceptSession(null);
             setShowAccountModal(false);
             showToast('Đã đăng xuất khỏi tài khoản.');
           }}

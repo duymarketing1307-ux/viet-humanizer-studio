@@ -141,11 +141,14 @@ export interface AdminDashboardData {
   recentTransactions?: PaymentTransactionItem[];
 }
 
-export async function fetchCurrentUser(): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
-  if (!res.ok) {
+export async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthResponse> {
+  const res = await fetch('/api/auth/me', { credentials: 'same-origin', signal });
+  if (res.ok && res.headers.get('content-type')?.includes('text/html') &&
+      (import.meta.env.DEV || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) {
+    // A local Vite preview serves the app HTML for paths without a Pages Function.
     return { authenticated: false, saasAuthEnabled: false, user: null };
   }
+  if (!res.ok) throw new Error('Không thể xác nhận phiên đăng nhập.');
   return (await res.json()) as AuthResponse;
 }
 

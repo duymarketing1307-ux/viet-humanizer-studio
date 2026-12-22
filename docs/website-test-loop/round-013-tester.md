@@ -1,0 +1,10 @@
+# Vòng 013 · Mở Content Studio và trình duyệt di động
+
+Bản đầu vào 7.1.2, ứng dụng `7668b17`, ngày 22/12/2026. Chrome và WebKit trên Windows mở trực tiếp /#editorial ở phiên khách mới, so với quay lại từ tab Viết lại trong cùng trang. Phép đo bắt đầu tại navigationStart hoặc sự kiện click, dừng khi textarea bản thảo xuất hiện. Nội dung thử là tiếng Việt và chỉ lưu ở phiên kiểm thử.
+
+| ID | Tác động và cách tái hiện |
+|---|---|
+| BUG-041 · P2 | Trì hoãn /api/auth/me. Người dùng đã chọn Biên tập chuyên sâu nhưng chưa có trạng thái chờ, mã Workspace chỉ bắt đầu tải sau xác nhận phiên. Giữ cả phản hồi phiên và tệp JavaScript mỗi thứ 1,2 giây cho thấy hai khoảng chờ nối tiếp nhau. Trong 3 lượt, Chrome mất 3,33–3,47 giây, WebKit mất 3,16–3,70 giây |
+| BUG-042 · P1 | Ngắt đúng một yêu cầu GET tệp Workspace khi mở tab lần đầu. Trình duyệt ghi lỗi tải module, phần tử gốc của React mất toàn bộ nội dung và các tab khác cũng không dùng được |
+
+Đây là hai điều kiện tái hiện độc lập. Dữ liệu của vòng 012 chưa đủ để quy nguyên nhân cho lần chờ 15 giây đó. Bản thử trước khi sửa không ghi nhận treo ở 10 lần mở tự nhiên. Chuyển Planner để giữ nguyên phân tách dữ liệu khách/tài khoản và kiểm tra đường phục hồi.
