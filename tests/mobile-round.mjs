@@ -3,13 +3,13 @@ import { execFileSync } from 'node:child_process';
 const base='https://viethumanizer.io.vn';
 const path='/#editorial';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const os=process.argv[2]; console.log('Start',os); let navigate, evaluate, tapEntry, close = async()=>{};
+const os=process.argv[2]; console.log('Start',os); let navigate, reload, evaluate, tapEntry, close = async()=>{};
 async function iosDriver(){
  const uri='http://127.0.0.1:4444';let session='';
  async function request(method,route,data){const r=await fetch(uri+session+route,{method,headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.value?.message||'HTTP '+r.status);return j.value;}
  const info=await request('POST','/session',{capabilities:{alwaysMatch:{browserName:'Safari',platformName:'iOS','safari:useSimulator':true,'safari:deviceUDID':process.env.IOS_UDID,pageLoadStrategy:'eager'}}});
  session='/session/'+info.sessionId;console.log('Capabilities',JSON.stringify(info.capabilities));
- close=()=>request('DELETE','');navigate=url=>request('POST','/url',{url});
+ reload=()=>request('POST','/refresh',{});close=()=>request('DELETE','');navigate=url=>request('POST','/url',{url});
  evaluate=script=>request('POST','/execute/sync',{script,args:[]});
  tapEntry=async()=>{const el=await request('POST','/element',{using:'css selector',value:'[aria-label="Chọn chức năng"] [role=tab]:last-child'});await request('POST','/element/'+Object.values(el)[0]+'/click',{});};
 }
@@ -40,11 +40,11 @@ async function androidDriver(){
  assert.ok(connected,'Chrome Android debugging socket unavailable');
  const browser=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:20000});
  const ctx=browser.contexts()[0];const p=ctx.pages()[0]||await ctx.newPage();
- close=()=>browser.close();navigate=url=>p.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+ reload=()=>p.reload({waitUntil:'domcontentloaded'});close=()=>browser.close();navigate=url=>p.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
  evaluate=script=>p.evaluate('(()=>{'+script+'})()');
  tapEntry=()=>p.getByRole('tab',{name:'Biên tập chuyên sâu'}).click();
 }
-async function wait(check,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){if(await evaluate(check))return;await sleep(100);}throw Error('Timed out: '+check+' / '+await evaluate('return document.body.innerText.slice(0,500)'));}
+async function wait(check,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){try{if(await evaluate(check))return;}catch(e){if(!/context was destroyed|browsing context|navigation/i.test(e.message))throw e;}await sleep(100);}throw Error('Timed out: '+check+' / '+await evaluate('return document.body.innerText.slice(0,500)'));}
 async function click(name){const body='const el=[...document.querySelectorAll("button")].find(x=>x.offsetWidth && x.textContent.trim()==='+JSON.stringify(name)+');';await wait(body+'return !!el');await evaluate(body+'el.click();');}
 async function fill(sel,text){await evaluate('const el=document.querySelector('+JSON.stringify(sel)+');el.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,'+JSON.stringify(text)+');el.dispatchEvent(new Event("input",{bubbles:true}));');}
 try{
@@ -56,7 +56,7 @@ try{
  const direct=Date.now()-start;console.log('Draft ready',direct);
  const ua=await evaluate('return navigator.userAgent');console.log('::notice title=Browser identity::'+ua);assert.match(ua,os==='ios'?/iPhone.*Safari/:/Android.*Chrome/);
  await fill('textarea.ed-paper',text);await wait('return document.body.innerText.includes("Đã lưu trên trình duyệt này")');
- await evaluate('setTimeout(()=>location.reload(),25);return true');await sleep(400);await wait(ready);await wait('return document.querySelector("textarea.ed-paper")?.value==='+JSON.stringify(text));
+ await reload();await wait(ready);await wait('return document.querySelector("textarea.ed-paper")?.value==='+JSON.stringify(text));
  await click('SEO Auditor');await wait('return document.body.innerText.includes("Hệ thống đề mục")');
  for(const name of ['Kế hoạch','Ảnh SEO','Duyệt bài','Bản thảo']){await click(name);assert.ok(await evaluate('return document.documentElement.scrollWidth <= innerWidth + 1'),name+' overflow');}
  await navigate(base+'/');await wait(entry);const tapped=Date.now();await tapEntry();await wait(ready);const viaTab=Date.now()-tapped;
@@ -66,10 +66,18 @@ try{
  await click('Nhập 2 bài');await click('Trùng từ khóa (1)');await wait('return document.body.innerText.includes("Ưu tiên kiểm tra gộp bài")');
  await click('Duyệt bài');await wait('return [...document.querySelectorAll("button")].some(b=>b.offsetWidth&&b.textContent.includes("Đăng nhập"))');
  await click('Ảnh SEO');
- await wait(`return !!document.querySelector('[aria-label="Chọn ảnh bài viết"]')`);
+ await wait(`return !!document.querySelector('[aria-label="Chọn ảnh bài viết"]:enabled') && !document.querySelector(".im-studio fieldset:disabled")`);
  await evaluate(`const canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;const g=canvas.getContext("2d");g.fillStyle="#087966";g.fillRect(0,0,160,90);canvas.toBlob(blob=>{const dt=new DataTransfer();dt.items.add(new File([blob],"mau-kien.png",{type:"image/png"}));const input=document.querySelector('[aria-label="Chọn ảnh bài viết"]');input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));});return true`);
- const photoResult=await (async()=>{await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)||!!document.querySelector(".im-alert,[role=alert]")',18000);return evaluate('return {download:[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled),alert:document.querySelector(".im-alert,[role=alert]")?.textContent}');})();
+ const photoResult=await (async()=>{await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)||!!document.querySelector(".im-alert:not([role=alert])")||document.querySelector(".im-canvas")?.innerText.includes("Không thể")',18000);return evaluate('return {download:[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled),alert:document.querySelector(".im-alert,[role=alert],.im-canvas [role=status]")?.textContent}');})();
  console.log('::notice title=Image SEO::'+JSON.stringify(photoResult));assert.ok(photoResult.download,'Image SEO: '+photoResult.alert);
+ await click('Kế hoạch');await click('Ảnh SEO');await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)');
+ await reload();await wait(ready);await click('Ảnh SEO');
+ await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)');
+ console.log('::notice title=Mobile drafts and photos::Persisted draft, image and WebP preview after full reload');
+ await click('Viết lại tự nhiên');await wait(`return !!document.querySelector('textarea[aria-label="Nội dung gốc cần tối ưu"]')`);
+ await fill('textarea[aria-label="Nội dung gốc cần tối ưu"]',text);await click('Kiểm tra nhanh');await wait('return !!document.querySelector(".diag-section")');
+ await click('Kiểm tra Đạo văn');await click('So sánh với bài mẫu / đối thủ');await fill('[aria-label="Văn bản cần kiểm tra đạo văn"]',text);await fill('[aria-label="Nội dung bài nguồn đối chiếu số 1"]',text);await click('So sánh Nguồn ngay');await wait('return !!document.querySelector(".cg-sent-exact")');
+ console.log('::notice title=Mobile writing and SEO::Quick audit, exact match and source comparison passed');
  const metrics=await evaluate('return {width:innerWidth,asset:performance.getEntriesByType("resource").map(e=>e.name).find(s=>s.includes("/assets/main-"))?.split("/").pop()}');
  const message=JSON.stringify({os,ua,direct,viaTab,...metrics,passed:'deep link, Vietnamese edit, IndexedDB reload, SEO audit, four panels, reopen, TSV, keyword comparison, review entry, PNG to WebP'});
  console.log('::notice title=Native mobile QA::'+message);
