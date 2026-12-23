@@ -28,7 +28,7 @@ jobs:
           /usr/bin/safaridriver -p 4444 </dev/null > "$RUNNER_TEMP/safari.log" 2>&1 &
           for i in {1..25}; do curl -sf http://localhost:4444/status && break; sleep 1; done
       - name: Test Mobile Safari
-        run: node tests/mobile-round.mjs ios
+        run: node tests/safari-touch.mjs ios
   android:
     if: false
     runs-on: ubuntu-latest
