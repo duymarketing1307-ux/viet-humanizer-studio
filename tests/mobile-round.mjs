@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 const base='https://viethumanizer.io.vn';
 const path='/#editorial';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const os=process.argv[2]; let navigate, evaluate, tapEntry, close = async()=>{};
+const os=process.argv[2]; console.log('Start',os); let navigate, evaluate, tapEntry, close = async()=>{};
 async function iosDriver(){
  const uri='http://127.0.0.1:4444';let session='';
  async function request(method,route,data){const r=await fetch(uri+session+route,{method,headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.value?.message||'HTTP '+r.status);return j.value;}
@@ -14,12 +14,35 @@ async function iosDriver(){
  tapEntry=async()=>{const el=await request('POST','/element',{using:'css selector',value:'[aria-label="Chọn chức năng"] [role=tab]:last-child'});await request('POST','/element/'+Object.values(el)[0]+'/click',{});};
 }
 async function androidDriver(){
- const {_android}=await import('@playwright/test');
- const [dev]=await _android.devices();assert.ok(dev);
- const ctx=await dev.launchBrowser({pkg:'com.android.chrome',args:['--no-first-run','--disable-fre']});
- const p=ctx.pages()[0]||await ctx.newPage();close=async()=>{await ctx.close();await dev.close();};
- navigate=url=>p.goto(url,{waitUntil:'domcontentloaded'});evaluate=script=>p.evaluate('(()=>{'+script+'})()');
- tapEntry=()=>p.getByRole('tab',{name:'Biên tập chuyên sâu'}).tap();
+ const {chromium}=await import('@playwright/test');
+ const adb=(...args)=>execFileSync('adb',args,{encoding:'utf8',timeout:12000}).trim();
+ console.log('Android',adb('shell','getprop','ro.build.version.release'),adb('shell','pm','path','com.android.chrome'));
+ adb('shell','am','set-debug-app','--persistent','com.android.chrome');
+ adb('shell','echo "chrome --disable-fre --no-first-run --no-default-browser-check --remote-debugging-port=0" > /data/local/tmp/chrome-command-line');
+ adb('shell','am','force-stop','com.android.chrome');
+ adb('shell','am','start','-a','android.intent.action.VIEW','-d',base,'com.android.chrome');
+ adb('forward','tcp:9222','localabstract:chrome_devtools_remote');
+ let connected=false;
+ for(let n=0;n<22;n++){
+   try {const j=await(await fetch('http://127.0.0.1:9222/json/version',{signal:AbortSignal.timeout(900)})).json(); if(j.webSocketDebuggerUrl){connected=true;console.log('Chrome',j.Browser);break;}} catch {}
+   if(n%3===0){
+     try {
+       adb('shell','uiautomator','dump','/sdcard/window.xml');const xml=adb('shell','cat','/sdcard/window.xml');
+       const nodes=xml.match(/<node [^>]+>/g)||[];
+       const btn=nodes.find(v=>/terms_accept|negative_button|signin_fre_dismiss|button_secondary|Use without an account|Accept &amp; continue|No thanks|Continue without an account/.test(v));
+       const m=btn?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+       if(m)adb('shell','input','tap',String(Math.floor((+m[1]+ +m[3])/2)),String(Math.floor((+m[2]+ +m[4])/2)));
+       else console.log('Chrome activity',adb('shell','dumpsys activity activities | grep mResumedActivity | head -1').slice(0,140));
+     }catch{}
+   }
+   await sleep(800);
+ }
+ assert.ok(connected,'Chrome Android debugging socket unavailable');
+ const browser=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:20000});
+ const ctx=browser.contexts()[0];const p=ctx.pages()[0]||await ctx.newPage();
+ close=()=>browser.close();navigate=url=>p.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+ evaluate=script=>p.evaluate('(()=>{'+script+'})()');
+ tapEntry=()=>p.getByRole('tab',{name:'Biên tập chuyên sâu'}).click();
 }
 async function wait(check,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){if(await evaluate(check))return;await sleep(100);}throw Error('Timed out: '+check+' / '+await evaluate('return document.body.innerText.slice(0,500)'));}
 async function click(name){const body='const el=[...document.querySelectorAll("button")].find(x=>x.offsetWidth && x.textContent.trim()==='+JSON.stringify(name)+');';await wait(body+'return !!el');await evaluate(body+'el.click();');}
@@ -29,17 +52,26 @@ try{
  const entry='return !!document.querySelector(\'[aria-label="Chọn chức năng"] [role=tab]:last-child\')';
  const ready='return !!document.querySelector("textarea.ed-paper")';
  const text='Dây đai dùng để đóng kiện hàng. Biên tập viên kiểm tra nguồn và lưu bản tiếng Việt trước khi gửi duyệt.';
- const start=Date.now();await navigate(base+path);await wait(ready);
- const direct=Date.now()-start;
- const ua=await evaluate('return navigator.userAgent');assert.match(ua,os==='ios'?/iPhone.*Safari/:/Android.*Chrome/);
+ console.log('Session ready');const start=Date.now();await navigate(base+path);await wait(ready);
+ const direct=Date.now()-start;console.log('Draft ready',direct);
+ const ua=await evaluate('return navigator.userAgent');console.log('::notice title=Browser identity::'+ua);assert.match(ua,os==='ios'?/iPhone.*Safari/:/Android.*Chrome/);
  await fill('textarea.ed-paper',text);await wait('return document.body.innerText.includes("Đã lưu trên trình duyệt này")');
- await navigate(base+path);await evaluate('location.reload()');await sleep(400);await wait(ready);await wait('return document.querySelector("textarea.ed-paper")?.value==='+JSON.stringify(text));
+ await evaluate('setTimeout(()=>location.reload(),25);return true');await sleep(400);await wait(ready);await wait('return document.querySelector("textarea.ed-paper")?.value==='+JSON.stringify(text));
  await click('SEO Auditor');await wait('return document.body.innerText.includes("Hệ thống đề mục")');
  for(const name of ['Kế hoạch','Ảnh SEO','Duyệt bài','Bản thảo']){await click(name);assert.ok(await evaluate('return document.documentElement.scrollWidth <= innerWidth + 1'),name+' overflow');}
  await navigate(base+'/');await wait(entry);const tapped=Date.now();await tapEntry();await wait(ready);const viaTab=Date.now()-tapped;
  assert.equal(await evaluate('return document.querySelector("textarea.ed-paper").value'),text);
+ await click('Kế hoạch');await click('Nhập bảng');
+ await fill('[aria-label="Dán kế hoạch"]','Từ khóa chính\tTiêu đề\nBáo giá balô\tGiá balô\nGiá balô\tBảng giá balô');
+ await click('Nhập 2 bài');await click('Trùng từ khóa (1)');await wait('return document.body.innerText.includes("Ưu tiên kiểm tra gộp bài")');
+ await click('Duyệt bài');await wait('return [...document.querySelectorAll("button")].some(b=>b.offsetWidth&&b.textContent.includes("Đăng nhập"))');
+ await click('Ảnh SEO');
+ await wait(`return !!document.querySelector('[aria-label="Chọn ảnh bài viết"]')`);
+ await evaluate(`const canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;const g=canvas.getContext("2d");g.fillStyle="#087966";g.fillRect(0,0,160,90);canvas.toBlob(blob=>{const dt=new DataTransfer();dt.items.add(new File([blob],"mau-kien.png",{type:"image/png"}));const input=document.querySelector('[aria-label="Chọn ảnh bài viết"]');input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));});return true`);
+ const photoResult=await (async()=>{await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)||!!document.querySelector(".im-alert,[role=alert]")',18000);return evaluate('return {download:[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled),alert:document.querySelector(".im-alert,[role=alert]")?.textContent}');})();
+ console.log('::notice title=Image SEO::'+JSON.stringify(photoResult));assert.ok(photoResult.download,'Image SEO: '+photoResult.alert);
  const metrics=await evaluate('return {width:innerWidth,asset:performance.getEntriesByType("resource").map(e=>e.name).find(s=>s.includes("/assets/main-"))?.split("/").pop()}');
- const message=JSON.stringify({os,ua,direct,viaTab,...metrics,passed:'deep link, Vietnamese edit, IndexedDB reload, SEO audit, four panels, reopen'});
+ const message=JSON.stringify({os,ua,direct,viaTab,...metrics,passed:'deep link, Vietnamese edit, IndexedDB reload, SEO audit, four panels, reopen, TSV, keyword comparison, review entry, PNG to WebP'});
  console.log('::notice title=Native mobile QA::'+message);
 } catch(e){console.error('::error title=Native mobile QA::'+String(e.message).slice(0,1200).replaceAll('\n',' '));process.exitCode=1;}
 finally{await close();}
