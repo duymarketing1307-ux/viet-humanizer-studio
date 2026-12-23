@@ -22,12 +22,28 @@ function surface(width: number, height: number) {
 }
 
 async function encode(canvas: HTMLCanvasElement, type: string, quality?: number) {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
-  canvas.width = canvas.height = 0;
-  if (!blob || blob.type !== type) {
-    throw new Error('Không thể xuất ảnh. Hãy thử Chrome hoặc Edge hỗ trợ mã hóa WebP.');
+  try {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+    if (blob?.type === type) return blob;
+    if (type !== 'image/webp') throw new Error('Không thể tạo ảnh xem trước.');
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    const worker = new Worker(new URL('./webp.worker.ts', import.meta.url), { type: 'module' });
+    try {
+      return await new Promise<Blob>((resolve, reject) => {
+        const failed = () => reject(new Error('Không thể nén WebP. Hãy kiểm tra kết nối và thử lại.'));
+        worker.onerror = failed;
+        worker.onmessageerror = failed;
+        worker.onmessage = ({ data }) => data instanceof ArrayBuffer
+          ? resolve(new Blob([data], { type }))
+          : failed();
+        worker.postMessage({ pixels, quality: (quality ?? 0.82) * 100 }, [pixels.data.buffer]);
+      });
+    } finally {
+      worker.terminate();
+    }
+  } finally {
+    canvas.width = canvas.height = 0;
   }
-  return blob;
 }
 
 async function decode(blob: Blob) {

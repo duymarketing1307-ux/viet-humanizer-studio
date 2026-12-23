@@ -8,6 +8,14 @@ for (const [engine, profile] of [[webkit, 'iPhone 13'], [chromium, 'Pixel 7']]) 
   const browser = await engine.launch(engine === chromium ? { channel: 'chrome' } : {});
   try {
     const p = await browser.newPage(devices[profile]);
+    if (process.env.TEST_WEBP_FALLBACK === '1') {
+      await p.addInitScript(() => {
+        const toBlob = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+          return toBlob.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality);
+        };
+      });
+    }
     const studio = p.getByRole('region', {name:'Content Studio'});
     const button = name => studio.getByRole('button', {name, exact:true});
     await p.goto(url, {waitUntil:'domcontentloaded'});
@@ -26,7 +34,7 @@ for (const [engine, profile] of [[webkit, 'iPhone 13'], [chromium, 'Pixel 7']]) 
       return c.toDataURL().split(',')[1];
     });
     await studio.getByLabel('Chọn ảnh bài viết').setInputFiles({name:'Ảnh kiện.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
-    await expect(button('Tải WebP')).toBeEnabled();
+    await expect(button('Tải WebP')).toBeEnabled({ timeout: 20000 });
     const alt='Kiện hàng thử có dây đai xanh.';
     await studio.getByLabel('Văn bản thay thế (alt)').fill(alt);
     await expect(studio.getByText('Đã lưu trên trình duyệt này',{exact:true})).toBeVisible();
@@ -37,7 +45,7 @@ for (const [engine, profile] of [[webkit, 'iPhone 13'], [chromium, 'Pixel 7']]) 
     await p.reload({waitUntil:'domcontentloaded'});
     await expect(studio.getByRole('textbox',{name:'Nội dung bài viết',exact:true})).toHaveValue(text);
     await button('Ảnh SEO').tap();
-    await expect(button('Tải WebP')).toBeEnabled();
+    await expect(button('Tải WebP')).toBeEnabled({ timeout: 20000 });
     await expect(studio.getByLabel('Văn bản thay thế (alt)')).toHaveValue(alt);
     const download=p.waitForEvent('download');
     await studio.getByRole('button',{name:/Tải ZIP/}).tap();
@@ -45,7 +53,20 @@ for (const [engine, profile] of [[webkit, 'iPhone 13'], [chromium, 'Pixel 7']]) 
     const archive=unzipSync(readFileSync(await file.path()));
     const [image]=JSON.parse(strFromU8(archive['metadata.json'])).images;
     assert.equal(image.alt,alt);
-    assert.equal(strFromU8(archive[image.filename].subarray(8,12)),'WEBP');
+    const bytes=archive[image.filename];
+    assert.equal(strFromU8(bytes.subarray(0,4)),'RIFF');
+    assert.equal(strFromU8(bytes.subarray(8,12)),'WEBP');
+    const decoded=await p.evaluate(async bytes=>{
+      const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:'image/webp'}));
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(bitmap,0,0);
+      const sample=Array.from(ctx.getImageData(10,10,1,1).data);
+      const size=[bitmap.width,bitmap.height];
+      bitmap.close();
+      return {size,sample};
+    },Array.from(bytes));
+    assert.deepEqual(decoded.size,[160,90]);
+    [20,120,101,255].forEach((value,i)=>assert.ok(Math.abs(decoded.sample[i]-value)<=8));
     console.log('PASS '+engine.name()+' mobile profile: text, long title, persisted image and alt, ZIP with WebP.');
   } finally { await browser.close(); }
 }

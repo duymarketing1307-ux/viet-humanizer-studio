@@ -7,6 +7,23 @@ const moduleUrl = /\/assets\/Workspace-[^/]+\.js(?:\?.*)?$/;
 const guest = { authenticated: false, saasAuthEnabled: true, user: null };
 
 try {
+  const fonts = await browser.newPage();
+  let releaseFonts;
+  const heldFonts = new Promise(resolve => { releaseFonts = resolve; });
+  let requestedFonts = false;
+  await fonts.route('https://fonts.googleapis.com/**', async route => {
+    requestedFonts = true;
+    await heldFonts;
+    await route.fulfill({ contentType: 'text/css', body: '' }).catch(() => {});
+  });
+  try {
+    await fonts.goto(url, { waitUntil: 'commit' });
+    await expect.poll(() => requestedFonts).toBe(true);
+    await expect(fonts.locator('.ed-paper')).toBeEditable({ timeout: 12000 });
+  } finally {
+    releaseFonts();
+    await fonts.close();
+  }
   const page = await browser.newPage();
   let releaseSession;
   const pending = new Promise(resolve => { releaseSession = resolve; });
