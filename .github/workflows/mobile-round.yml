@@ -20,6 +20,8 @@ jobs:
           echo "::notice title=Simulator::Boot requested on $device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl spawn "$device" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool YES
+          xcrun simctl spawn "$device" defaults write com.apple.webinspectord RemoteInspectorEnabled -bool YES
+          xcrun simctl launch "$device" com.apple.mobilesafari
       - name: Enable native safaridriver
         run: |
           sudo -n safaridriver --enable

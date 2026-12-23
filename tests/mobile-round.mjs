@@ -7,11 +7,11 @@ const os=process.argv[2]; console.log('Start',os); let navigate, reload, evaluat
 async function iosDriver(){
  const uri='http://127.0.0.1:4444';let session='';
  async function request(method,route,data){const r=await fetch(uri+session+route,{method,headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.value?.message||'HTTP '+r.status);return j.value;}
- const info=await request('POST','/session',{capabilities:{alwaysMatch:{browserName:'Safari',platformName:'iOS','safari:useSimulator':true,'safari:deviceUDID':process.env.IOS_UDID,pageLoadStrategy:'eager'}}});
+ let info;for(let n=0;n<3;n++){try{info=await request('POST','/session',{capabilities:{alwaysMatch:{browserName:'Safari',platformName:'iOS','safari:useSimulator':true,'safari:deviceUDID':process.env.IOS_UDID,pageLoadStrategy:'eager'}}});break;}catch(e){if(n===2)throw e;console.log('Retrying Safari connection',e.message);execFileSync('xcrun',['simctl','launch',process.env.IOS_UDID,'com.apple.mobilesafari']);await sleep(2500);}}
  session='/session/'+info.sessionId;console.log('Capabilities',JSON.stringify(info.capabilities));
  reload=()=>request('POST','/refresh',{});close=()=>request('DELETE','');navigate=url=>request('POST','/url',{url});
  evaluate=script=>request('POST','/execute/sync',{script,args:[]});
- tapEntry=async()=>{const el=await request('POST','/element',{using:'css selector',value:'[aria-label="Chọn chức năng"] [role=tab]:last-child'});await request('POST','/element/'+Object.values(el)[0]+'/click',{});};
+ tapEntry=async()=>{const el=await request('POST','/element',{using:'css selector',value:'[aria-label="Chọn chức năng"] [role=tab]:last-child'});await evaluate('const el=document.querySelector(\'[aria-label="Chọn chức năng"] [role=tab]:last-child\');el.scrollIntoView({block:"center",behavior:"instant"});return true'.replaceAll('INVALID',''));await sleep(500);await request('POST','/element/'+Object.values(el)[0]+'/click',{});};
 }
 async function androidDriver(){
  const {chromium}=await import('@playwright/test');
@@ -49,8 +49,8 @@ async function click(name){const body='const el=[...document.querySelectorAll("b
 async function fill(sel,text){await evaluate('const el=document.querySelector('+JSON.stringify(sel)+');el.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,'+JSON.stringify(text)+');el.dispatchEvent(new Event("input",{bubbles:true}));');}
 try{
  let version;
- for(let i=0;i<60;i++){try{version=(await(await fetch(base+'/api/status?qa='+Date.now())).json()).version;}catch{}if(version==='7.1.5')break;await sleep(10000);}
- assert.equal(version,'7.1.5','Target release on the production domain');
+ for(let i=0;i<60;i++){try{version=(await(await fetch(base+'/api/status?qa='+Date.now())).json()).version;}catch{}if(version==='7.1.6')break;await sleep(10000);}
+ assert.equal(version,'7.1.6','Target release on the production domain');
  await (os==='ios'?iosDriver():androidDriver());
  const entry='return !!document.querySelector(\'[aria-label="Chọn chức năng"] [role=tab]:last-child\')';
  const ready='return !!document.querySelector("textarea.ed-paper")';
@@ -63,9 +63,7 @@ try{
  await click('SEO Auditor');await wait('return document.body.innerText.includes("Hệ thống đề mục")');
  const overflowing=[];console.log('::notice title=Build::'+await evaluate('return [...document.scripts].map(s=>s.src).filter(Boolean).join(",")'));
  const codec=await evaluate('const c=document.createElement("canvas");return c.toDataURL("image/webp").split(",")[0]');console.log('::notice title=Canvas WebP::'+codec);
- for(const name of ['Kế hoạch','Ảnh SEO','Duyệt bài','Bản thảo']){await click(name);const layout=await evaluate('const w=document.documentElement.clientWidth;return {w,sw:document.documentElement.scrollWidth,el:[...document.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>w+1).slice(0,12).map(e=>[e.tagName,e.className.baseVal??e.className,Math.round(e.getBoundingClientRect().right)])}');if(layout.sw>layout.w+1){overflowing.push(name);console.log('::warning title=Layout::'+name+' '+JSON.stringify(layout))};}
- await navigate(base+'/');await wait(entry);const tapped=Date.now();await tapEntry();await wait(ready);const viaTab=Date.now()-tapped;
- assert.equal(await evaluate('return document.querySelector("textarea.ed-paper").value'),text);
+ for(const name of ['Kế hoạch','Ảnh SEO','Duyệt bài','Bản thảo']){await click(name);const layout=await evaluate('const w=document.documentElement.clientWidth;return {w,sw:document.documentElement.scrollWidth,el:[...document.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>w+1).slice(0,12).map(e=>[e.tagName,e.className.baseVal??e.className,Math.round(e.getBoundingClientRect().right)])}');if(layout.sw>layout.w+1){console.log('::notice title=Width probes::'+JSON.stringify(await evaluate(`const out={};for(const selector of ['.ed-articlebar select','.ed-articlebar','.ed-workspace','.hero','.niotech-orb','body > #root']){const el=document.querySelector(selector);if(el){const prev=el.style.display;el.style.display='none';out[selector]=document.documentElement.scrollWidth;el.style.display=prev;}}return out`)));overflowing.push(name);console.log('::warning title=Layout::'+name+' '+JSON.stringify(layout))};}
  await click('Kế hoạch');await click('Nhập bảng');
  await fill('[aria-label="Dán kế hoạch"]','Từ khóa chính\tTiêu đề\nBáo giá balô\tGiá balô\nGiá balô\tBảng giá balô');
  await click('Nhập 2 bài');await click('Trùng từ khóa (1)');await wait('return document.body.innerText.includes("Ưu tiên kiểm tra gộp bài")');
@@ -85,6 +83,8 @@ try{
  await fill('textarea[aria-label="Nội dung gốc cần tối ưu"]',text);await click('Kiểm tra nhanh');await wait('return !!document.querySelector(".diag-section")');
  await click('Kiểm tra Đạo văn');await click('So sánh với bài mẫu / đối thủ');await fill('[aria-label="Văn bản cần kiểm tra đạo văn"]',text);await fill('[aria-label="Nội dung bài nguồn đối chiếu số 1"]',text);await click('So sánh Nguồn ngay');await wait('return !!document.querySelector(".cg-sent-exact")');
  console.log('::notice title=Mobile writing and SEO::Quick audit, exact match and source comparison passed');
+ await navigate(base+'/');await wait(entry);const tapped=Date.now();await tapEntry();console.log('::notice title=Tap result::'+JSON.stringify(await evaluate('return {hash:location.hash,active:document.querySelector("[role=tab][aria-selected=true]")?.textContent}')));await wait(ready);const viaTab=Date.now()-tapped;
+ assert.equal(await evaluate('return document.querySelector("textarea.ed-paper").value'),text);
  const metrics=await evaluate('return {width:innerWidth,asset:performance.getEntriesByType("resource").map(e=>e.name).find(s=>s.includes("/assets/main-"))?.split("/").pop()}');
  const message=JSON.stringify({os,ua,direct,viaTab,...metrics,passed:'deep link, Vietnamese edit, IndexedDB reload, SEO audit, four panels, reopen, TSV, keyword comparison, review entry, PNG to WebP'});
  console.log('::notice title=Native mobile QA::'+message);assert.deepEqual(overflowing,[]);
