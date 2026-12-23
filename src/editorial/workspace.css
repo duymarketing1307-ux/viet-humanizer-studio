@@ -324,6 +324,14 @@
   }
   .ed-articlebar select {
     width: min(210px, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ed-articlebar > label {
+    /* Keep the native iOS selected-value text inside the control's layout box. */
+    overflow: hidden;
+    padding: 4px;
+    margin: -4px 0;
   }
   .ed-field input,
   .ed-field textarea {
