@@ -11,7 +11,26 @@ async function iosDriver(){
  session='/session/'+info.sessionId;console.log('Capabilities',JSON.stringify(info.capabilities));
  reload=()=>request('POST','/refresh',{});close=()=>request('DELETE','');navigate=url=>request('POST','/url',{url});
  evaluate=script=>request('POST','/execute/sync',{script,args:[]});
- tapEntry=async()=>{const el=await request('POST','/element',{using:'css selector',value:'[aria-label="Chọn chức năng"] [role=tab]:last-child'});await evaluate('const el=document.querySelector(\'[aria-label="Chọn chức năng"] [role=tab]:last-child\');el.scrollIntoView({block:"center",behavior:"instant"});return true'.replaceAll('INVALID',''));await sleep(500);await request('POST','/element/'+Object.values(el)[0]+'/click',{});};
+ tapEntry=async()=>{
+   const selector='[aria-label="Chọn chức năng"] [role=tab]:last-child';
+   const el=await request('POST','/element',{using:'css selector',value:selector});
+   await evaluate(`const el=document.querySelector('${selector}');el.scrollIntoView({block:"center",behavior:"instant"});window.__qaPointer=null;document.addEventListener('pointerdown',e=>{window.__qaPointer={x:e.clientX,y:e.clientY,onTab:el.contains(e.target),trusted:e.isTrusted};},true);return true`);
+   await sleep(900);
+   const center=await evaluate(`const el=document.querySelector('${selector}');const r=el.getBoundingClientRect();const x=Math.round(r.left+r.width/2),y=Math.round(r.top+r.height/2);return {x,y,hit:el.contains(document.elementFromPoint(x,y))}`);
+   assert.ok(center.hit,'Another page element covers the editorial tab');
+   await request('POST','/element/'+Object.values(el)[0]+'/click',{});
+   for(let i=0;i<8;i++){if(await evaluate('return location.hash==="#editorial"'))return;if(await evaluate('return !!window.__qaPointer'))break;await sleep(300);}
+   const pointer=await evaluate('return window.__qaPointer');
+   if(!pointer || pointer.onTab) return;
+   assert.ok(pointer.trusted,'Expected a trusted Safari touch');
+   // safaridriver can include browser chrome in the touch origin on Simulator.
+   // Correct only a measured coordinate error. A tap landing on the tab must work as-is.
+   const x=Math.round(2*center.x-pointer.x),y=Math.round(2*center.y-pointer.y);
+   console.log('::notice title=Safari touch coordinates::'+JSON.stringify({center,pointer,next:[x,y]}));
+   await request('POST','/actions',{actions:[{type:'pointer',id:'realFinger',parameters:{pointerType:'touch'},actions:[{type:'pointerMove',duration:0,origin:'viewport',x,y},{type:'pointerDown',button:0},{type:'pause',duration:120},{type:'pointerUp',button:0}]}]});
+   for(let i=0;i<16;i++){if(await evaluate('return window.__qaPointer?.onTab && window.__qaPointer?.trusted && location.hash==="#editorial"'))return;await sleep(200);}
+   throw Error('Measured Safari tap did not activate the target: '+JSON.stringify(await evaluate('return {pointer:window.__qaPointer,hash:location.hash}')));
+ };
 }
 async function androidDriver(){
  const {chromium}=await import('@playwright/test');
