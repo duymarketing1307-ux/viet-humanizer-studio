@@ -8,3 +8,5 @@ Bản đầu vào 7.1.2, ứng dụng `7668b17`, ngày 22/12/2026. Chrome và We
 | BUG-042 · P1 | Ngắt đúng một yêu cầu GET tệp Workspace khi mở tab lần đầu. Trình duyệt ghi lỗi tải module, phần tử gốc của React mất toàn bộ nội dung và các tab khác cũng không dùng được |
 
 Đây là hai điều kiện tái hiện độc lập. Dữ liệu của vòng 012 chưa đủ để quy nguyên nhân cho lần chờ 15 giây đó. Bản thử trước khi sửa không ghi nhận treo ở 10 lần mở tự nhiên. Chuyển Planner để giữ nguyên phân tách dữ liệu khách/tài khoản và kiểm tra đường phục hồi.
+
+**Bổ sung ngày 23/12 trên bản 7.1.3.** BUG-043 (P2) xuất hiện khi dùng một đoạn mở bài 99 ký tự làm tên hiển thị ở màn hình 390 px. WebKit đo chiều rộng tài liệu 479 px, do ô chọn bài trong thanh Bài đang mở. BUG-044 (P2) tái hiện trên WebKit với một PNG 160 × 90. Khi ghi ảnh, IndexedDB trả UnknownError lúc chuẩn bị giá trị Blob và hủy giao dịch. Vẫn xuất WebP trong phiên được, nhưng tải lại làm mất ảnh. Đây là giới hạn của kho lưu trữ trong cấu hình đã thử; chưa thể quy cho mọi iPhone.

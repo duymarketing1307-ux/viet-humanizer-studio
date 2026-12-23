@@ -194,6 +194,11 @@
   color: var(--ed-muted);
   font-size: 13px;
 }
+.ed-articlebar > label,
+.ed-top > .ed-row {
+  min-width: 0;
+  max-width: 100%;
+}
 .ed-aside {
   overflow-wrap: anywhere;
 }
@@ -318,7 +323,7 @@
     gap: 10px;
   }
   .ed-articlebar select {
-    max-width: 210px;
+    width: min(210px, 100%);
   }
   .ed-field input,
   .ed-field textarea {
