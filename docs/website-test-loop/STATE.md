@@ -1,5 +1,11 @@
 # Trạng Thái Vòng Kiểm Thử — website-test-loop
 
+## Vòng 013 · 23/12/2026
+
+Đã phát hành 7.1.6 và xác minh BUG-041 đến BUG-046. Kiểm tra thời gian mở Studio, phục hồi khi tải lỗi, bản nháp và ảnh tiếng Việt trên Chrome/Android và Safari/iOS Simulator. [Nghiệm thu theo trình duyệt và giới hạn](round-013-retest.md) · [Số đo trước và sau](round-013-timings.csv).
+
+Còn mở ca chạm nút Studio từ trang chủ trên Safari. Lệnh tự động chạm lệch nút và phép thử XCTest độc lập hết thời gian. Mở trực tiếp qua `/#editorial` đạt.
+
 ## Vòng 012 · 22/12/2026 · Hoàn tất
 
 Bản 7.1.2, commit `7668b17`, viethumanizer.io.vn và D1 local. Tester xác minh bảy lỗi BUG-034 đến BUG-040. Bước cuối là kiểm tra lại trên website sau phát hành. [Phạm vi, giới hạn và kết quả](round-012-retest.md).

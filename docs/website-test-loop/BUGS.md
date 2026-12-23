@@ -85,3 +85,16 @@
 | BUG-040 | P3 | Phản hồi lỗi HTML hiện nguyên lỗi đọc JSON |
 
 Cả bảy ID đi qua OPEN → PLANNED → READY_FOR_RETEST → VERIFIED trên bản 7.1.2. [Bước tái hiện](round-012-tester.md) · [Kiểm tra lại](round-012-retest.md).
+
+## Vòng 013 · Content Studio và mobile · 22–23/12/2026
+
+| ID | Mức | Lỗi | Bản sửa | Trạng thái |
+|---|---|---|---|---|
+| BUG-041 | P2 | Chờ phiên rồi mới tải trình soạn; thiếu phản hồi khi mở | 7.1.3 | VERIFIED |
+| BUG-042 | P1 | Lỗi tải module Studio làm trắng toàn bộ ứng dụng | 7.1.3 | VERIFIED |
+| BUG-043 | P2 | Tên bài trong danh sách gây tràn ngang trên di động | 7.1.4, 7.1.6 | VERIFIED |
+| BUG-044 | P2 | WebKit mất ảnh sau tải lại khi IndexedDB từ chối Blob | 7.1.4 | VERIFIED |
+| BUG-045 | P2 | Mạng chậm ở máy chủ phông chữ có thể giữ Chrome ở trang tĩnh | 7.1.5 | VERIFIED |
+| BUG-046 | P2 | Safari trả PNG cho yêu cầu WebP, khiến không thể xuất ảnh | 7.1.5 | VERIFIED |
+
+[Điều kiện kiểm thử và bằng chứng theo môi trường](round-013-retest.md).

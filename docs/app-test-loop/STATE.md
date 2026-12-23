@@ -1,5 +1,9 @@
 # Trạng Thái Vòng Kiểm Thử — app-test-loop
 
+## Vòng 010 · 23/12/2026
+
+Ứng dụng web 7.1.6. Vòng app phối hợp với vòng website 013, dùng chung sáu mã lỗi. [Báo cáo Content và SEO trên di động](round-010-retest.md).
+
 ## Vòng 009 · 22/12/2026 · Hoàn tất
 
 Kiểm thử ứng dụng web theo vai trò Content và SEO, phối hợp với vòng website 012. Bản 7.1.2 `7668b17`. Dùng chung ID của sổ lỗi website cho bảy vấn đề trong cùng sản phẩm. [Báo cáo nghiệm thu](round-009-retest.md). Các vòng trước dành cho plugin và tiện ích có lịch sử riêng bên dưới.

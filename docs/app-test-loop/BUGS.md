@@ -49,3 +49,7 @@
 ## Vòng 009 · Ứng dụng web · 22/12/2026
 
 Bảy lỗi của vòng kết hợp dùng ID website BUG-034 đến BUG-040. Tất cả đã VERIFIED. Xem [sổ lỗi dùng chung](../website-test-loop/BUGS.md) và [kết quả từng lỗi](../website-test-loop/round-012-retest.md).
+
+## Vòng 010 · Ứng dụng web · 22–23/12/2026
+
+Dùng chung ID BUG-041 đến BUG-046 cho lỗi mở Studio, phục hồi khi gián đoạn, bố cục di động, lưu ảnh và xuất WebP. [Sổ lỗi website](../website-test-loop/BUGS.md) · [Kết quả theo trình duyệt](round-010-retest.md).
