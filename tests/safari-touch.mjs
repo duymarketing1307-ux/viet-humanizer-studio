@@ -41,6 +41,8 @@ try{
    await evaluate(`const el=document.querySelector('${selector}'); const style=document.createElement('style');style.textContent='.hero.anim-up,.hero .anim-up {animation:none !important;transform:none !important}';document.head.append(style);return true`);await inspectTap('touch');
    await evaluate(`const el=document.querySelector('${selector}');const link=document.createElement('a');link.href='#editorial';link.className=el.className;link.setAttribute('role','tab');link.textContent=el.textContent;el.replaceWith(link);return true`);await inspectTap('touch');
  }
- assert.ok(realTap,'Single native touch on the production tab did not open the studio');console.log('::notice title=Native touch::Opened Content Studio');
+ assert.ok(realTap,'Single native touch on the production tab did not open the studio');
+ await evaluate(`const t=document.querySelector('textarea.ed-paper');t.focus();document.execCommand('insertText',false,'Bản thảo tiếng Việt');return true`);await pause(700);
+ await navigate(base+'/');for(let i=0;i<20;i++){if(await evaluate(`return document.querySelector('[role=tab][aria-selected=true]')?.textContent.includes('Viết lại tự nhiên')`))break;await pause(250);}
+ const reopened=await inspectTap('touch');assert.ok(reopened,'Trusted touch after editing and returning to the homepage');console.log('::notice title=Native touch::Opened Content Studio');
 }catch(e){console.error('::error title=Native touch::'+e.message);process.exitCode=1;}finally{await close();}
-
