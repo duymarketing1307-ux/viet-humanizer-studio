@@ -6,8 +6,8 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-15-intel
-    timeout-minutes: 20
+    runs-on: macos-26-intel
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Boot an available iPhone Simulator
@@ -22,13 +22,13 @@ jobs:
           xcrun simctl spawn "$device" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool YES
           xcrun simctl spawn "$device" defaults write com.apple.webinspectord RemoteInspectorEnabled -bool YES
           xcrun simctl launch "$device" com.apple.mobilesafari
-      - name: Enable native safaridriver
+      - name: Open production and test a tap through native XCTest
+        working-directory: tests/safari-ui
         run: |
-          sudo -n safaridriver --enable
-          /usr/bin/safaridriver -p 4444 </dev/null > "$RUNNER_TEMP/safari.log" 2>&1 &
-          for i in {1..25}; do curl -sf http://localhost:4444/status && break; sleep 1; done
-      - name: Test Mobile Safari
-        run: node tests/safari-touch.mjs ios
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcrun simctl openurl "$IOS_UDID" "https://viethumanizer.io.vn/"
+          xcodebuild -scheme SafariTouch -destination "platform=iOS Simulator,id=$IOS_UDID" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/native-tap.xcresult" test
   android:
     if: false
     runs-on: ubuntu-latest
