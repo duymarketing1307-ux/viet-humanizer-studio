@@ -48,6 +48,9 @@ async function wait(check,timeout=30000){const start=Date.now();while(Date.now()
 async function click(name){const body='const el=[...document.querySelectorAll("button")].find(x=>x.offsetWidth && x.textContent.trim()==='+JSON.stringify(name)+');';await wait(body+'return !!el');await evaluate(body+'el.click();');}
 async function fill(sel,text){await evaluate('const el=document.querySelector('+JSON.stringify(sel)+');el.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,'+JSON.stringify(text)+');el.dispatchEvent(new Event("input",{bubbles:true}));');}
 try{
+ let version;
+ for(let i=0;i<60;i++){try{version=(await(await fetch(base+'/api/status?qa='+Date.now())).json()).version;}catch{}if(version==='7.1.5')break;await sleep(10000);}
+ assert.equal(version,'7.1.5','Target release on the production domain');
  await (os==='ios'?iosDriver():androidDriver());
  const entry='return !!document.querySelector(\'[aria-label="Chọn chức năng"] [role=tab]:last-child\')';
  const ready='return !!document.querySelector("textarea.ed-paper")';
@@ -72,6 +75,8 @@ try{
  await evaluate(`const canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;const g=canvas.getContext("2d");g.fillStyle="#087966";g.fillRect(0,0,160,90);canvas.toBlob(blob=>{const dt=new DataTransfer();dt.items.add(new File([blob],"mau-kien.png",{type:"image/png"}));const input=document.querySelector('[aria-label="Chọn ảnh bài viết"]');input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));});return true`);
  const photoResult=await (async()=>{await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)||!!document.querySelector(".im-alert:not([role=alert])")||document.querySelector(".im-canvas")?.innerText.includes("Không thể")',18000);return evaluate('return {download:[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled),alert:document.querySelector(".im-alert,[role=alert],.im-canvas [role=status]")?.textContent}');})();
  console.log('::notice title=Image SEO::'+JSON.stringify(photoResult));assert.ok(photoResult.download,'Image SEO: '+photoResult.alert);
+ await evaluate(`document.addEventListener("click",e=>{const a=e.target.closest("a[download]");if(!a)return;e.preventDefault();fetch(a.href).then(r=>r.blob()).then(async b=>{const bytes=new Uint8Array(await b.arrayBuffer());document.documentElement.dataset.qaExport=JSON.stringify({name:a.download,type:b.type,riff:String.fromCharCode(...bytes.slice(0,4)),format:String.fromCharCode(...bytes.slice(8,12))});});},true);return true`);
+ await click('Tải WebP');await wait('return !!document.documentElement.dataset.qaExport');const exported=await evaluate('return JSON.parse(document.documentElement.dataset.qaExport)');assert.equal(exported.riff,'RIFF');assert.equal(exported.format,'WEBP');assert.equal(exported.type,'image/webp');console.log('::notice title=WebP file::'+JSON.stringify(exported));
  await click('Kế hoạch');await click('Ảnh SEO');await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)');
  await reload();await wait(ready);await click('Ảnh SEO');
  await wait('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Tải WebP"&&!b.disabled)');

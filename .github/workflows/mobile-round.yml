@@ -28,7 +28,6 @@ jobs:
       - name: Test Mobile Safari
         run: node tests/mobile-round.mjs ios
   android:
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
