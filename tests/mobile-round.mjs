@@ -58,7 +58,9 @@ try{
  await fill('textarea.ed-paper',text);await wait('return document.body.innerText.includes("Đã lưu trên trình duyệt này")');
  await reload();await wait(ready);await wait('return document.querySelector("textarea.ed-paper")?.value==='+JSON.stringify(text));
  await click('SEO Auditor');await wait('return document.body.innerText.includes("Hệ thống đề mục")');
- for(const name of ['Kế hoạch','Ảnh SEO','Duyệt bài','Bản thảo']){await click(name);assert.ok(await evaluate('return document.documentElement.scrollWidth <= innerWidth + 1'),name+' overflow');}
+ const overflowing=[];console.log('::notice title=Build::'+await evaluate('return [...document.scripts].map(s=>s.src).filter(Boolean).join(",")'));
+ const codec=await evaluate('const c=document.createElement("canvas");return c.toDataURL("image/webp").split(",")[0]');console.log('::notice title=Canvas WebP::'+codec);
+ for(const name of ['Kế hoạch','Ảnh SEO','Duyệt bài','Bản thảo']){await click(name);const layout=await evaluate('const w=document.documentElement.clientWidth;return {w,sw:document.documentElement.scrollWidth,el:[...document.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>w+1).slice(0,12).map(e=>[e.tagName,e.className.baseVal??e.className,Math.round(e.getBoundingClientRect().right)])}');if(layout.sw>layout.w+1){overflowing.push(name);console.log('::warning title=Layout::'+name+' '+JSON.stringify(layout))};}
  await navigate(base+'/');await wait(entry);const tapped=Date.now();await tapEntry();await wait(ready);const viaTab=Date.now()-tapped;
  assert.equal(await evaluate('return document.querySelector("textarea.ed-paper").value'),text);
  await click('Kế hoạch');await click('Nhập bảng');
@@ -80,7 +82,6 @@ try{
  console.log('::notice title=Mobile writing and SEO::Quick audit, exact match and source comparison passed');
  const metrics=await evaluate('return {width:innerWidth,asset:performance.getEntriesByType("resource").map(e=>e.name).find(s=>s.includes("/assets/main-"))?.split("/").pop()}');
  const message=JSON.stringify({os,ua,direct,viaTab,...metrics,passed:'deep link, Vietnamese edit, IndexedDB reload, SEO audit, four panels, reopen, TSV, keyword comparison, review entry, PNG to WebP'});
- console.log('::notice title=Native mobile QA::'+message);
+ console.log('::notice title=Native mobile QA::'+message);assert.deepEqual(overflowing,[]);
 } catch(e){console.error('::error title=Native mobile QA::'+String(e.message).slice(0,1200).replaceAll('\n',' '));process.exitCode=1;}
 finally{await close();}
-
