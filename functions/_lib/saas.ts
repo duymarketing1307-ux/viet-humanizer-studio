@@ -1,3 +1,4 @@
+import { withinRateLimit } from './security';
 import {
   ADMIN_UNLIMITED_LIMITS,
   PLAN_CATALOG,
@@ -143,23 +144,7 @@ export async function deleteSessionFromRequest(db: D1Database, request: Request)
   await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
 }
 
-export async function createPipelineToken(request: Request, userId: string): Promise<string> {
-  const rawToken = parseCookie(request, SESSION_COOKIE_NAME) || 'no-cookie';
-  const bucket = Math.floor(Date.now() / (10 * 60 * 1000)); // 10-minute bucket
-  return sha256Hex(`vh-pipe|${userId}|${bucket}|${rawToken}`);
-}
-
-export async function verifyPipelineToken(request: Request, userId: string, candidate: string): Promise<boolean> {
-  if (!candidate || candidate.length !== 64) return false;
-  const rawToken = parseCookie(request, SESSION_COOKIE_NAME) || 'no-cookie';
-  const bucket = Math.floor(Date.now() / (10 * 60 * 1000));
-  const cur = await sha256Hex(`vh-pipe|${userId}|${bucket}|${rawToken}`);
-  if (timingSafeEqualHex(candidate, cur)) return true;
-  const prev = await sha256Hex(`vh-pipe|${userId}|${bucket - 1}|${rawToken}`);
-  return timingSafeEqualHex(candidate, prev);
-}
-
-interface DbUserRow {
+export interface DbUserRow {
   id: string;
   email: string;
   full_name: string;
@@ -175,8 +160,35 @@ interface DbUsageRow {
   words_processed: number;
 }
 
-export async function buildAuthUserProfile(db: D1Database, row: DbUserRow): Promise<AuthUserProfile> {
-  const role: UserRole = row.role === 'admin' ? 'admin' : 'user';
+/** Admin rights need both the database role and an address on the configured owner list. */
+export function effectiveRole(row: { email: string; role: string }, env: SaasEnv): UserRole {
+  return row.role === 'admin' && isConfiguredAdminEmail(row.email, env) ? 'admin' : 'user';
+}
+
+/**
+ * Promotes a configured owner account. An address that registered but never proved
+ * ownership of the mailbox stays a normal user.
+ */
+export async function syncAdminRole<T extends DbUserRow>(db: D1Database, row: T, env: SaasEnv): Promise<T> {
+  if (row.role === 'admin' || !isConfiguredAdminEmail(row.email, env)) return row;
+  const proof = await db
+    .prepare('SELECT verified_at FROM account_security WHERE user_id = ?')
+    .bind(row.id)
+    .first<{ verified_at: string | null }>();
+  if (proof && !proof.verified_at) return row;
+  await db
+    .prepare("UPDATE users SET role = 'admin', plan = 'premium', plan_expires_at = NULL WHERE id = ?")
+    .bind(row.id)
+    .run();
+  return { ...row, role: 'admin', plan: 'premium', plan_expires_at: null };
+}
+
+export async function buildAuthUserProfile(
+  db: D1Database,
+  row: DbUserRow,
+  env: SaasEnv
+): Promise<AuthUserProfile> {
+  const role = effectiveRole(row, env);
   let plan: PlanId =
     row.plan === 'trial' || row.plan === 'pro' || row.plan === 'premium' || row.plan === 'agency'
       ? row.plan
@@ -256,6 +268,17 @@ export async function buildAuthUserProfile(db: D1Database, row: DbUserRow): Prom
     // Migration 0003 not applied yet — degrade gracefully without breaking auth
   }
 
+  let needsEmailVerification = false;
+  try {
+    const proof = await db
+      .prepare('SELECT verified_at FROM account_security WHERE user_id = ?')
+      .bind(row.id)
+      .first<{ verified_at: string | null }>();
+    needsEmailVerification = Boolean(proof && !proof.verified_at);
+  } catch {
+    // Migration 0006 not applied yet
+  }
+
   return {
     id: row.id,
     email: row.email,
@@ -270,6 +293,7 @@ export async function buildAuthUserProfile(db: D1Database, row: DbUserRow): Prom
     usage,
     referralCode,
     referralStats,
+    needsEmailVerification,
   };
 }
 
@@ -290,7 +314,7 @@ export async function getAuthenticatedUser(request: Request, env: SaasEnv): Prom
     .first<DbUserRow>();
 
   if (!row) return null;
-  return buildAuthUserProfile(env.DB, row);
+  return buildAuthUserProfile(env.DB, row, env);
 }
 
 export type QuotaKind = 'humanize' | 'plagiarism_web' | 'serp' | 'fetch_url';
@@ -351,6 +375,9 @@ export async function enforceServerQuota(params: {
           403
         ),
       };
+    }
+    if (!(await withinRateLimit(env.DB, [{ scope: 'fetch-user', id: user.id, limit: 600, windowSeconds: 3600 }]))) {
+      return { ok: false, response: rateLimitedResponse('Bạn đã tải quá nhiều trang trong một giờ. Vui lòng thử lại sau.') };
     }
     return { ok: true, user };
   }
@@ -425,25 +452,63 @@ export async function enforceServerQuota(params: {
   }
 
   if (consume) {
-    await recordUsage(env.DB, user.id, kind, wordCount);
+    const limit =
+      kind === 'humanize'
+        ? user.limits.humanizeRunsPerMonth
+        : kind === 'plagiarism_web'
+          ? user.limits.plagiarismWebRunsPerMonth
+          : user.limits.serpRunsPerMonth;
+    // The check above gives a friendly message; this one holds under parallel requests.
+    if (!(await recordUsage(env.DB, user.id, kind, wordCount, limit))) {
+      return {
+        ok: false,
+        response: jsonResponse(
+          { error: `Bạn đã dùng hết lượt trong tháng của gói "${user.planLabel}".`, code: 'QUOTA_EXCEEDED' },
+          402
+        ),
+      };
+    }
   }
   return { ok: true, user };
+}
+
+export function rateLimitedResponse(error: string): Response {
+  return jsonResponse({ error, code: 'RATE_LIMITED' }, 429);
+}
+
+const USAGE_COLUMN = {
+  humanize: 'humanize_runs',
+  plagiarism_web: 'plagiarism_web_runs',
+  serp: 'serp_runs',
+} as const;
+
+/** Gives a credit back when our own AI or search provider failed. */
+export async function refundUsage(
+  env: SaasEnv,
+  user: AuthUserProfile | null,
+  kind: keyof typeof USAGE_COLUMN,
+  words = 0,
+  monthKey = getMonthKey()
+): Promise<void> {
+  if (!env.DB || !user) return;
+  const column = USAGE_COLUMN[kind];
+  await env.DB.prepare(
+    `UPDATE usage_monthly SET ${column} = MAX(0, ${column} - 1), words_processed = MAX(0, words_processed - ?)
+     WHERE user_id = ? AND month_key = ?`
+  )
+    .bind(Math.max(0, Math.round(words)), user.id, monthKey)
+    .run();
 }
 
 async function recordUsage(
   db: D1Database,
   userId: string,
-  kind: 'humanize' | 'plagiarism_web' | 'serp',
-  words: number
-): Promise<void> {
-  const monthKey = getMonthKey();
-  const now = new Date().toISOString();
-  const h = kind === 'humanize' ? 1 : 0;
-  const p = kind === 'plagiarism_web' ? 1 : 0;
-  const s = kind === 'serp' ? 1 : 0;
-  const w = Math.max(0, Math.round(words));
-
-  await db
+  kind: keyof typeof USAGE_COLUMN,
+  words: number,
+  limit = Number.MAX_SAFE_INTEGER
+): Promise<boolean> {
+  const column = USAGE_COLUMN[kind];
+  const row = await db
     .prepare(
       `INSERT INTO usage_monthly (user_id, month_key, humanize_runs, plagiarism_web_runs, serp_runs, words_processed, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -452,8 +517,20 @@ async function recordUsage(
          plagiarism_web_runs = plagiarism_web_runs + excluded.plagiarism_web_runs,
          serp_runs = serp_runs + excluded.serp_runs,
          words_processed = words_processed + excluded.words_processed,
-         updated_at = excluded.updated_at`
+         updated_at = excluded.updated_at
+       WHERE ${column} < ?
+       RETURNING ${column} AS used`
     )
-    .bind(userId, monthKey, h, p, s, w, now)
-    .run();
+    .bind(
+      userId,
+      getMonthKey(),
+      kind === 'humanize' ? 1 : 0,
+      kind === 'plagiarism_web' ? 1 : 0,
+      kind === 'serp' ? 1 : 0,
+      Math.max(0, Math.round(words)),
+      new Date().toISOString(),
+      limit
+    )
+    .first<{ used: number }>();
+  return Boolean(row);
 }

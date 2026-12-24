@@ -1,7 +1,8 @@
 import type { PlanId } from '../../../src/engine/plans';
 import { loadEmailConfig, sendExpiryReminderEmail, type EmailEnv } from '../../_lib/email';
 import { loadBankPaymentConfig, saveBankPaymentConfig, type PaymentEnv } from '../../_lib/payment';
-import { getAuthenticatedUser, getMonthKey, jsonResponse } from '../../_lib/saas';
+import { effectiveRole, getAuthenticatedUser, getMonthKey, jsonResponse } from '../../_lib/saas';
+import { logAdminAction } from '../../_lib/security';
 
 type AdminEnv = PaymentEnv & EmailEnv & { GOOGLE_CLIENT_ID?: string };
 
@@ -78,7 +79,7 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) =>
 
   const monthKey = getMonthKey();
   const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const [usersRes, ordersRes, txRes, bankCfg, growthRowsRes, funnelRowsRes, utmRowsRes] = await Promise.all([
+  const [usersRes, ordersRes, txRes, bankCfg, growthRowsRes, funnelRowsRes, utmRowsRes, auditRes] = await Promise.all([
     env.DB.prepare(
       `SELECT u.id, u.email, u.full_name, u.role, u.plan, u.plan_expires_at, u.created_at, u.last_login_at,
               m.humanize_runs, m.plagiarism_web_runs, m.serp_runs, m.words_processed
@@ -132,13 +133,20 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) =>
       .bind(sevenDaysAgoIso)
       .all<{ src: string; cnt: number }>()
       .catch(() => ({ results: [] as Array<{ src: string; cnt: number }> })),
+    env.DB.prepare(
+      'SELECT id, action, target, detail, created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 20'
+    )
+      .all<{ id: string; action: string; target: string; detail: string; created_at: string }>()
+      .catch(() => ({
+        results: [] as Array<{ id: string; action: string; target: string; detail: string; created_at: string }>,
+      })),
   ]);
 
   const users = (usersRes.results || []).map((u) => ({
     id: u.id,
     email: u.email,
     fullName: u.full_name,
-    role: u.role,
+    role: effectiveRole(u, env),
     plan: u.plan,
     planExpiresAt: u.plan_expires_at,
     createdAt: u.created_at,
@@ -242,13 +250,21 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) =>
       users,
       orders,
       recentTransactions,
+      auditLog: (auditRes.results || []).map((a) => ({
+        id: a.id,
+        action: a.action,
+        target: a.target,
+        detail: a.detail,
+        createdAt: a.created_at,
+      })),
       growthConfig,
       funnel7d,
       paymentConfig: {
         bankCode: bankCfg.bankCode,
         accountNumber: bankCfg.accountNumber,
         accountName: bankCfg.accountName,
-        webhookKey: bankCfg.webhookKey,
+        // The full key never leaves the server. Four characters are enough to compare.
+        webhookKeyHint: bankCfg.webhookConfigured ? bankCfg.webhookKey.slice(-4) : '',
         webhookConfigured: bankCfg.webhookConfigured,
         configured: bankCfg.configured,
         webhookUrl: `${origin}/api/billing/webhook`,
@@ -357,6 +373,7 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
         .bind(k, v, nowIso)
         .run();
     }
+    await logAdminAction(env, caller.id, 'save_growth_config', '', rawResendKey ? 'Đổi khóa Resend' : '');
     return jsonResponse({ ok: true, message: 'Đã lưu cấu hình Tăng trưởng (Zalo, GA4, Clarity, Google Login & Email)!' }, 200);
   }
 
@@ -373,7 +390,15 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
       return jsonResponse({ error: 'SePay Webhook API Key cần tối thiểu 8 ký tự để bảo mật.' }, 400);
     }
 
-    await saveBankPaymentConfig(env.DB, { bankCode, accountNumber, accountName, webhookKey });
+    // An empty key means "keep the current one": the page no longer receives it.
+    await saveBankPaymentConfig(env.DB, { bankCode, accountNumber, accountName, webhookKey: webhookKey || undefined });
+    await logAdminAction(
+      env,
+      caller.id,
+      'save_payment_config',
+      bankCode,
+      `Tài khoản đuôi ${accountNumber.slice(-4)}${webhookKey ? ', đổi khóa webhook' : ''}`
+    );
     return jsonResponse({ ok: true, message: 'Đã lưu cấu hình Thanh toán VietQR & SePay Webhook!' }, 200);
   }
 
@@ -394,6 +419,7 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
       .bind(plan, expiresAt, userId)
       .run();
 
+    await logAdminAction(env, caller.id, 'set_plan', userId, `${plan}, hạn ${expiresAt || 'không'}`);
     return jsonResponse({ ok: true, userId, plan, planExpiresAt: expiresAt }, 200);
   }
 
@@ -416,18 +442,31 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
     const nowIso = new Date().toISOString();
     const nextStatus = approve ? 'approved' : 'rejected';
 
-    await env.DB.prepare('UPDATE upgrade_requests SET status = ?, resolved_at = ? WHERE id = ?')
+    const claimed = await env.DB.prepare(
+      `UPDATE upgrade_requests SET status = ?, resolved_at = ?
+       WHERE id = ? AND status IN ('pending', 'underpaid') RETURNING id`
+    )
       .bind(nextStatus, nowIso, orderId)
-      .run();
+      .first();
+    if (!claimed) return jsonResponse({ error: 'Đơn này vừa được xử lý ở nơi khác.' }, 409);
 
     if (approve) {
       const days = order.billing_cycle === 'yearly' ? 365 : 30;
-      const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+      // Renewing the same plan keeps the days already paid for, as the SePay webhook does.
+      const current = await env.DB.prepare('SELECT plan, plan_expires_at FROM users WHERE id = ?')
+        .bind(order.user_id)
+        .first<{ plan: string; plan_expires_at: string | null }>();
+      const currentEnd =
+        current?.plan === order.requested_plan && current.plan_expires_at ? Date.parse(current.plan_expires_at) : 0;
+      const expiresAt = new Date(
+        Math.max(Date.now(), currentEnd || 0) + days * 24 * 60 * 60 * 1000
+      ).toISOString();
       await env.DB.prepare('UPDATE users SET plan = ?, plan_expires_at = ? WHERE id = ?')
         .bind(order.requested_plan, expiresAt, order.user_id)
         .run();
     }
 
+    await logAdminAction(env, caller.id, 'resolve_order', orderId, nextStatus);
     return jsonResponse({ ok: true, orderId, status: nextStatus }, 200);
   }
 

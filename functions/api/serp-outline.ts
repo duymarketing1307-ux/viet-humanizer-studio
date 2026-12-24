@@ -1,6 +1,6 @@
 import { analyzeText } from '../../src/engine/analyzer';
 import { extractDomain, normTokens } from '../../src/engine/plagiarism';
-import { enforceServerQuota, type SaasEnv } from '../_lib/saas';
+import { enforceServerQuota, refundUsage, type SaasEnv } from '../_lib/saas';
 import { extractArticleFromHtml, isSafePublicUrl } from './fetch-url';
 
 interface Env extends SaasEnv {
@@ -626,6 +626,7 @@ Hãy tổng hợp JSON chiến lược đánh bại Top 5 đối thủ & tối �
       },
     });
   } catch (err) {
+    if (!usingByok) await refundUsage(env, gate.user, 'serp');
     return jsonRes(
       {
         error: isAdminUser

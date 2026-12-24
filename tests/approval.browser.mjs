@@ -1,19 +1,22 @@
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
+import { openLocalTrial } from './local-trial.mjs';
 
 // This test creates a local disposable trial account in Wrangler's local D1.
 const url = 'http://127.0.0.1:5192';
 const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
 try {
   const writer = await browser.newPage();
+  const email = crypto.randomUUID() + '@example.test';
   const registration = await writer.request.post(url + '/api/auth/register', {
     data: {
-      email: crypto.randomUUID() + '@example.test',
+      email,
       password: crypto.randomUUID(),
       fullName: 'Biên tập viên thử nghiệm',
     },
   });
   assert.equal(registration.status(), 201);
+  openLocalTrial(email);
   await writer.goto(url + '/#editorial', { waitUntil: 'domcontentloaded' });
   const studio = writer.getByRole('region', { name: 'Content Studio' });
   await studio.getByLabel('Tiêu đề SEO', { exact: true }).fill('Bản duyệt thử nghiệm');

@@ -11,6 +11,7 @@ import {
   type AdminDashboardData,
   type UpgradeOrderItem,
 } from '../engine/authClient';
+import VerifyEmailForm from './VerifyEmailForm';
 import { formatVnd, type AuthUserProfile, type PlanId } from '../engine/plans';
 
 interface AccountModalProps {
@@ -21,6 +22,13 @@ interface AccountModalProps {
   onToast: (msg: string) => void;
   onClose: () => void;
 }
+
+const AUDIT_LABELS: Record<string, string> = {
+  set_plan: 'Đổi gói khách hàng',
+  resolve_order: 'Xử lý đơn',
+  save_payment_config: 'Lưu cấu hình thanh toán',
+  save_growth_config: 'Lưu cấu hình tăng trưởng',
+};
 
 function QuotaBar({ label, used, limit, isAdmin }: { label: string; used: number; limit: number; isAdmin: boolean }) {
   const pct = isAdmin ? 10 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
@@ -126,7 +134,7 @@ export default function AccountModal({
         setPayBankCode(data.paymentConfig.bankCode || 'VPBank');
         setPayAccountNumber(data.paymentConfig.accountNumber || '');
         setPayAccountName(data.paymentConfig.accountName || '');
-        setPayWebhookKey(data.paymentConfig.webhookKey || '');
+        setPayWebhookKey('');
       }
       if (data.growthConfig) {
         setGrowthZaloUrl(data.growthConfig.zaloUrl || 'https://zalo.me/0919113630');
@@ -199,7 +207,7 @@ export default function AccountModal({
         bankCode: payBankCode,
         accountNumber: payAccountNumber,
         accountName: payAccountName,
-        webhookKey: payWebhookKey,
+        webhookKey: payWebhookKey.trim() || undefined,
       });
       onToast(msg);
       await loadAdmin();
@@ -248,7 +256,7 @@ export default function AccountModal({
   const isAdmin = user.role === 'admin';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" data-clarity-mask="true" onClick={onClose}>
       <div
         ref={dialogRef}
         className={`modal-card ${activeTab === 'admin' ? 'modal-pricing' : 'modal-wide'}`}
@@ -298,6 +306,15 @@ export default function AccountModal({
 
         {activeTab === 'account' ? (
           <div className="form-stack">
+            {user.needsEmailVerification && (
+              <VerifyEmailForm
+                email={user.email}
+                onVerified={(_user, message) => {
+                  onToast(message);
+                  void onRefreshUser();
+                }}
+              />
+            )}
             <div className="account-plan-banner">
               <div>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: '#4338ca', textTransform: 'uppercase' }}>
@@ -564,7 +581,11 @@ export default function AccountModal({
                           id="adm-sepay-key"
                           className="text-input"
                           style={{ flex: '1 1 220px' }}
-                          placeholder="Bấm 'Tạo khóa' để sinh mã bảo mật ngẫu nhiên"
+                          placeholder={
+                            adminData.paymentConfig?.webhookKeyHint
+                              ? `Đã lưu khóa có đuôi ${adminData.paymentConfig.webhookKeyHint}. Để trống nếu giữ nguyên.`
+                              : "Bấm 'Tạo khóa' để sinh mã bảo mật ngẫu nhiên"
+                          }
                           value={payWebhookKey}
                           onChange={(e) => setPayWebhookKey(e.target.value)}
                         />
@@ -622,6 +643,21 @@ export default function AccountModal({
                     </div>
                   </div>
                 </details>
+
+                {Boolean(adminData.auditLog?.length) && (
+                  <details className="tech-details" style={{ padding: '14px 16px', borderRadius: 16, boxShadow: 'none' }}>
+                    <summary style={{ fontSize: 13.5 }}>Nhật ký thao tác quản trị (20 lần gần nhất)</summary>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.7 }}>
+                      {adminData.auditLog!.map((a) => (
+                        <li key={a.id}>
+                          {new Date(a.createdAt).toLocaleString('vi-VN')} · {AUDIT_LABELS[a.action] || a.action}
+                          {a.target && ` · ${adminData.users.find((u) => u.id === a.target)?.email || a.target}`}
+                          {a.detail && ` · ${a.detail}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
 
                 {/* 7-Day Conversion Funnel & Growth Stack (Zalo, GA4, Clarity, Google 1-Click, Email) */}
                 {adminData.funnel7d && (

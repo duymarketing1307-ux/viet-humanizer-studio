@@ -1,9 +1,11 @@
+import { clientIp, withinRateLimit } from '../../_lib/security';
 import {
   buildAuthUserProfile,
   buildSessionCookie,
   createSession,
-  isConfiguredAdminEmail,
   jsonResponse,
+  rateLimitedResponse,
+  syncAdminRole,
   verifyPassword,
   type SaasEnv,
 } from '../../_lib/saas';
@@ -36,10 +38,20 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
     return jsonResponse({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
-  const email = (body.email || '').trim().toLowerCase();
-  const password = body.password || '';
-  if (!email || !password) {
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!email || !password || email.length > 160 || password.length > 128) {
     return jsonResponse({ error: 'Vui lòng nhập đầy đủ Email và Mật khẩu.' }, 400);
+  }
+
+  const ip = clientIp(request);
+  // The per-email limit is counted per network too, so a stranger cannot lock the owner out.
+  const allowed = await withinRateLimit(env.DB, [
+    { scope: 'login-ip', id: ip, limit: 40, windowSeconds: 900 },
+    { scope: 'login-email-ip', id: `${email}|${ip}`, limit: 10, windowSeconds: 900 },
+  ]);
+  if (!allowed) {
+    return rateLimitedResponse('Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi 15 phút hoặc đăng nhập bằng Google.');
   }
 
   try {
@@ -58,32 +70,13 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
       return jsonResponse({ error: 'Email hoặc mật khẩu không chính xác.' }, 401);
     }
 
-    let role = row.role;
-    let plan = row.plan;
-    let planExpiresAt = row.plan_expires_at;
-    const nowIso = new Date().toISOString();
-
-    // Auto-sync admin privilege if configured via ADMIN_EMAILS or default owner email
-    if (role !== 'admin' && isConfiguredAdminEmail(row.email, env)) {
-      role = 'admin';
-      plan = 'premium';
-      planExpiresAt = null;
-      await env.DB.prepare("UPDATE users SET role = 'admin', plan = 'premium', plan_expires_at = NULL, last_login_at = ? WHERE id = ?")
-        .bind(nowIso, row.id)
-        .run();
-    } else {
-      await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(nowIso, row.id).run();
-    }
+    await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?')
+      .bind(new Date().toISOString(), row.id)
+      .run();
+    const account = await syncAdminRole(env.DB, row, env);
 
     const sessionToken = await createSession(env.DB, row.id, request);
-    const profile = await buildAuthUserProfile(env.DB, {
-      id: row.id,
-      email: row.email,
-      full_name: row.full_name,
-      role,
-      plan,
-      plan_expires_at: planExpiresAt,
-    });
+    const profile = await buildAuthUserProfile(env.DB, account, env);
 
     return jsonResponse(
       { authenticated: true, user: profile },
@@ -91,7 +84,7 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
       { 'Set-Cookie': buildSessionCookie(request, sessionToken) }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Lỗi máy chủ khi đăng nhập';
-    return jsonResponse({ error: `Không thể đăng nhập: ${msg}` }, 500);
+    console.error('login failed', err instanceof Error ? err.message : err);
+    return jsonResponse({ error: 'Không thể đăng nhập lúc này. Vui lòng thử lại sau ít phút.' }, 500);
   }
 };

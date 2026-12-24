@@ -99,12 +99,15 @@ export function initThirdPartyAnalytics(cfg?: GrowthPublicConfig | null): void {
     document.head.appendChild(s);
 
     const w = window as unknown as { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void };
-    w.dataLayer = w.dataLayer || [];
-    w.gtag = function gtag(...args: unknown[]) {
-      w.dataLayer?.push(args);
+    const queue = (w.dataLayer = w.dataLayer || []);
+    // gtag.js only runs commands queued as an `arguments` object. It ignores plain arrays.
+    w.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params
+      queue.push(arguments);
     };
     w.gtag('js', new Date());
-    w.gtag('config', cfg.ga4Id);
+    // The address may carry a report link after "#", so send only the page path.
+    w.gtag('config', cfg.ga4Id, { page_location: location.origin + location.pathname + location.search });
   }
 
   if (cfg.clarityId && /^[a-zA-Z0-9]{6,20}$/.test(cfg.clarityId) && loadedClarity !== cfg.clarityId) {

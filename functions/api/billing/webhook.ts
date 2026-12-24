@@ -147,19 +147,18 @@ export const onRequestPost: PagesFunction<WebhookEnv> = async ({ request, env })
 
   // 5. Anti-underpayment guard: require full amount before activating plan!
   if (cumulativePaid < order.amount_vnd) {
-    await env.DB.prepare(
-      `UPDATE upgrade_requests SET status = 'underpaid', paid_amount_vnd = ?, sepay_tx_id = ? WHERE id = ?`
-    )
-      .bind(cumulativePaid, txId, order.id)
-      .run();
-
-    await env.DB.prepare(
-      `INSERT INTO payment_transactions
-         (sepay_tx_id, order_code, gateway, account_number, transfer_amount, transfer_type, reference_code, content, transaction_date, match_status, created_at)
-       VALUES (?, ?, ?, ?, ?, 'in', ?, ?, ?, 'underpaid', ?)`
-    )
-      .bind(txId, order.order_code, gateway, accountNumber, transferAmount, referenceCode, rawMemo.slice(0, 400), transactionDate, nowIso)
-      .run();
+    // The transaction row goes first: a repeated delivery fails its primary key and
+    // rolls the batch back, so one transfer is never counted twice.
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO payment_transactions
+           (sepay_tx_id, order_code, gateway, account_number, transfer_amount, transfer_type, reference_code, content, transaction_date, match_status, created_at)
+         VALUES (?, ?, ?, ?, ?, 'in', ?, ?, ?, 'underpaid', ?)`
+      ).bind(txId, order.order_code, gateway, accountNumber, transferAmount, referenceCode, rawMemo.slice(0, 400), transactionDate, nowIso),
+      env.DB.prepare(
+        `UPDATE upgrade_requests SET status = 'underpaid', paid_amount_vnd = paid_amount_vnd + ?, sepay_tx_id = ? WHERE id = ?`
+      ).bind(transferAmount, txId, order.id),
+    ]);
 
     return jsonResponse(
       {

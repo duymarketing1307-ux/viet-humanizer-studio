@@ -1,364 +1,198 @@
+import { generateText, type AiEnv, type AiProviderId } from '../_lib/ai';
 import {
-  createPipelineToken,
   enforceServerQuota,
   getAuthenticatedUser,
-  verifyPipelineToken,
-  type SaasEnv,
+  getMonthKey,
+  jsonResponse,
+  randomHex,
+  refundUsage,
+  sha256Hex,
 } from '../_lib/saas';
+import { tokenizeWords } from '../../src/engine/analyzer';
+import { VOICE_PROFILES, type VoiceProfileId } from '../../src/engine/dictionaries';
+import {
+  buildHumanizerPrompt,
+  HUMANIZER_STEPS,
+  type HumanizerStep,
+  type HumanizerStepInput,
+  type PromptBrandVoice,
+} from '../../src/engine/humanizerPrompts';
 
-interface Env extends SaasEnv {
-  GEMINI_RELAY?: Fetcher;
-  DEFAULT_PROVIDER?: string;
-  GEMINI_API_KEY?: string;
-  GEMINI_MODEL?: string;
-  OPENAI_API_KEY?: string;
-  OPENAI_MODEL?: string;
-  OPENROUTER_API_KEY?: string;
-  OPENROUTER_MODEL?: string;
+const MAX_PROMPT_CHARS = 48_000;
+const MAX_BODY_BYTES = 400_000;
+const RUN_TTL_MS = 20 * 60 * 1000;
+
+/** AI calls one paid rewrite may open after its fact sheet. */
+const RUN_CALLS = {
+  draft: { column: 'draft_calls', max: 1 },
+  repair: { column: 'repair_calls', max: 2 },
+  critic: { column: 'critic_calls', max: 1 },
+  surgery: { column: 'surgery_calls', max: 1 },
+} as const;
+
+interface AiRunRow {
+  month_key: string;
+  source_words: number;
+  source_chars: number;
 }
 
-interface LlmRequestBody {
-  provider?: 'gemini' | 'openai' | 'openrouter';
-  model?: string;
-  systemPrompt: string;
-  userPrompt: string;
-  temperature?: number;
-  maxTokens?: number;
-  thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM';
+/** Same count the editor shows. The length floor stops text without spaces from passing as short. */
+function countWords(text: string): number {
+  return Math.max(tokenizeWords(text).length, Math.ceil(text.length / 12));
 }
 
-function jsonError(message: string, status = 400): Response {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
-  });
+function readText(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-async function relayedPost(
-  env: Env,
-  url: string,
-  headers: Record<string, string>,
-  body: string,
-  timeoutMs = 30000
-): Promise<Response> {
-  const signal = AbortSignal.timeout(timeoutMs);
-  if (env.GEMINI_RELAY) {
-    return env.GEMINI_RELAY.fetch('https://relay.internal/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, method: 'POST', headers, body, timeoutMs }),
-      signal,
-    });
-  }
-  return fetch(url, { method: 'POST', headers, body, signal });
+function readList(value: unknown, items: number, max: number): string[] {
+  return Array.isArray(value)
+    ? value
+        .slice(0, items)
+        .map((v) => readText(v, max))
+        .filter(Boolean)
+    : [];
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: LlmRequestBody;
+function readBrandVoice(value: unknown): PromptBrandVoice | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  return {
+    name: readText(v.name, 120),
+    toneRule: readText(v.toneRule, 1500),
+    bannedPhrases: readList(v.bannedPhrases, 80, 80),
+    preferredTerms: readList(v.preferredTerms, 80, 120),
+    sampleExcerpt: readText(v.sampleExcerpt, 3000),
+  };
+}
+
+function tooLong(): Response {
+  return jsonResponse({ error: 'Nội dung quá dài (> 48.000 ký tự). Vui lòng chia nhỏ bài viết.' }, 413);
+}
+
+/** Runs one step of the rewrite pipeline. A credit is spent on the first step only. */
+export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) return tooLong();
+  let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as LlmRequestBody;
+    body = (await request.json()) as Record<string, unknown>;
+    if (!body || typeof body !== 'object') throw new Error();
   } catch {
-    return jsonError('Payload JSON không hợp lệ.', 400);
+    return jsonResponse({ error: 'Payload JSON không hợp lệ.' }, 400);
   }
 
-  const systemPrompt = (body.systemPrompt || '').trim();
-  const userPrompt = (body.userPrompt || '').trim();
-  if (!userPrompt) {
-    return jsonError('Thiếu nội dung đầu vào (userPrompt).', 400);
-  }
-  if (systemPrompt.length + userPrompt.length > 48000) {
-    return jsonError('Nội dung quá dài (> 48.000 ký tự). Vui lòng chia nhỏ bài viết.', 413);
+  const step = body.step as HumanizerStep;
+  if (!HUMANIZER_STEPS.includes(step)) {
+    return jsonResponse({ error: 'Phiên bản trang đã cũ. Vui lòng tải lại trang (F5) rồi thử lại.' }, 400);
   }
 
   const customKey = (request.headers.get('X-Custom-Api-Key') || '').trim();
   const usingByok = Boolean(customKey);
-  const billingPhase = (request.headers.get('X-Billing-Phase') || 'start').trim().toLowerCase();
-  const incomingPipeToken = (request.headers.get('X-Pipeline-Token') || '').trim();
-  const wordCountHeader = Number(request.headers.get('X-Word-Count') || '0');
-  const approxWords =
-    Number.isFinite(wordCountHeader) && wordCountHeader > 0
-      ? Math.round(wordCountHeader)
-      : Math.max(1, Math.round(userPrompt.split(/\s+/).length));
+  const sourceText = readText(body.sourceText, MAX_PROMPT_CHARS + 1);
+  const input: HumanizerStepInput = {
+    step,
+    voiceId: (VOICE_PROFILES.some((v) => v.id === body.voiceId) ? body.voiceId : VOICE_PROFILES[0].id) as VoiceProfileId,
+    brandVoice: readBrandVoice(body.brandVoice),
+    keywords: readList(body.keywords, 30, 120),
+    words: step === 'factsheet' ? countWords(sourceText) : Math.min(12_000, Math.max(1, Number(body.words) || 1)),
+    sourceText,
+    factSheet: readText(body.factSheet, MAX_PROMPT_CHARS + 1),
+    draft: readText(body.draft, MAX_PROMPT_CHARS + 1),
+    report: readText(body.report, 12_000),
+    includeFactSheet: body.includeFactSheet === true,
+  };
+  const required = step === 'factsheet' ? input.sourceText : step === 'draft' ? input.factSheet : input.draft;
+  if (!required) return jsonResponse({ error: 'Thiếu nội dung đầu vào.' }, 400);
 
-  let consumeCredit = true;
-  if (!usingByok && env.DB && billingPhase === 'continue' && incomingPipeToken) {
-    const curUser = await getAuthenticatedUser(request, env);
-    if (curUser && (await verifyPipelineToken(request, curUser.id, incomingPipeToken))) {
-      consumeCredit = false;
+  // Reject oversized work before a credit is spent.
+  const promptLength = () => {
+    const p = buildHumanizerPrompt(input);
+    return p.systemPrompt.length + p.userPrompt.length;
+  };
+  if (promptLength() > MAX_PROMPT_CHARS) return tooLong();
+
+  const metered = !usingByok && Boolean(env.DB);
+  let user = null;
+  let runId: string | undefined;
+  let runHash = '';
+  let run: AiRunRow | null = null;
+
+  if (step === 'factsheet' || !metered) {
+    const gate = await enforceServerQuota({
+      request,
+      env,
+      kind: 'humanize',
+      wordCount: input.words,
+      consume: step === 'factsheet',
+      usingByok,
+    });
+    if (!gate.ok) return gate.response;
+    user = gate.user;
+    if (metered && user && env.DB) {
+      runId = randomHex(32);
+      runHash = await sha256Hex(runId);
+      run = { month_key: getMonthKey(), source_words: input.words, source_chars: sourceText.length };
+      await env.DB.prepare(
+        `INSERT INTO ai_runs (id_hash, user_id, month_key, source_words, source_chars, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+        .bind(runHash, user.id, run.month_key, run.source_words, run.source_chars, Date.now() + RUN_TTL_MS)
+        .run();
     }
+  } else {
+    user = await getAuthenticatedUser(request, env);
+    if (!user) return jsonResponse({ error: 'Phiên đăng nhập đã hết hạn.', code: 'AUTH_REQUIRED' }, 401);
+    runId = readText(body.runId, 64);
+    runHash = await sha256Hex(runId);
+    const { column, max } = RUN_CALLS[step];
+    run =
+      (await env.DB!.prepare(
+        `UPDATE ai_runs SET ${column} = ${column} + 1
+         WHERE id_hash = ? AND user_id = ? AND expires_at > ? AND refunded = 0 AND ${column} < ?
+         ${step === 'draft' ? '' : 'AND delivered = 1'}
+         RETURNING month_key, source_words, source_chars`
+      )
+        .bind(runHash, user.id, Date.now(), max)
+        .first<AiRunRow>()) ?? null;
+    if (!run) {
+      return jsonResponse(
+        { error: 'Lượt viết lại này đã hết hạn hoặc đã hoàn tất. Vui lòng bấm viết lại từ đầu.', code: 'RUN_CLOSED' },
+        409
+      );
+    }
+    input.words = run.source_words;
+    // A step works on this article, so its text cannot be far larger than the source.
+    const maxChars = run.source_chars * 2 + 6000;
+    if (input.draft.length > maxChars || input.factSheet.length > maxChars) return tooLong();
   }
 
-  const gate = await enforceServerQuota({
-    request,
-    env,
-    kind: 'humanize',
-    wordCount: approxWords,
-    consume: consumeCredit,
-    usingByok,
+  const isAdmin = user?.role === 'admin';
+  const mayChooseModel = isAdmin || usingByok;
+  const result = await generateText(env, {
+    ...buildHumanizerPrompt(input),
+    thinkingLevel: 'MINIMAL',
+    customKey,
+    verbose: isAdmin,
+    ...(mayChooseModel
+      ? { provider: (body.provider as AiProviderId) || undefined, model: readText(body.model, 160) || undefined }
+      : {}),
   });
-  if (!gate.ok) {
-    return gate.response;
-  }
-  const issuedPipelineToken =
-    !usingByok && gate.user
-      ? consumeCredit
-        ? await createPipelineToken(request, gate.user.id)
-        : incomingPipeToken
-      : undefined;
 
-  const isAdminUser = gate.user?.role === 'admin';
-  const provider =
-    body.provider ||
-    (env.DEFAULT_PROVIDER as 'gemini' | 'openai' | 'openrouter' | undefined) ||
-    'gemini';
-  const temperature = typeof body.temperature === 'number' ? Math.min(1.2, Math.max(0.1, body.temperature)) : 0.75;
-  const maxTokens = typeof body.maxTokens === 'number' ? Math.min(16384, Math.max(512, body.maxTokens)) : 6144;
-
-  try {
-    if (provider === 'gemini') {
-      const apiKey = customKey || (env.GEMINI_API_KEY || '').trim();
-      if (!apiKey) {
-        return jsonError(
-          isAdminUser
-            ? 'Chưa cấu hình GEMINI_API_KEY trên server Cloudflare. Hãy kiểm tra biến môi trường hoặc nhập key trong Cài đặt AI.'
-            : 'Hệ thống xử lý AI đang tạm bảo trì. Vui lòng thử lại sau ít phút.',
-          503
-        );
-      }
-      const requestedModel = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
-
-      type GeminiParsed = {
-        candidates?: Array<{
-          finishReason?: string;
-          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
-        }>;
-        usageMetadata?: { thoughtsTokenCount?: number; candidatesTokenCount?: number };
-        error?: { message?: string };
-      };
-
-      const extractText = (parsed: GeminiParsed) => {
-        const parts = parsed.candidates?.[0]?.content?.parts || [];
-        const visibleParts = parts.filter((p) => !p.thought && typeof p.text === 'string');
-        return (visibleParts.length ? visibleParts : parts).map((p) => p.text || '').join('').trim();
-      };
-
-      const runModelAttempt = async (targetModel: string, timeoutMs = 28000) => {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const isGen3Or4 = /^gemini-(?:3|4|flash-latest|pro-latest)/i.test(targetModel);
-        const isLite = /lite/i.test(targetModel);
-        const effectiveMaxTokens = isGen3Or4 ? Math.max(maxTokens, 12288) : maxTokens;
-
-        const buildPayload = (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') =>
-          JSON.stringify({
-            systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: {
-              temperature,
-              maxOutputTokens: effectiveMaxTokens,
-              ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
-            },
-          });
-
-        const invokeOnce = async (thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM') => {
-          try {
-            const up = await relayedPost(
-              env,
-              url,
-              { 'Content-Type': 'application/json' },
-              buildPayload(thinkingLevel),
-              timeoutMs
-            );
-            const rawText = await up.text();
-            let parsed: GeminiParsed = {};
-            try {
-              parsed = JSON.parse(rawText) as GeminiParsed;
-            } catch {
-              parsed = { error: { message: rawText.trim().slice(0, 180) || `HTTP ${up.status}` } };
-            }
-            return { ok: up.ok, status: up.status, parsed, timedOut: false };
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Timeout kết nối Gemini';
-            const isTimeout = /abort|timeout|timed out/i.test(msg);
-            return {
-              ok: false,
-              status: isTimeout ? 504 : 502,
-              parsed: { error: { message: msg } } as GeminiParsed,
-              timedOut: isTimeout,
-            };
-          }
-        };
-
-        const preferredThinking = body.thinkingLevel || (isGen3Or4 && !isLite ? 'MINIMAL' : undefined);
-        let res = await invokeOnce(preferredThinking);
-
-        if (!res.ok && res.status === 400 && /thinking/i.test(res.parsed?.error?.message || '')) {
-          res = preferredThinking === 'MINIMAL' ? await invokeOnce('LOW') : await invokeOnce(undefined);
-          if (!res.ok && res.status === 400 && /thinking/i.test(res.parsed?.error?.message || '')) {
-            res = await invokeOnce(undefined);
-          }
-        }
-
-        const text = res.ok ? extractText(res.parsed) : '';
-        return { ...res, text, model: targetModel };
-      };
-
-      let result = await runModelAttempt(requestedModel, 26000);
-
-      // Automatic failover on transient Google overload/stall (503 / 504 / 524 / empty output)
-      // OR per-minute Free-tier RPM throttling on non-paid models (excludes paid-only limit:0 models).
-      const isPaidOnlyModel = /pro|neon|carbon/i.test(requestedModel);
-      const isFreeTierRpmThrottle = (r: typeof result) =>
-        r.status === 429 &&
-        !isPaidOnlyModel &&
-        !/limit:\s*0\b/i.test(r.parsed?.error?.message || '');
-
-      const isTransientFailure = (r: typeof result) =>
-        r.timedOut ||
-        r.status === 503 ||
-        r.status === 504 ||
-        r.status === 524 ||
-        (r.ok && !r.text) ||
-        isFreeTierRpmThrottle(r);
-
-      if (isTransientFailure(result)) {
-        const fallbackChain = [
-          'gemini-3.8-flash',
-          'gemini-3.5-flash',
-          'gemini-3-flash-preview',
-          'gemini-3.5-flash-lite',
-          'gemini-flash-latest',
-          'gemini-3.1-flash-lite',
-        ].filter((m) => m !== requestedModel);
-        for (const fbModel of fallbackChain) {
-          const fbRes = await runModelAttempt(fbModel, 20000);
-          if (fbRes.ok && fbRes.text) {
-            result = fbRes;
-            break;
-          }
-        }
-      }
-
-      if (!result.ok) {
-        const rawErr = result.parsed?.error?.message || 'Không thể xử lý yêu cầu';
-        if (result.status === 429) {
-          return jsonError(
-            isAdminUser
-              ? `Model "${requestedModel}" chạm giới hạn RPM/Billing (429): ${rawErr}`
-              : 'Hệ thống đang có lượng truy cập cao. Vui lòng chờ 15–30 giây rồi bấm thử lại.',
-            429
-          );
-        }
-        return jsonError(
-          isAdminUser
-            ? `Lỗi Gemini API (${result.status}): ${rawErr}`
-            : 'Hệ thống AI tạm thời quá tải, vui lòng bấm thử lại sau vài giây.',
-          result.status
-        );
-      }
-
-      if (!result.text) {
-        const reason = result.parsed.candidates?.[0]?.finishReason || 'UNKNOWN';
-        const thoughtTok = result.parsed.usageMetadata?.thoughtsTokenCount ?? 0;
-        return jsonError(
-          isAdminUser
-            ? `Gemini API (${result.model}) trả về nội dung trống (finishReason=${reason}, thoughtsTokens=${thoughtTok}).`
-            : 'Hệ thống chưa tạo được kết quả cho đoạn này. Vui lòng bấm thử lại.',
-          502
-        );
-      }
-
-      return new Response(
-        JSON.stringify({
-          text: result.text,
-          ...(isAdminUser
-            ? {
-                provider: 'gemini',
-                model: result.model,
-                fallbackFrom: result.model !== requestedModel ? requestedModel : undefined,
-                usedServerKey: !customKey,
-                usRelay: Boolean(env.GEMINI_RELAY),
-              }
-            : {}),
-          pipelineToken: issuedPipelineToken,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
-      );
+  if (!result.ok) {
+    // The customer has no article yet, so the failed attempt must not cost a credit.
+    if (run && env.DB && (step === 'factsheet' || step === 'draft')) {
+      const refunded = await env.DB.prepare(
+        'UPDATE ai_runs SET refunded = 1 WHERE id_hash = ? AND refunded = 0 RETURNING id_hash'
+      )
+        .bind(runHash)
+        .first();
+      if (refunded) await refundUsage(env, user, 'humanize', run.source_words, run.month_key);
     }
-
-    if (provider === 'openai' || provider === 'openrouter') {
-      const isOpenRouter = provider === 'openrouter';
-      const apiKey = customKey || (isOpenRouter ? env.OPENROUTER_API_KEY || '' : env.OPENAI_API_KEY || '').trim();
-      if (!apiKey) {
-        return jsonError(
-          isAdminUser
-            ? `Chưa cấu hình ${isOpenRouter ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY'} trên server.`
-            : 'Hệ thống xử lý AI đang tạm bảo trì. Vui lòng thử lại sau ít phút.',
-          503
-        );
-      }
-      const model = (
-        body.model ||
-        (isOpenRouter ? env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite' : env.OPENAI_MODEL || 'gpt-4o-mini')
-      ).trim();
-      const endpoint = isOpenRouter
-        ? 'https://openrouter.ai/api/v1/chat/completions'
-        : 'https://api.openai.com/v1/chat/completions';
-
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      };
-      if (isOpenRouter) {
-        headers['HTTP-Referer'] = request.headers.get('Origin') || 'https://viethumanizer.io.vn';
-        headers['X-Title'] = 'Viet Humanizer Studio v6.0';
-      }
-
-      const upstream = await relayedPost(
-        env,
-        endpoint,
-        headers,
-        JSON.stringify({
-          model,
-          temperature,
-          max_tokens: maxTokens,
-          messages: [
-            ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
-            { role: 'user', content: userPrompt },
-          ],
-        })
-      );
-
-      const data = (await upstream.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-        error?: { message?: string };
-      };
-      if (!upstream.ok) {
-        return jsonError(
-          isAdminUser
-            ? `Lỗi ${isOpenRouter ? 'OpenRouter' : 'OpenAI'} API (${upstream.status}): ${data?.error?.message || 'Không thể xử lý yêu cầu'}`
-            : 'Hệ thống AI tạm thời quá tải, vui lòng thử lại sau vài giây.',
-          upstream.status
-        );
-      }
-      const text = (data.choices?.[0]?.message?.content || '').trim();
-      if (!text) {
-        return jsonError('Hệ thống chưa tạo được kết quả. Vui lòng thử lại.', 502);
-      }
-      return new Response(
-        JSON.stringify({
-          text,
-          ...(isAdminUser
-            ? { provider, model, usedServerKey: !customKey, usRelay: Boolean(env.GEMINI_RELAY) }
-            : {}),
-          pipelineToken: issuedPipelineToken,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
-      );
-    }
-
-    return jsonError(`Nhà cung cấp AI không hợp lệ: ${provider}`, 400);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Lỗi kết nối máy chủ AI';
-    return jsonError(`Lỗi xử lý API: ${msg}`, 500);
+    return jsonResponse({ error: result.error }, result.status);
   }
+
+  if (step === 'draft' && run && env.DB) {
+    await env.DB.prepare('UPDATE ai_runs SET delivered = 1 WHERE id_hash = ?').bind(runHash).run();
+  }
+  return jsonResponse({ text: result.text, runId, ...(isAdmin ? result.details : {}) });
 };

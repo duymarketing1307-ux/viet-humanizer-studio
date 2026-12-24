@@ -220,7 +220,7 @@ export default function PricingModal({
   const remainingAmount = Math.max(0, totalAmount - paidAmount);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" data-clarity-mask="true" onClick={onClose}>
       <div
         ref={dialogRef}
         className="modal-card modal-pricing"
@@ -263,7 +263,7 @@ export default function PricingModal({
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => onOpenAuth('register', 'Đăng ký trong 15 giây để kích hoạt ngay 7 ngày Dùng thử Pro 0đ!')}
+              onClick={() => onOpenAuth('register', 'Đăng ký và xác nhận email để mở 7 ngày Dùng thử Pro 0đ!')}
             >
               <Sparkles size={13} /> Nhận 7 ngày Pro 0đ
             </button>

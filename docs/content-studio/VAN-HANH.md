@@ -47,7 +47,7 @@ npx wrangler d1 migrations apply viet-humanizer-db --local
 npx wrangler pages dev dist --ip 127.0.0.1 --port 5192
 ```
 
-Trong một terminal khác, dùng bộ kiểm tra trình duyệt. Hai ca sau cùng tạo tài khoản dùng thử trong D1 cục bộ. Ca liên kết đọc sitemap và một trang công khai trên website thật.
+Trong một terminal khác, dùng bộ kiểm tra trình duyệt. Các ca tạo tài khoản dùng `tests/local-trial.mjs` để mở gói dùng thử trong D1 cục bộ, vì tài khoản mới chỉ có gói Free đến khi xác nhận email. Ca liên kết đọc sitemap và một trang công khai trên website thật.
 
 ```powershell
 $env:EDITORIAL_TEST_URL = 'http://127.0.0.1:5192/'
@@ -59,9 +59,17 @@ node tests/links.browser.mjs
 
 Kiểm thử AI có phản hồi nhà cung cấp được mô phỏng để kiểm tra cấu trúc dữ liệu, tính lượt, nguồn, phạm vi đoạn chọn và phản ứng khi có lỗi. Đánh giá chất lượng văn phong thực tế cần tập bài có brief và nguồn đã duyệt.
 
+## Bảo mật và giới hạn từ 7.2.0
+
+- Quyền quản trị cần đủ hai điều kiện: vai trò `admin` trong bảng `users` và email nằm trong danh sách quản trị. Danh sách lấy từ `DEFAULT_ADMIN_EMAILS` trong `functions/_lib/saas.ts` và biến `ADMIN_EMAILS` trên Cloudflare. Thao tác quản trị ghi vào `admin_audit_log`.
+- Gói dùng thử mở sau khi nhập mã gửi qua email hoặc đăng nhập Google. Gửi mã cần khóa Resend, đặt ở biến `RESEND_API_KEY` hoặc trong trang quản trị. Nếu chưa có khóa này, người đăng ký bằng email phải đăng nhập Google để nhận dùng thử.
+- Đăng ký, đăng nhập, lấy URL và sửa câu có giới hạn tần suất. Các mức nằm cạnh lệnh gọi `withinRateLimit` trong từng API. Mã lõi ở `functions/_lib/security.ts`.
+- `/api/llm` chỉ nhận các bước viết lại đã định sẵn. Prompt được dựng trên máy chủ từ `src/engine/humanizerPrompts.ts`. Một lượt viết lại mở tối đa 1 bản nháp, 2 lần sửa, 1 lần phản biện và 1 lần chỉnh cục bộ trong 20 phút.
+
 ## Phát hành và phục hồi
 
 - Nền ban đầu là commit `f7c9257`. Dự án Pages là `viet-humanizer-studio`, D1 là `viet-humanizer-db`, service binding AI là `GEMINI_RELAY`. Cấu hình khóa API và phiên đăng nhập tiếp tục dùng cơ chế hiện có.
 - Đối với cơ sở dữ liệu production đã có bảng tài khoản nhưng thiếu lịch sử migration ban đầu, chỉ chạy `npx wrangler d1 execute viet-humanizer-db --remote --file migrations/0005_editorial_approvals.sql --yes`. SQL sử dụng `CREATE TABLE IF NOT EXISTS`.
-- Push bản đã kiểm tra lên `main` để workflow GitHub Actions build và deploy. Khi triển khai thủ công qua kết nối Cloudflare đã được cấp, chạy `npm run build` rồi `npx wrangler pages deploy dist --project-name=viet-humanizer-studio --branch=main`. Đối chiếu commit và mở lại tên miền thật.
+- **Trước khi phát hành 7.2.0**, chạy `npx wrangler d1 execute viet-humanizer-db --remote --file migrations/0006_security_hardening.sql --yes`. Thiếu các bảng này thì đăng ký mới và viết lại bằng AI sẽ lỗi. SQL chỉ thêm bảng và chạy lại được.
+- Push bản đã kiểm tra lên `main` để workflow GitHub Actions chạy kiểm thử, build và deploy. Khi triển khai thủ công qua kết nối Cloudflare đã được cấp, chạy `npm run build` rồi `npx wrangler pages deploy dist --project-name=viet-humanizer-studio --branch=main`. Đối chiếu commit và mở lại tên miền thật.
 - Trong trường hợp cần quay lui giao diện, chọn deployment trước đó trong Cloudflare Pages. Bản production ngay trước 7.1.0 là `2d0de495-a429-4a54-9305-5fa639296fc0`. Giữ lại bảng duyệt và dữ liệu người dùng khi rollback. Hoàn tác mã tương ứng trong Git trước lần phát hành kế tiếp.

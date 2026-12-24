@@ -3,6 +3,7 @@ import { Gift, LogIn, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { loginAccount, loginWithGoogle, registerAccount } from '../engine/authClient';
 import { trackFunnelEvent } from '../engine/analytics';
 import type { AuthUserProfile } from '../engine/plans';
+import VerifyEmailForm from './VerifyEmailForm';
 
 interface AuthModalProps {
   initialMode?: 'login' | 'register';
@@ -28,6 +29,9 @@ export default function AuthModal({
   const [referralCode, setReferralCode] = useState(initialReferralCode);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ user: AuthUserProfile; emailSent: boolean } | null>(null);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const referralCodeRef = useRef(referralCode);
@@ -35,7 +39,12 @@ export default function AuthModal({
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  // Closing the code step keeps the account that was just created signed in.
+  const close = () => {
+    if (pendingRef.current) onSuccessRef.current(pendingRef.current.user, 'Bạn có thể xác nhận email sau trong mục Tài khoản.');
+    else onClose();
+  };
+  onCloseRef.current = close;
   const hasReferralBonus = referralCode.trim().length >= 5;
   const trialDays = hasReferralBonus ? 10 : 7;
 
@@ -165,8 +174,8 @@ export default function AuthModal({
       setError('Vui lòng nhập đầy đủ Email và Mật khẩu.');
       return;
     }
-    if (mode === 'register' && password.length < 6) {
-      setError('Mật khẩu cần tối thiểu 6 ký tự.');
+    if (mode === 'register' && password.length < 8) {
+      setError('Mật khẩu cần tối thiểu 8 ký tự.');
       return;
     }
     setSubmitting(true);
@@ -183,12 +192,16 @@ export default function AuthModal({
       if (!res.user) throw new Error('Không nhận được thông tin tài khoản.');
       if (mode === 'register') {
         trackFunnelEvent('register_trial', { method: 'email', hasRef: hasReferralBonus });
+        if (res.user.needsEmailVerification) {
+          setPending({ user: res.user, emailSent: res.verificationEmailSent !== false });
+          return;
+        }
       }
       onSuccess(
         res.user,
         res.message ||
           (mode === 'register'
-            ? `Đăng ký thành công! Đã kích hoạt gói Dùng thử Pro ${trialDays} ngày miễn phí.`
+            ? 'Đăng ký thành công!'
             : `Chào mừng quay trở lại, ${res.user.fullName}!`)
       );
     } catch (err) {
@@ -199,7 +212,7 @@ export default function AuthModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" data-clarity-mask="true" onClick={close}>
       <div
         ref={dialogRef}
         className="modal-card"
@@ -211,15 +224,26 @@ export default function AuthModal({
       >
         <div className="modal-head">
           <h3 id="auth-modal-title">
-            {mode === 'register'
+            {pending
+              ? 'Xác nhận email của bạn'
+              : mode === 'register'
               ? `Tạo tài khoản & Nhận ${trialDays} ngày Pro miễn phí`
               : 'Đăng nhập Viet Humanizer Studio'}
           </h3>
-          <button type="button" className="btn btn-secondary btn-sm" aria-label="Đóng hộp thoại tài khoản" onClick={onClose}>
+          <button type="button" className="btn btn-secondary btn-sm" aria-label="Đóng hộp thoại tài khoản" onClick={close}>
             <X size={15} />
           </button>
         </div>
 
+        {pending && (
+          <VerifyEmailForm
+            email={pending.user.email}
+            emailSent={pending.emailSent}
+            onVerified={(user, message) => onSuccess(user, message)}
+          />
+        )}
+
+        {!pending && (<>
         {reason && (
           <div className="auth-reason-box">
             <ShieldCheck size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -263,7 +287,7 @@ export default function AuthModal({
             <Gift size={17} style={{ flexShrink: 0, marginTop: 1 }} />
             <div>
               <strong>
-                Tự động kích hoạt gói Dùng thử Pro {trialDays} ngày (0đ)
+                Xác nhận email để nhận gói Dùng thử Pro {trialDays} ngày (0đ)
                 {hasReferralBonus ? ' (gồm +3 ngày quà mời)' : ''}:
               </strong>{' '}
               15 lượt Viết lại tự nhiên, 10 lượt Kiểm tra Đạo văn Web + Exclude URLs, 5 lượt Phân tích Top 5 Google
@@ -330,13 +354,13 @@ export default function AuthModal({
 
           <div>
             <label className="field-label" htmlFor="auth-password">
-              Mật khẩu {mode === 'register' ? '(tối thiểu 6 ký tự) *' : '*'}
+              Mật khẩu {mode === 'register' ? '(tối thiểu 8 ký tự) *' : '*'}
             </label>
             <input
               id="auth-password"
               type="password"
               required
-              minLength={mode === 'register' ? 6 : 1}
+              minLength={mode === 'register' ? 8 : 1}
               className="text-input"
               autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               placeholder="••••••••"
@@ -367,14 +391,16 @@ export default function AuthModal({
               : mode === 'register'
                 ? hasReferralBonus
                   ? 'Tạo tài khoản & Nhận 10 ngày Pro 0đ'
-                  : 'Tạo tài khoản & Kích hoạt 7 ngày Pro 0đ'
+                  : 'Tạo tài khoản & Nhận 7 ngày Pro 0đ'
                 : 'Đăng nhập ngay'}
           </button>
         </form>
 
         <div style={{ fontSize: 12, color: '#667080', marginTop: 14, textAlign: 'center', lineHeight: 1.65 }}>
-          Thông tin tài khoản và dữ liệu bài viết của bạn được mã hóa và bảo vệ tuyệt đối.
+          Mật khẩu được băm một chiều và mọi kết nối đều qua HTTPS. Xem{' '}
+          <a href="/chinh-sach-bao-mat/">Chính sách bảo mật</a>.
         </div>
+        </>)}
       </div>
     </div>
   );

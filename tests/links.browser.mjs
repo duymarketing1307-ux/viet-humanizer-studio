@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
+import { openLocalTrial } from './local-trial.mjs';
 const base = 'http://127.0.0.1:5192';
 const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
 try {
   const page = await browser.newPage();
+  const email = crypto.randomUUID() + '@example.test';
   const result = await page.request.post(base + '/api/auth/register', {
-    data: { email: crypto.randomUUID() + '@example.test', password: crypto.randomUUID() },
+    data: { email, password: crypto.randomUUID() },
   });
   assert.equal(result.status(), 201);
+  openLocalTrial(email);
   await page.goto(base + '/#editorial', { waitUntil: 'domcontentloaded' });
   const studio = page.getByRole('region', { name: 'Content Studio' });
   const button = (name) => studio.getByRole('button', { name, exact: true });

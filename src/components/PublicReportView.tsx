@@ -92,7 +92,7 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
   ];
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-clarity-mask="true">
       <header className="topbar anim-up">
         <div className="topbar-main-row">
           <div className="brand">

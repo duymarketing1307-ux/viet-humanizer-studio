@@ -216,7 +216,7 @@ export default function BrandVoiceModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" data-clarity-mask="true" onClick={onClose}>
       <div
         ref={dialogRef}
         className="modal-card modal-wide"

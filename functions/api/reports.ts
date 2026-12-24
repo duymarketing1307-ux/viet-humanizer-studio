@@ -143,7 +143,7 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
 
   const title = (body.title || 'Báo cáo chất lượng bài viết SEO').trim().slice(0, 160);
   const brandName = (body.brandName || user.fullName || 'Viet Humanizer Studio').trim().slice(0, 80);
-  const slug = `rpt_${randomHex(5)}`;
+  const slug = `rpt_${randomHex(16)}`;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
 

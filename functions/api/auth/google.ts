@@ -4,10 +4,19 @@ import {
   buildSessionCookie,
   createSession,
   hashPassword,
-  isConfiguredAdminEmail,
   jsonResponse,
   randomHex,
+  rateLimitedResponse,
+  syncAdminRole,
+  type DbUserRow,
 } from '../../_lib/saas';
+import {
+  canonicalEmail,
+  clientIp,
+  getAccountSecurity,
+  grantTrialOnce,
+  withinRateLimit,
+} from '../../_lib/security';
 
 interface GoogleAuthEnv extends EmailEnv {
   GOOGLE_CLIENT_ID?: string;
@@ -25,10 +34,6 @@ interface GoogleTokenInfo {
   name?: string;
   sub?: string;
 }
-
-const TRIAL_DAYS = 7;
-const REFERRAL_NEW_USER_BONUS_DAYS = 3;
-const REFERRAL_INVITER_REWARD_DAYS = 7;
 
 export const onRequestPost: PagesFunction<GoogleAuthEnv> = async ({ request, env }) => {
   if (!env.DB) {
@@ -51,6 +56,10 @@ export const onRequestPost: PagesFunction<GoogleAuthEnv> = async ({ request, env
 
   if (idToken.length < 40) {
     return jsonResponse({ error: 'Thiếu mã xác thực Google (idToken).' }, 400);
+  }
+
+  if (!(await withinRateLimit(env.DB, [{ scope: 'google-ip', id: clientIp(request), limit: 60, windowSeconds: 900 }]))) {
+    return rateLimitedResponse('Mạng này vừa đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút.');
   }
 
   // Load configured Google Client ID from env or app_settings
@@ -88,130 +97,73 @@ export const onRequestPost: PagesFunction<GoogleAuthEnv> = async ({ request, env
     return jsonResponse({ error: 'Xác thực Google không khớp ứng dụng hoặc email chưa xác minh.' }, 401);
   }
 
-  const now = new Date();
-  const nowIso = now.toISOString();
+  const nowIso = new Date().toISOString();
   const googleName = String(info.name || '').trim().slice(0, 80) || email.split('@')[0];
 
   try {
-    const existing = await env.DB.prepare(
-      'SELECT id, email, full_name, role, plan, plan_expires_at FROM users WHERE email = ?'
-    )
-      .bind(email)
-      .first<{
-        id: string;
-        email: string;
-        full_name: string;
-        role: string;
-        plan: string;
-        plan_expires_at: string | null;
-      }>();
+    const loadAccount = (id: string) =>
+      env.DB!.prepare('SELECT id, email, full_name, role, plan, plan_expires_at FROM users WHERE id = ?')
+        .bind(id)
+        .first<DbUserRow>();
+
+    const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>();
+    const userId = existing?.id || `u_${randomHex(12)}`;
+    let trialDays = 0;
 
     if (existing) {
-      await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(nowIso, existing.id).run();
-      const sessionToken = await createSession(env.DB, existing.id, request);
-      const profile = await buildAuthUserProfile(env.DB, existing);
-      return jsonResponse(
-        {
-          authenticated: true,
-          isNewUser: false,
-          user: profile,
-          message: `Đăng nhập Google thành công! Chào mừng quay trở lại, ${profile.fullName}.`,
-        },
-        200,
-        { 'Set-Cookie': buildSessionCookie(request, sessionToken) }
-      );
-    }
-
-    // Create new account via Google 1-click sign-up with 7 (or 10) days Pro trial
-    const userId = `u_${randomHex(12)}`;
-    const { hash, salt } = await hashPassword(randomHex(24));
-    const isAdmin = isConfiguredAdminEmail(email, env);
-    const role = isAdmin ? 'admin' : 'user';
-    const plan = isAdmin ? 'premium' : 'trial';
-
-    let referrerUserId: string | null = null;
-    if (!isAdmin && incomingRefCode.length >= 5) {
-      try {
-        const refRow = await env.DB.prepare('SELECT user_id FROM referral_codes WHERE code = ?')
-          .bind(incomingRefCode)
-          .first<{ user_id: string }>();
-        if (refRow?.user_id) referrerUserId = refRow.user_id;
-      } catch {
-        // ignore
+      const proof = await getAccountSecurity(env.DB, userId);
+      if (proof && !proof.verified_at) {
+        // Someone opened this account without proving the mailbox. Google just did, so the
+        // earlier password and every earlier session stop working.
+        const { hash, salt } = await hashPassword(randomHex(24));
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+          env.DB.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?').bind(hash, salt, userId),
+          env.DB.prepare("UPDATE account_security SET verified_at = ?, code_hash = '' WHERE user_id = ?").bind(nowIso, userId),
+        ]);
+        trialDays = await grantTrialOnce(env.DB, userId);
       }
+      await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(nowIso, userId).run();
+    } else {
+      const { hash, salt } = await hashPassword(randomHex(24));
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO users (id, email, full_name, password_hash, password_salt, role, plan, plan_expires_at, created_at, last_login_at)
+           VALUES (?, ?, ?, ?, ?, 'user', 'free', NULL, ?, ?)`
+        ).bind(userId, email, googleName, hash, salt, nowIso, nowIso),
+        env.DB.prepare(
+          'INSERT INTO account_security (user_id, canonical_email, verified_at, referral_code) VALUES (?, ?, ?, ?)'
+        ).bind(userId, canonicalEmail(email), nowIso, incomingRefCode),
+      ]);
     }
 
-    const totalTrialDays = referrerUserId ? TRIAL_DAYS + REFERRAL_NEW_USER_BONUS_DAYS : TRIAL_DAYS;
-    const planExpiresAt = isAdmin
-      ? null
-      : new Date(now.getTime() + totalTrialDays * 24 * 60 * 60 * 1000).toISOString();
-
-    await env.DB.prepare(
-      `INSERT INTO users (id, email, full_name, password_hash, password_salt, role, plan, plan_expires_at, created_at, last_login_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(userId, email, googleName, hash, salt, role, plan, planExpiresAt, nowIso, nowIso)
-      .run();
-
-    if (referrerUserId && referrerUserId !== userId) {
-      try {
-        await env.DB.prepare(
-          `INSERT INTO referrals (id, referrer_user_id, referred_user_id, code, reward_days, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        )
-          .bind(`ref_${randomHex(8)}`, referrerUserId, userId, incomingRefCode, REFERRAL_INVITER_REWARD_DAYS, nowIso)
-          .run();
-
-        const inviter = await env.DB.prepare('SELECT plan, role, plan_expires_at FROM users WHERE id = ?')
-          .bind(referrerUserId)
-          .first<{ plan: string; role: string; plan_expires_at: string | null }>();
-        if (inviter && inviter.role !== 'admin') {
-          const baseMs =
-            inviter.plan_expires_at && Date.parse(inviter.plan_expires_at) > Date.now()
-              ? Date.parse(inviter.plan_expires_at)
-              : Date.now();
-          const newExp = new Date(baseMs + REFERRAL_INVITER_REWARD_DAYS * 24 * 60 * 60 * 1000).toISOString();
-          const nextPlan = inviter.plan === 'free' ? 'pro' : inviter.plan;
-          await env.DB.prepare('UPDATE users SET plan = ?, plan_expires_at = ? WHERE id = ?')
-            .bind(nextPlan, newExp, referrerUserId)
-            .run();
-        }
-      } catch {
-        // non-blocking
-      }
+    let account = await syncAdminRole(env.DB, (await loadAccount(userId))!, env);
+    if (!existing && account.role !== 'admin') {
+      trialDays = await grantTrialOnce(env.DB, userId);
+      account = (await loadAccount(userId))!;
     }
-
-    // Fire welcome email non-blockingly if Resend is configured
-    try {
-      await sendWelcomeTrialEmail(env, { to: email, fullName: googleName, trialDays: totalTrialDays });
-    } catch {
-      // non-blocking
+    if (trialDays) {
+      await sendWelcomeTrialEmail(env, { to: email, fullName: googleName, trialDays }).catch(() => {});
     }
 
     const sessionToken = await createSession(env.DB, userId, request);
-    const profile = await buildAuthUserProfile(env.DB, {
-      id: userId,
-      email,
-      full_name: googleName,
-      role,
-      plan,
-      plan_expires_at: planExpiresAt,
-    });
+    const profile = await buildAuthUserProfile(env.DB, account, env);
+    const message =
+      profile.role === 'admin'
+        ? 'Đăng nhập Quản trị viên (Admin) bằng Google thành công!'
+        : trialDays
+          ? `Đã xác minh email qua Google. Bạn được tặng ${trialDays} ngày Dùng thử Pro miễn phí (0đ).`
+          : existing
+            ? `Đăng nhập Google thành công! Chào mừng quay trở lại, ${profile.fullName}.`
+            : 'Đã tạo tài khoản Free. Hộp thư này đã nhận gói dùng thử trước đó.';
 
     return jsonResponse(
-      {
-        authenticated: true,
-        isNewUser: true,
-        user: profile,
-        message: isAdmin
-          ? 'Đăng nhập Quản trị viên (Admin) bằng Google thành công!'
-          : `Đăng ký Google thành công! Bạn được tặng ngay ${totalTrialDays} ngày Dùng thử Pro miễn phí (0đ).`,
-      },
-      201,
+      { authenticated: true, isNewUser: !existing, user: profile, message },
+      existing ? 200 : 201,
       { 'Set-Cookie': buildSessionCookie(request, sessionToken) }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Lỗi máy chủ khi đăng nhập Google';
-    return jsonResponse({ error: `Không thể đăng nhập Google: ${msg}` }, 500);
+    console.error('google sign-in failed', err instanceof Error ? err.message : err);
+    return jsonResponse({ error: 'Không thể đăng nhập Google lúc này. Vui lòng thử lại sau ít phút.' }, 500);
   }
 };

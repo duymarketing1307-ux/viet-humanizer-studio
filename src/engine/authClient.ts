@@ -6,6 +6,8 @@ export interface AuthResponse {
   user: AuthUserProfile | null;
   message?: string;
   error?: string;
+  /** False when the server could not send the 6-digit code. */
+  verificationEmailSent?: boolean;
 }
 
 export interface UpgradeOrderItem {
@@ -79,7 +81,8 @@ export interface PaymentConfigAdmin {
   bankCode: string;
   accountNumber: string;
   accountName: string;
-  webhookKey: string;
+  /** Last four characters of the saved key. */
+  webhookKeyHint: string;
   webhookConfigured: boolean;
   configured: boolean;
   webhookUrl: string;
@@ -122,6 +125,14 @@ export interface Funnel7dStats {
   topSources: Array<{ source: string; count: number }>;
 }
 
+export interface AdminAuditItem {
+  id: string;
+  action: string;
+  target: string;
+  detail: string;
+  createdAt: string;
+}
+
 export interface AdminDashboardData {
   summary: {
     monthKey: string;
@@ -139,6 +150,7 @@ export interface AdminDashboardData {
   growthConfig?: GrowthConfigAdmin;
   funnel7d?: Funnel7dStats;
   recentTransactions?: PaymentTransactionItem[];
+  auditLog?: AdminAuditItem[];
 }
 
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthResponse> {
@@ -169,6 +181,26 @@ export async function registerAccount(payload: {
     throw new Error(data.error || `Không thể đăng ký tài khoản (HTTP ${res.status})`);
   }
   return data;
+}
+
+/** Confirms the signed-in account's email, or asks for a new code. */
+export async function verifyEmail(
+  payload: { code: string } | { resend: true }
+): Promise<{ user: AuthUserProfile | null; message: string; trialDays?: number }> {
+  const res = await fetch('/api/auth/verify', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as {
+    user?: AuthUserProfile | null;
+    message?: string;
+    trialDays?: number;
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error || `Không thể xác nhận email (HTTP ${res.status})`);
+  return { user: data.user || null, message: data.message || '', trialDays: data.trialDays };
 }
 
 export async function loginAccount(payload: { email: string; password: string }): Promise<AuthResponse> {

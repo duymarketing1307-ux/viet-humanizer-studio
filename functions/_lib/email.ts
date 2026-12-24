@@ -104,6 +104,24 @@ export async function sendTransactionalEmail(
   }
 }
 
+export async function sendVerificationEmail(
+  env: EmailEnv,
+  params: { to: string; fullName: string; code: string }
+): Promise<boolean> {
+  const cfg = await loadEmailConfig(env);
+  const html = wrapEmailLayout(
+    'Mã xác nhận email của bạn',
+    `<p style="margin:0 0 12px;">Xin chào <strong>${escapeHtml(params.fullName || 'bạn')}</strong>,</p>
+     <p style="margin:0 0 12px;">Nhập mã sau trên Viet Humanizer để xác nhận email và nhận gói dùng thử Pro:</p>
+     <p style="margin:0 0 12px;font-size:30px;font-weight:800;letter-spacing:6px;color:#181c25;">${params.code}</p>
+     <p style="margin:0;">Mã có hiệu lực trong 15 phút. Nếu bạn không đăng ký, hãy bỏ qua email này và không gửi mã cho bất kỳ ai.</p>`,
+    cfg.zaloUrl
+  );
+  const out = await sendTransactionalEmail(env, params.to, `${params.code} là mã xác nhận Viet Humanizer`, html);
+  if (!out.sent) console.error('verification email not sent', out.error);
+  return out.sent;
+}
+
 export async function sendWelcomeTrialEmail(
   env: EmailEnv,
   params: { to: string; fullName: string; trialDays: number }

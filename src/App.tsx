@@ -64,6 +64,7 @@ import {
 } from './engine/studioStorage';
 import type { PlagiarismReport } from './engine/plagiarism';
 import { SAMPLE_DEMO_TEXT } from './data/sampleText';
+import { SHOWCASE } from './data/showcase';
 import PlagiarismChecker from './components/PlagiarismChecker';
 import BrandVoiceModal from './components/BrandVoiceModal';
 import HistoryModal from './components/HistoryModal';
@@ -835,7 +836,7 @@ export default function App() {
         <span className="floating-zalo-text">Hỗ trợ · 0919 113 630</span>
       </a>
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" data-clarity-mask="true">{toast}</div>}
       </>
     );
   }
@@ -877,7 +878,7 @@ export default function App() {
                         ? `TRIAL ${currentUser.daysLeft ?? 7}N`
                         : currentUser.plan.toUpperCase()}
                   </span>
-                  <span className="user-nav-name">{currentUser.fullName}</span>
+                  <span className="user-nav-name" data-clarity-mask="true">{currentUser.fullName}</span>
                 </button>
               ) : (
                 <button type="button" className="btn btn-primary btn-sm topbar-cta-btn" onClick={() => openAuthGate('register')}>
@@ -953,7 +954,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.1.6'}
+                v{serverStatus?.version || '7.2.0'}
               </span>
             </div>
 
@@ -1146,6 +1147,7 @@ export default function App() {
       </section>
 
       <div
+        data-clarity-mask="true"
         className={activeAppTab === 'humanizer' ? 'tab-stage' : undefined}
         style={{ display: activeAppTab === 'humanizer' ? 'block' : 'none' }}
         aria-hidden={activeAppTab !== 'humanizer'}
@@ -1882,6 +1884,7 @@ export default function App() {
       </div>
 
       <div
+        data-clarity-mask="true"
         className={activeAppTab === 'plagiarism' ? 'tab-stage' : undefined}
         style={{ display: activeAppTab === 'plagiarism' ? 'block' : 'none' }}
         aria-hidden={activeAppTab !== 'plagiarism'}
@@ -1913,6 +1916,7 @@ export default function App() {
       </div>
 
       <div
+        data-clarity-mask="true"
         className={activeAppTab === 'serp' ? 'tab-stage' : undefined}
         style={{ display: activeAppTab === 'serp' ? 'block' : 'none' }}
         aria-hidden={activeAppTab !== 'serp'}
@@ -1982,41 +1986,33 @@ export default function App() {
           }}/>
       ))}
       {/* Before vs After Real Conversion Showcase */}
-      <section className="ba-showcase" aria-label="Ví dụ thực tế trước và sau khi dùng Viet Humanizer">
+      <section className="ba-showcase" aria-label="Ví dụ minh họa trước và sau khi biên tập">
         <div className="ba-head">
-          <span className="ba-pill">Hiệu quả thực tế · Giữ trọn 100% số liệu &amp; từ khóa</span>
-          <h2>So sánh Trước &amp; Sau 1 chạm trên Viet Humanizer</h2>
+          <span className="ba-pill">Ví dụ minh họa · Giữ nguyên số liệu của bản gốc</span>
+          <h2>So sánh đoạn văn trước &amp; sau khi biên tập</h2>
           <p>
-            Xem cách hệ thống biến đoạn văn ChatGPT khô cứng, dễ bị báo oan AI thành văn phong tự nhiên như biên tập viên
-            viết thực địa mà không sai lệch một con số nào.
+            Điểm bên dưới do chính bộ chấm của Viet Humanizer tính từ hai đoạn văn này. Bạn có thể dán từng đoạn vào công cụ
+            để tự kiểm tra. Đây là điểm theo tiêu chí nội bộ, không phải kết quả của GPTZero hay Turnitin.
           </p>
         </div>
 
         <div className="ba-grid">
           <article className="ba-card ba-before">
             <div className="ba-card-top">
-              <strong>Trước khi xử lý (Bản nháp AI gốc)</strong>
-              <span className="ba-badge-bad">Tự nhiên 38/100 · Báo oan AI 86%</span>
+              <strong>Trước (bản nháp nhiều câu sáo rỗng)</strong>
+              <span className="ba-badge-bad">Tự nhiên {SHOWCASE.before.score}/100 · Báo oan AI {SHOWCASE.before.risk}%</span>
             </div>
-            <p className="ba-sample">
-              &ldquo;Trong bối cảnh thị trường bất động sản ngày càng phát triển mạnh mẽ, dự án sở hữu vị trí đắc địa với
-              diện tích 12,5 ha và mật độ xây dựng 28% không chỉ mang đến không gian sống đẳng cấp mà còn mở ra cơ hội đầu
-              tư sinh lời vượt trội cho mọi khách hàng.&rdquo;
-            </p>
+            <p className="ba-sample">&ldquo;{SHOWCASE.before.text}&rdquo;</p>
             <div className="ba-notes">Lỗi thường gặp: Mở câu sáo rỗng, câu thắt nơ &ldquo;không chỉ... mà còn&rdquo;, giọng quảng cáo thổi phồng.</div>
           </article>
 
           <article className="ba-card ba-after">
             <div className="ba-card-top">
-              <strong>Sau 1 chạm Viet Humanizer</strong>
-              <span className="ba-badge-good">Tự nhiên 96/100 · Báo oan AI 5%</span>
+              <strong>Sau khi biên tập</strong>
+              <span className="ba-badge-good">Tự nhiên {SHOWCASE.after.score}/100 · Báo oan AI {SHOWCASE.after.risk}%</span>
             </div>
-            <p className="ba-sample">
-              &ldquo;Trên quỹ đất rộng 12,5 ha, chủ đầu tư chỉ dành 28% diện tích cho khối công trình, phần lớn diện tích
-              còn lại ưu tiên cho cây xanh và lối dạo bộ. Với người mua ở thực, tỷ lệ xây dựng thấp giúp không gian đỡ bí
-              bách; còn nhà đầu tư dễ thanh khoản hơn nhờ yếu tố thoáng mật độ.&rdquo;
-            </p>
-            <div className="ba-notes">✓ Khóa nguyên số liệu (12,5 ha · 28%) · Ngắt nhịp câu linh hoạt · Chuẩn E-E-A-T Google.</div>
+            <p className="ba-sample">&ldquo;{SHOWCASE.after.text}&rdquo;</p>
+            <div className="ba-notes">✓ Giữ số liệu 12,5 ha và 28% · Bỏ lời hứa lợi nhuận không có căn cứ · Không thêm tiện ích ngoài bản gốc.</div>
           </article>
         </div>
 
@@ -2329,7 +2325,7 @@ export default function App() {
         <span className="floating-zalo-text">Hỗ trợ · 0919 113 630</span>
       </a>
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" data-clarity-mask="true">{toast}</div>}
     </div>
   );
 }
@@ -2410,7 +2406,7 @@ function SettingsModal({
           : '';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" data-clarity-mask="true" onClick={onClose}>
       <div
         ref={dialogRef}
         className="modal-card"

@@ -1,5 +1,6 @@
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
+import { openLocalTrial } from './local-trial.mjs';
 
 // Sharing a scorecard creates a record. Use a disposable account in local D1.
 const base = 'http://127.0.0.1:5192';
@@ -10,6 +11,7 @@ try {
   const draftB = 'Lịch nội dung cho tháng mới gồm bài hướng dẫn và bài so sánh. Người phụ trách kiểm tra từng tiêu đề trước khi gửi cho khách hàng.';
   const account = { email: crypto.randomUUID()+'@example.test', password: crypto.randomUUID() };
   assert.equal((await p.request.post(base+'/api/auth/register', {data: account})).status(), 201);
+  openLocalTrial(account.email);
   const source = await browser.newPage();
   await source.setContent('<p>'+draftB+'</p>');
   const pdf = await source.pdf();

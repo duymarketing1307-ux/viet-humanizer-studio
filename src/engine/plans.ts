@@ -78,7 +78,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
     id: 'trial',
     name: 'Dùng thử Pro (7 ngày)',
     badge: 'Tặng ngay 0đ',
-    tagline: 'Tự động tặng khi đăng ký tài khoản mới — mở khóa gần như trọn bộ tính năng Pro trong 7 ngày.',
+    tagline: 'Tặng cho tài khoản mới sau khi xác nhận email — mở khóa gần như trọn bộ tính năng Pro trong 7 ngày.',
     monthlyPriceVnd: 0,
     yearlyMonthlyEquivalentVnd: 0,
     yearlyTotalVnd: 0,
@@ -264,6 +264,8 @@ export interface AuthUserProfile {
   trialJustExpired?: boolean;
   limits: PlanLimits;
   usage: UsageSnapshot;
+  /** True until an email sign-up proves it owns the mailbox. */
+  needsEmailVerification?: boolean;
   referralCode?: string;
   referralStats?: {
     invitedCount: number;

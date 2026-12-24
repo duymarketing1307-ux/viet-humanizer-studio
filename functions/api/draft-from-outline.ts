@@ -1,4 +1,4 @@
-import { enforceServerQuota, jsonResponse, type SaasEnv } from '../_lib/saas';
+import { enforceServerQuota, jsonResponse, refundUsage, type SaasEnv } from '../_lib/saas';
 
 interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
@@ -53,6 +53,9 @@ function toVietnameseSlug(raw: string): string {
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  if (Number(request.headers.get('Content-Length')) > 60_000) {
+    return jsonResponse({ error: 'Dàn ý quá dài. Vui lòng rút gọn.' }, 413);
+  }
   let body: DraftFromOutlineRequest;
   try {
     body = (await request.json()) as DraftFromOutlineRequest;
@@ -125,8 +128,9 @@ ${faqs.length ? faqs.map((q) => `- ${q}`).join('\n') : '(Tạo 3–4 câu hỏi 
 
 Hãy viết hoàn chỉnh bài viết SEO chuẩn E-E-A-T bằng Markdown.`;
 
+  const mayChooseModel = usingByok || gate.user?.role === 'admin';
   const models = [
-    (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim(),
+    ((mayChooseModel && body.model) || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim(),
     'gemini-3.8-flash',
     'gemini-3.5-flash',
     'gemini-3-flash-preview',
@@ -186,5 +190,6 @@ Hãy viết hoàn chỉnh bài viết SEO chuẩn E-E-A-T bằng Markdown.`;
     }
   }
 
+  if (!usingByok) await refundUsage(env, gate.user, 'humanize', targetWords);
   return jsonResponse({ error: `Không thể tạo bài nháp lúc này (${lastErr}). Vui lòng thử lại.` }, 502);
 };
