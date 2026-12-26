@@ -318,8 +318,8 @@ export default function PlagiarismChecker({
       setErrorMsg('Nội dung quá ngắn (cần tối thiểu 8 từ để quét đạo văn chính xác).');
       return;
     }
-    if (scanMode === 'web' && text.length > 50000) {
-      setErrorMsg('Văn bản vượt quá giới hạn 50.000 ký tự cho chế độ Quét Web. Hãy cắt gọn dưới ~7.000 từ hoặc chuyển sang So sánh Nguồn Trực Tiếp.');
+    if (scanMode === 'web' && text.length > 75000) {
+      setErrorMsg('Văn bản vượt quá giới hạn 75.000 ký tự cho chế độ Quét Web. Hãy chia nhỏ văn bản hoặc chuyển sang So sánh Nguồn Trực Tiếp.');
       return;
     }
     setErrorMsg(null);

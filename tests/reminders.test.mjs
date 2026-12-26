@@ -9,8 +9,8 @@ async function bundle(entry) {
   const b = await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'esm', write: false });
   return import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].contents).toString('base64'));
 }
-const [reminders, cost, ai, track] = await Promise.all(
-  ['_lib/reminders', '_lib/aiCost', '_lib/ai', 'api/track'].map((name) => bundle(`functions/${name}.ts`)),
+const [reminders, cost, ai, track, plagiarism] = await Promise.all(
+  ['_lib/reminders', '_lib/aiCost', '_lib/ai', 'api/track', 'api/plagiarism'].map((name) => bundle(`functions/${name}.ts`)),
 );
 const HOUR = 3600000;
 
@@ -130,4 +130,30 @@ test('Tokens on the server key are priced, a customer key is not counted', async
   assert.equal(out.unpricedCalls, 1);
   // 2 × (1000 × 1.5 + 400 × 7.5) / 1,000,000
   assert.ok(Math.abs(out.costUsd - 0.009) < 1e-9);
+});
+
+test('An article cut off by the model is an error, not a finished article', async (t) => {
+  const s = site(t);
+  s.env.GEMINI_RELAY.fetch = async () =>
+    Response.json({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Bài viết dở' }] } }] });
+  const out = await ai.generateText(s.env, { feature: 'humanize', systemPrompt: '', userPrompt: 'x' });
+  assert.equal(out.ok, false);
+  assert.equal(out.status, 422);
+});
+
+test('Web searches on the server key are counted, on a customer key they are not', async (t) => {
+  const s = site(t);
+  const db = s.env.DB;
+  globalThis.fetch = async () => Response.json({});
+  const scan = (headers) => {
+    // Without a database the quota check passes, so the counter is attached after it.
+    const env = { GEMINI_API_KEY: 'server-key', GEMINI_RELAY: { fetch: async (...a) => ((env.DB = db), relay(...a)) } };
+    const relay = s.env.GEMINI_RELAY.fetch;
+    const body = JSON.stringify({ text: 'Căn hộ này cách trường học gần nhất khoảng năm trăm mét theo đường bộ.' });
+    return plagiarism.onRequestPost({ request: new Request('https://example.test/', { method: 'POST', headers, body }), env });
+  };
+  assert.equal((await scan({})).status, 200);
+  assert.equal((await scan({ 'X-Custom-Api-Key': 'customer-key' })).status, 200);
+  const { byFeature } = await cost.loadAiCostSummary(db);
+  assert.deepEqual(byFeature.map((f) => [f.feature, f.calls]), [['plagiarism', 1]]);
 });

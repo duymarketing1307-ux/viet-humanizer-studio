@@ -217,6 +217,11 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
         );
       }
 
+      // A cut-off answer reads like a finished article, so the customer must never receive one.
+      if (result.parsed.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+        return failure('Nội dung quá dài để xử lý trọn vẹn trong một lượt. Vui lòng chia bài thành các phần ngắn hơn.', 422);
+      }
+
       return {
         ok: true,
         text: result.text,

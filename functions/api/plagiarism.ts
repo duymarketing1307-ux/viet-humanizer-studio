@@ -7,8 +7,12 @@ import {
   type CandidateSourceDoc,
   type PlagiarismSensitivity,
 } from '../../src/engine/plagiarism';
+import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
 import { enforceServerQuota, getAuthenticatedUser, type SaasEnv } from '../_lib/saas';
 import { fetchCleanPage, isSafePublicUrl } from './fetch-url';
+
+/** Room for the 12,000 words the largest plan allows. */
+const MAX_TEXT_CHARS = 75_000;
 
 interface Env extends SaasEnv {
   GEMINI_RELAY?: Fetcher;
@@ -217,6 +221,7 @@ async function searchViaGeminiGrounding(
               }>;
             };
           }>;
+          usageMetadata?: GeminiUsage;
           error?: { message?: string };
         } = {};
         try {
@@ -231,6 +236,8 @@ async function searchViaGeminiGrounding(
           continue;
         }
 
+        // Token cost only. Google bills grounded searches separately.
+        if (apiKey === (env.GEMINI_API_KEY || '').trim()) await recordAiUsage(env, 'plagiarism', model, data.usageMetadata);
         workingModel = model;
         succeeded = true;
         const cand = data.candidates?.[0];
@@ -356,8 +363,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!text) {
     return jsonResponse({ error: 'Vui lòng dán nội dung cần kiểm tra đạo văn.' }, 400);
   }
-  if (text.length > 50000) {
-    return jsonResponse({ error: 'Văn bản quá dài (> 50.000 ký tự). Vui lòng chia nhỏ dưới ~7.000 từ mỗi lượt quét.' }, 413);
+  if (text.length > MAX_TEXT_CHARS) {
+    return jsonResponse({ error: 'Văn bản quá dài (> 75.000 ký tự). Vui lòng chia nhỏ trước khi quét.' }, 413);
   }
 
   const sensitivity: PlagiarismSensitivity =

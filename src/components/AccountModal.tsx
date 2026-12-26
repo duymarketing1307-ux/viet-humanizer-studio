@@ -36,6 +36,7 @@ const AI_FEATURE_LABELS: Record<string, string> = {
   outline_draft: 'Bài từ dàn ý',
   fix_sentence: 'Sửa câu',
   serp: 'Phân tích đối thủ',
+  plagiarism: 'Kiểm tra đạo văn',
 };
 
 function QuotaBar({ label, used, limit, isAdmin }: { label: string; used: number; limit: number; isAdmin: boolean }) {
