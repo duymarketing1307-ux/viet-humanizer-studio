@@ -103,7 +103,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowPublicReport: true,
     },
     highlights: [
-      '15 lượt Viết lại tự nhiên chuẩn SEO trong 7 ngày (≤ 3.000 từ/bài)',
+      '15 lượt Viết lại tự nhiên chuẩn SEO trong 7 ngày (≤ 3.000 từ/bài, mỗi 1.500 từ tính 1 lượt)',
       '10 lượt Kiểm tra Đạo văn trực tuyến + Loại trừ URL',
       '5 lượt Phân tích Đối thủ Top 5 Google & Gợi ý Dàn ý',
       'Mở khóa tải lên .docx/.pdf & xuất báo cáo Word / PDF',
@@ -140,7 +140,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowPublicReport: true,
     },
     highlights: [
-      '60 lượt Viết lại tự nhiên & Tạo bài từ dàn ý / tháng',
+      '60 lượt Viết lại tự nhiên & Tạo bài từ dàn ý / tháng (≤ 4.500 từ/bài, mỗi 1.500 từ tính 1 lượt)',
       '50 lượt Kiểm tra Đạo văn Web + Sửa câu đạo văn & mùi AI 1 chạm',
       '30 lượt Phân tích Đối thủ Top 5 Google & Làm mới bài cũ theo URL',
       'Xuất bản WordPress 1 chạm (Meta, Schema FAQ, Google Docs) + Báo cáo Word/PDF',
@@ -177,7 +177,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowPublicReport: true,
     },
     highlights: [
-      '250 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (≤ 4.500 từ/bài)',
+      '250 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (≤ 4.500 từ/bài, mỗi 1.500 từ tính 1 lượt)',
       '200 lượt Kiểm tra Đạo văn Web + Sửa riêng từng câu 1 chạm không giới hạn',
       '120 lượt Phân tích Đối thủ Top 5 & Làm mới bài cũ theo URL',
       '20 Brand Voice dự án + Đăng nháp WordPress 1 chạm + Tiện ích Chrome PenBot',
@@ -214,7 +214,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowPublicReport: true,
     },
     highlights: [
-      '600 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (≤ 4.500 từ/bài)',
+      '600 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (≤ 4.500 từ/bài, mỗi 1.500 từ tính 1 lượt)',
       '500 lượt Kiểm tra Đạo văn Web + 300 lượt Phân tích Đối thủ & Content Refresh',
       '50 Brand Voice tách biệt cho từng khách hàng / dự án + Đồng bộ JSON',
       'Link báo cáo duyệt bài White-Label gắn thương hiệu Agency gửi khách duyệt ngay',

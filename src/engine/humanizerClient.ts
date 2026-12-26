@@ -2,6 +2,7 @@ import { analyzeText, type AuditReport } from './analyzer';
 import type { GrowthPublicConfig } from './analytics';
 import { VOICE_PROFILES, type VoiceProfileId } from './dictionaries';
 import type { HumanizerStep } from './humanizerPrompts';
+import { PARTS_AT_ONCE, splitArticle } from './longArticle';
 import type { BrandVoiceProfile } from './studioStorage';
 
 export type AiProvider = 'gemini' | 'openai' | 'openrouter';
@@ -47,6 +48,8 @@ export interface LlmConfig {
   provider: AiProvider;
   model: string;
   customApiKey?: string;
+  /** Reports how long each AI step took and, for admins, which model answered. */
+  onStep?: (info: string) => void;
 }
 
 export interface PipelineProgress {
@@ -63,6 +66,8 @@ export interface PipelineResult {
   afterAudit: AuditReport;
   criticVerdict: string;
   passesUsed: number;
+  /** Parts of a long article that failed and still hold the original text. */
+  unfinishedParts: number[];
 }
 
 async function callStep(
@@ -76,13 +81,23 @@ async function callStep(
     headers['X-Custom-Api-Key'] = cfg.customApiKey.trim();
   }
 
+  const startedAt = Date.now();
   const res = await fetch('/api/llm', {
     method: 'POST',
     headers,
     body: JSON.stringify({ ...payload, step, runId, provider: cfg.provider, model: cfg.model }),
   });
 
-  const data = (await res.json()) as { text?: string; error?: string; code?: string; runId?: string };
+  const data = (await res.json()) as {
+    text?: string;
+    error?: string;
+    code?: string;
+    runId?: string;
+    model?: string;
+    fallbackFrom?: string;
+  };
+  const model = data.fallbackFrom ? `${data.model} thay ${data.fallbackFrom}` : data.model || `lỗi ${res.status}`;
+  cfg.onStep?.(`P${payload.part} ${step}: ${Math.round((Date.now() - startedAt) / 1000)}s (${model})`);
   if (!res.ok || !data.text) {
     throw new ApiGateError(data.error || `Lỗi kết nối AI API (${res.status})`, res.status, data.code);
   }
@@ -140,7 +155,7 @@ function formatAuditIssuesForPrompt(audit: AuditReport): string {
   return lines.join('\n\n');
 }
 
-export async function runHumanizerPipeline(params: {
+interface PipelineParams {
   sourceText: string;
   voiceId: VoiceProfileId;
   brandVoice?: BrandVoiceProfile | null;
@@ -148,12 +163,89 @@ export async function runHumanizerPipeline(params: {
   config: LlmConfig;
   runCriticPass: boolean;
   onProgress: (p: PipelineProgress) => void;
-}): Promise<PipelineResult> {
+}
+
+/** Rewrites an article, one credit per part. Parts run side by side and are joined in order. */
+export async function runHumanizerPipeline(params: PipelineParams): Promise<PipelineResult> {
+  const { sourceText, keywords, brandVoice, onProgress } = params;
+  const parts = splitArticle(sourceText);
+  if (parts.length === 1) return rewritePart(params, 1, 1);
+
+  const progress = parts.map(() => 0);
+  const results: Array<PipelineResult | null> = parts.map(() => null);
+  let firstError: unknown;
+  let next = 0;
+
+  const worker = async () => {
+    while (next < parts.length) {
+      const i = next++;
+      const run = () =>
+        rewritePart(
+          {
+            ...params,
+            sourceText: parts[i],
+            // Asking for a keyword that this part never mentions would stuff it into every part.
+            keywords: i === 0 ? keywords : keywords.filter((k) => parts[i].toLowerCase().includes(k.toLowerCase())),
+            onProgress: (p) => {
+              progress[i] = p.percent;
+              if (p.phase === 'done') return;
+              onProgress({
+                ...p,
+                detail: `Phần ${i + 1}/${parts.length}: ${p.detail}`,
+                percent: Math.round(progress.reduce((a, b) => a + b, 0) / parts.length),
+              });
+            },
+          },
+          i + 1,
+          parts.length
+        );
+      try {
+        results[i] = await run().catch((err) => {
+          // Try once more only after a server error, because then the credit was returned.
+          if (err instanceof ApiGateError && err.status >= 500) return run();
+          throw err;
+        });
+      } catch (err) {
+        firstError ??= err;
+        progress[i] = 100;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARTS_AT_ONCE }, worker));
+
+  const done = results.filter((r): r is PipelineResult => r !== null);
+  if (!done.length) throw firstError;
+
+  const banned = brandVoice?.bannedPhrases || [];
+  const finalText = results.map((r, i) => (r ? r.finalText : parts[i]).trim()).join('\n\n');
+  const afterAudit = analyzeText(finalText, sourceText, keywords, banned);
+  onProgress({
+    phase: 'done',
+    label: 'Hoàn tất — Bài viết đã sẵn sàng xuất bản',
+    detail: `Độ tự nhiên đạt ${afterAudit.humanScore}/100 · Rủi ro nhận diện máy chỉ còn ${afterAudit.falseFlagRiskPct}%`,
+    percent: 100,
+  });
+  return {
+    beforeAudit: analyzeText(sourceText, undefined, keywords, banned),
+    factSheet: results.map((r, i) => `PHẦN ${i + 1}/${parts.length}\n${r ? r.factSheet : '(giữ nguyên bản gốc)'}`).join('\n\n'),
+    finalText,
+    afterAudit,
+    criticVerdict: done.map((r) => r.criticVerdict).join(' | '),
+    passesUsed: done.reduce((sum, r) => sum + r.passesUsed, 0),
+    unfinishedParts: results.flatMap((r, i) => (r ? [] : [i + 1])),
+  };
+}
+
+async function rewritePart(params: PipelineParams, part: number, parts: number): Promise<PipelineResult> {
   const { sourceText, voiceId, brandVoice, keywords, config, runCriticPass, onProgress } = params;
   const activeVoiceName = brandVoice
     ? `${brandVoice.name} (Brand Voice)`
     : (VOICE_PROFILES.find((v) => v.id === voiceId) || VOICE_PROFILES[0]).name;
   const customBanned = brandVoice?.bannedPhrases || [];
+  // Only the first part carries the article's H1. Later parts are scored as if it were above them.
+  const clean = (raw: string) => (part > 1 ? cleanMarkdownOutput(raw).replace(/^# /gm, '## ') : cleanMarkdownOutput(raw));
+  const audited = (text: string) =>
+    analyzeText(part > 1 ? `# ${keywords[0] || 'Nội dung chi tiết của bài viết'}\n\n${text}` : text, sourceText, keywords, customBanned);
 
   // PHA 0: Audit gốc 5 trục
   onProgress({
@@ -172,7 +264,7 @@ export async function runHumanizerPipeline(params: {
     percent: 28,
   });
 
-  const shared = { voiceId, brandVoice: brandVoice || null, keywords, words: beforeAudit.summary.totalWords };
+  const shared = { voiceId, brandVoice: brandVoice || null, keywords, words: beforeAudit.summary.totalWords, part, parts };
   const phase1Res = await callStep(config, 'factsheet', { ...shared, sourceText });
   const factSheet = phase1Res.text;
   const runId = phase1Res.runId;
@@ -186,8 +278,8 @@ export async function runHumanizerPipeline(params: {
   });
 
   const phase2Res = await callStep(config, 'draft', { ...shared, factSheet }, runId);
-  let draft = cleanMarkdownOutput(phase2Res.text);
-  let audit = analyzeText(draft, sourceText, keywords, customBanned);
+  let draft = clean(phase2Res.text);
+  let audit = audited(draft);
   let passesUsed = 1;
 
   const isNearPerfect = (a: AuditReport) =>
@@ -224,8 +316,8 @@ export async function runHumanizerPipeline(params: {
         },
         runId
       );
-      const candidate = cleanMarkdownOutput(candRes.text);
-      const candAudit = analyzeText(candidate, sourceText, keywords, customBanned);
+      const candidate = clean(candRes.text);
+      const candAudit = audited(candidate);
       const improved =
         candAudit.humanScore > audit.humanScore ||
         (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct);
@@ -270,8 +362,8 @@ export async function runHumanizerPipeline(params: {
         });
 
         const patchCall = await callStep(config, 'surgery', { ...shared, draft, report: criticRes }, runId);
-        const patched = cleanMarkdownOutput(patchCall.text);
-        const patchedAudit = analyzeText(patched, sourceText, keywords, customBanned);
+        const patched = clean(patchCall.text);
+        const patchedAudit = audited(patched);
         if (
           patchedAudit.humanScore >= audit.humanScore &&
           patchedAudit.falseFlagRiskPct <= audit.falseFlagRiskPct &&
@@ -302,6 +394,7 @@ export async function runHumanizerPipeline(params: {
     afterAudit: audit,
     criticVerdict,
     passesUsed,
+    unfinishedParts: [],
   };
 }
 

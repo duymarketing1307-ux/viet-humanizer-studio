@@ -248,6 +248,15 @@ test('Word limits come from the article, not from a number the browser sends', a
   assert.equal(big.status, 413);
 });
 
+test('An article longer than one part is refused before it costs a credit', async (t) => {
+  const s = site(t);
+  const { cookie } = await s.googleSignIn('writer@gmail.com');
+  const res = await s.post(llm, { step: 'factsheet', sourceText: 'từ '.repeat(1801) }, { cookie });
+  assert.equal(res.status, 400);
+  assert.match(res.data.error, /tải lại trang/);
+  assert.equal(s.ai.calls.length, 0);
+});
+
 test('A failed rewrite returns its credit once', async (t) => {
   const s = site(t);
   const { cookie } = await s.googleSignIn('writer@gmail.com');

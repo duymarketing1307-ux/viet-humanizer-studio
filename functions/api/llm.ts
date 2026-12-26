@@ -9,6 +9,7 @@ import {
   sha256Hex,
 } from '../_lib/saas';
 import { tokenizeWords } from '../../src/engine/analyzer';
+import { MAX_PART_WORDS } from '../../src/engine/longArticle';
 import { VOICE_PROFILES, type VoiceProfileId } from '../../src/engine/dictionaries';
 import {
   buildHumanizerPrompt,
@@ -66,6 +67,10 @@ function readBrandVoice(value: unknown): PromptBrandVoice | null {
   };
 }
 
+function readCount(value: unknown): number {
+  return Math.min(20, Math.max(1, Math.floor(Number(value)) || 1));
+}
+
 function tooLong(): Response {
   return jsonResponse({ error: 'Nội dung quá dài (> 48.000 ký tự). Vui lòng chia nhỏ bài viết.' }, 413);
 }
@@ -100,9 +105,16 @@ export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
     draft: readText(body.draft, MAX_PROMPT_CHARS + 1),
     report: readText(body.report, 12_000),
     includeFactSheet: body.includeFactSheet === true,
+    parts: readCount(body.parts),
+    part: Math.min(readCount(body.part), readCount(body.parts)),
   };
   const required = step === 'factsheet' ? input.sourceText : step === 'draft' ? input.factSheet : input.draft;
   if (!required) return jsonResponse({ error: 'Thiếu nội dung đầu vào.' }, 400);
+
+  // A longer text would come back shortened. Current pages split it, one credit per part.
+  if (step === 'factsheet' && input.words > MAX_PART_WORDS) {
+    return jsonResponse({ error: 'Phiên bản trang đã cũ. Vui lòng tải lại trang (F5) rồi thử lại.' }, 400);
+  }
 
   // Reject oversized work before a credit is spent.
   const promptLength = () => {

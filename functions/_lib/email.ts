@@ -134,7 +134,7 @@ export async function sendWelcomeTrialEmail(
     `<p style="margin:0 0 12px;">Xin chào <strong>${name}</strong>,</p>
      <p style="margin:0 0 12px;">Tài khoản của bạn đã được kích hoạt sẵn <strong>${params.trialDays} ngày Dùng thử Pro miễn phí (0đ)</strong> gồm:</p>
      <ul style="margin:0 0 16px;padding-left:20px;">
-       <li><strong>15 lượt Viết lại tự nhiên</strong> giữ trọn số liệu &amp; từ khóa SEO (≤ 3.000 từ/bài)</li>
+       <li><strong>15 lượt Viết lại tự nhiên</strong> giữ trọn số liệu &amp; từ khóa SEO (≤ 3.000 từ/bài, mỗi 1.500 từ tính 1 lượt)</li>
        <li><strong>10 lượt Kiểm tra Đạo văn trực tuyến</strong> + loại trừ URL chính chủ</li>
        <li><strong>5 lượt Phân tích Đối thủ Top 5 Google</strong> &amp; lập dàn ý chuẩn E-E-A-T</li>
        <li>Nhập/xuất Word (.docx), PDF Scorecard &amp; 2 hồ sơ Brand Voice riêng</li>

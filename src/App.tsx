@@ -82,6 +82,7 @@ import {
   useSimulatedProgress,
   type ProgressStage,
 } from './components/PenBotMascot';
+import { creditsFor, PARTS_AT_ONCE, WORDS_PER_CREDIT } from './engine/longArticle';
 
 import type { Article, Seed } from './editorial/model';
 import type { Transfer } from './editorial/Workspace';
@@ -431,6 +432,8 @@ export default function App() {
   );
 
   const sourceWordCount = useMemo(() => tokenizeWords(sourceText).length, [sourceText]);
+  const creditsNeeded = creditsFor(sourceWordCount);
+  const [stepLog, setStepLog] = useState<string[]>([]);
   const activeBannedPhrases = useMemo(
     () => activeBrandVoice?.bannedPhrases || [],
     [activeBrandVoice]
@@ -623,11 +626,28 @@ export default function App() {
       );
       return;
     }
+    if (saasAuthEnabled && currentUser && !isAdmin) {
+      const { maxHumanizeWords, humanizeRunsPerMonth } = currentUser.limits;
+      if (sourceWordCount > maxHumanizeWords) {
+        openUpgradeGate(
+          `Bài có ${sourceWordCount.toLocaleString('vi-VN')} từ, vượt mức ${maxHumanizeWords.toLocaleString('vi-VN')} từ mỗi bài của gói ${currentUser.planLabel}. Hãy chia thành nhiều bài hoặc chọn gói cao hơn.`
+        );
+        return;
+      }
+      const creditsLeft = Math.max(0, humanizeRunsPerMonth - currentUser.usage.humanizeRuns);
+      if (creditsNeeded > 1 && creditsNeeded > creditsLeft) {
+        openUpgradeGate(
+          `Bài này cần ${creditsNeeded} lượt Viết lại (mỗi ${WORDS_PER_CREDIT.toLocaleString('vi-VN')} từ tính 1 lượt), nhưng bạn còn ${creditsLeft} lượt.`
+        );
+        return;
+      }
+    }
     setErrorMsg(null);
     setRunStartedAt(Date.now());
     setLastShareUrl(null);
     setIsRunning(true);
     setManualAudit(null);
+    setStepLog([]);
     setActiveRightTab('output');
 
     try {
@@ -641,6 +661,7 @@ export default function App() {
               provider: settings.provider,
               model: settings.model,
               customApiKey: settings.customApiKey,
+              onStep: (info) => setStepLog((log) => [...log, info]),
             }
           : {
               provider: 'gemini',
@@ -670,6 +691,11 @@ export default function App() {
       );
       setHistoryItems(nextHistory);
       void refreshCurrentUser();
+      if (res.unfinishedParts.length) {
+        setErrorMsg(
+          `Phần ${res.unfinishedParts.join(', ')}/${creditsNeeded} của bài chưa viết lại được nên vẫn giữ nguyên bản gốc. Các phần còn lại đã xong. Bạn có thể dán riêng phần đó để viết lại sau.`
+        );
+      }
       showToast(`Hoàn tất! Điểm tự nhiên ${res.afterAudit.humanScore}/100 · Báo oan ${res.afterAudit.falseFlagRiskPct}%`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi xử lý bài viết.';
@@ -948,7 +974,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.3.4'}
+                v{serverStatus?.version || '7.3.5'}
               </span>
             </div>
 
@@ -1194,13 +1220,20 @@ export default function App() {
 
       {errorMsg && <div className="error-box">{errorMsg}</div>}
 
+      {isAdmin && stepLog.length > 0 && (
+        <details className="tech-details">
+          <summary>Thời gian từng bước AI (chỉ quản trị viên thấy)</summary>
+          <div style={{ fontSize: 12.5 }}>{stepLog.join(' · ')}</div>
+        </details>
+      )}
+
       {isRunning && progress && (
         <PenBotProgress
           title={progress.label}
           detail={progress.detail}
           percent={smoothPct || progress.percent}
           startedAt={runStartedAt ?? undefined}
-          estimatedTotalSec={estimateHumanizeSeconds(sourceWordCount)}
+          estimatedTotalSec={estimateHumanizeSeconds(sourceWordCount / creditsNeeded) * Math.ceil(creditsNeeded / PARTS_AT_ONCE)}
           milestones={['Đánh giá', 'Khóa dữ kiện', 'Viết mới', 'Rà soát & Hoàn thiện']}
           activeMilestoneIdx={
             progress.phase === 'audit'
@@ -1222,7 +1255,9 @@ export default function App() {
             <div className="panel-title">
               <FileText size={17} color="#7444fd" /> Nội dung gốc cần xử lý
             </div>
-            <span className="meta-pill">{sourceWordCount} từ</span>
+            <span className="meta-pill">
+              {sourceWordCount} từ{creditsNeeded > 1 ? ` · viết lại tốn ${creditsNeeded} lượt` : ''}
+            </span>
           </div>
 
           <textarea

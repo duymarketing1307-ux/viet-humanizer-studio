@@ -27,6 +27,9 @@ export interface HumanizerStepInput {
   report: string;
   /** The draft lost facts, so `repair` sees the fact sheet again. */
   includeFactSheet?: boolean;
+  /** Position in a long article that is rewritten in parts. */
+  part?: number;
+  parts?: number;
 }
 
 export interface StepPrompt {
@@ -59,6 +62,16 @@ export function buildHumanizerPrompt(input: HumanizerStepInput): StepPrompt {
       }`
     : '';
 
+  const { part = 1, parts = 1 } = input;
+  const partBlock =
+    parts > 1
+      ? `\n\nĐÂY LÀ PHẦN ${part}/${parts} CỦA MỘT BÀI DÀI (quy định này ưu tiên hơn luật 9):\n${
+          part > 1
+            ? '- Nối tiếp phần trước: KHÔNG viết thẻ H1, KHÔNG viết mở bài hay giới thiệu lại chủ đề. Bắt đầu ngay bằng một thẻ "## H2".\n'
+            : '- Viết 1 thẻ H1 và mở bài cho cả bài.\n'
+        }${part < parts ? '- KHÔNG viết kết bài hay câu tổng kết, vì còn phần sau.\n' : ''}- Chỉ dùng dữ kiện của phần này và viết đủ độ dài yêu cầu, không rút gọn.`
+      : '';
+
   const articleTokens = Math.min(8192, Math.max(2048, Math.round(words * 6)));
 
   if (input.step === 'factsheet') {
@@ -72,7 +85,7 @@ export function buildHumanizerPrompt(input: HumanizerStepInput): StepPrompt {
 4. SEARCH_INTENT_AND_HEADINGS: Gợi ý 1 thẻ H1 (35–75 ký tự, chứa từ khóa chính, không clickbait), câu trả lời trực diện cho 2 câu mở bài Answer-First, và 2–4 thẻ H2 bám sát các câu hỏi con (Query Fan-Out) của người tìm kiếm.
 5. RAW_FACTS_BY_ANGLE: Chia toàn bộ ý chính thành các mảnh dữ kiện ngắn theo mạch thực địa (bỏ sạch mở bài vòng vo, câu hỏi tu từ, khung Thứ nhất..Thứ tư, dẫn nguồn mơ hồ và câu kết tổng kết).
 
-VĂN BẢN GỐC:
+${partBlock ? `${partBlock.trim()}\n\n` : ''}VĂN BẢN GỐC:
 """
 ${sourceText}
 """`,
@@ -127,7 +140,7 @@ ${brandVoice?.toneRule ? brandVoice.toneRule : profile.promptRule}${brandBlock}
    - Rải từ khóa chính tự nhiên (mật độ 0.5% – 2.8%, TUYỆT ĐỐI không nhồi nhét > 3.2%).
 10. DÀY DỮ KIỆN THẬT + NGOẶC ĐƠN/NGOẶC KÉP + BẢO TOÀN 100% SỐ LIỆU: >= 75% câu có mỏ neo thật, có ngoặc kép "..." hoặc ngoặc đơn (...). Cấm bullet "- **Tiêu đề:**" và cấm dấu gạch ngang dài "—" hoặc " – ". Giữ 100% con số, ngày tháng, tên pháp nhân trong PROTECTED_FACTS.
 
-Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các H2, đoạn văn xuôi sạch), không kèm lời bình luận mở đầu hay kết thúc.`;
+Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các H2, đoạn văn xuôi sạch), không kèm lời bình luận mở đầu hay kết thúc.${partBlock}`;
 
   if (input.step === 'draft') {
     return {
