@@ -268,7 +268,7 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
       });
       setGeneratedDraft(res);
       onQuotaUsed?.();
-      onToast('Bút Bot đã viết xong bài nháp chuẩn SEO & phủ thực thể Top 5 — sẵn sàng đẩy sang Viết lại 0% AI!');
+      onToast('Bút Bot đã viết xong bài nháp chuẩn SEO & phủ thực thể Top 5 — sẵn sàng đẩy sang Viết lại tự nhiên!');
     } catch (err) {
       if (err instanceof ApiGateError) {
         if (err.code === 'AUTH_REQUIRED') onRequireAuth?.(err.message);
@@ -647,7 +647,7 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
                   className="btn btn-primary btn-sm"
                   onClick={() => onSendOutlineToHumanizer(generatedDraft.draft, data.keyword)}
                 >
-                  <Wand2 size={14} /> Đẩy bài nháp sang Viết lại 0% AI
+                  <Wand2 size={14} /> Đẩy bài nháp sang Viết lại tự nhiên
                 </button>
               </div>
             </section>

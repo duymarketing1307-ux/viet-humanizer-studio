@@ -169,6 +169,7 @@ export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
   const isAdmin = user?.role === 'admin';
   const mayChooseModel = isAdmin || usingByok;
   const result = await generateText(env, {
+    feature: 'humanize',
     ...buildHumanizerPrompt(input),
     thinkingLevel: 'MINIMAL',
     customKey,

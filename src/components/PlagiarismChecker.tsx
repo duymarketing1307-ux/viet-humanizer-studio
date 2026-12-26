@@ -1071,7 +1071,7 @@ export default function PlagiarismChecker({
                     className="btn btn-primary btn-sm"
                     onClick={() => onSendToHumanizer(text)}
                   >
-                    <Wand2 size={14} /> Đưa sang viết lại 0% Đạo văn &amp; 0% AI
+                    <Wand2 size={14} /> Đưa sang Viết lại tự nhiên
                   </button>
                 </div>
               )}

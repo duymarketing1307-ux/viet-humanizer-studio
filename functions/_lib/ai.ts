@@ -1,3 +1,4 @@
+import { recordAiUsage, type GeminiUsage } from './aiCost';
 import type { SaasEnv } from './saas';
 
 export type AiProviderId = 'gemini' | 'openai' | 'openrouter';
@@ -14,6 +15,8 @@ export interface AiEnv extends SaasEnv {
 }
 
 export interface GenerateOptions {
+  /** Groups the cost of this call in the admin area, e.g. "humanize". */
+  feature: string;
   systemPrompt: string;
   userPrompt: string;
   temperature?: number;
@@ -78,7 +81,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
           finishReason?: string;
           content?: { parts?: Array<{ text?: string; thought?: boolean }> };
         }>;
-        usageMetadata?: { thoughtsTokenCount?: number; candidatesTokenCount?: number };
+        usageMetadata?: GeminiUsage;
         error?: { message?: string };
       };
 
@@ -121,6 +124,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
             } catch {
               parsed = { error: { message: rawText.trim().slice(0, 180) || `HTTP ${up.status}` } };
             }
+            if (up.ok && !customKey) await recordAiUsage(env, opts.feature, targetModel, parsed.usageMetadata);
             return { ok: up.ok, status: up.status, parsed, timedOut: false };
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'Timeout kết nối Gemini';

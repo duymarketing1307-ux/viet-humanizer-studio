@@ -124,7 +124,7 @@ export default function HistoryModal({
           <div className="empty-box">
             <Search size={16} style={{ verticalAlign: '-3px', marginRight: 6 }} />
             {items.length === 0
-              ? 'Chưa có bài viết nào trong lịch sử. Hệ thống sẽ tự động lưu mỗi khi bạn bấm "Humanize 0% AI" hoặc "Lưu vào lịch sử".'
+              ? 'Chưa có bài viết nào trong lịch sử. Hệ thống sẽ tự động lưu mỗi khi bạn bấm "Viết lại tự nhiên" hoặc "Lưu vào lịch sử".'
               : 'Không tìm thấy bài viết nào khớp từ khóa tìm kiếm.'}
           </div>
         ) : (

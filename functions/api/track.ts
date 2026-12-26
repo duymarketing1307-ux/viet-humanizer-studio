@@ -1,4 +1,6 @@
-import { getAuthenticatedUser, jsonResponse, type SaasEnv } from '../_lib/saas';
+import type { EmailEnv } from '../_lib/email';
+import { runScheduledReminders } from '../_lib/reminders';
+import { getAuthenticatedUser, jsonResponse } from '../_lib/saas';
 
 const ALLOWED_EVENTS = new Set([
   'page_view',
@@ -25,7 +27,7 @@ interface TrackPayload {
   meta?: Record<string, string | number | boolean>;
 }
 
-export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<EmailEnv> = async ({ request, env, waitUntil }) => {
   if (!env.DB) {
     return jsonResponse({ ok: false }, 200);
   }
@@ -78,5 +80,7 @@ export const onRequestPost: PagesFunction<SaasEnv> = async ({ request, env }) =>
     // Gracefully ignore if table isn't migrated yet
   }
 
+  // After the reply, so the visitor never waits for it.
+  waitUntil(runScheduledReminders(env));
   return jsonResponse({ ok: true }, 200);
 };

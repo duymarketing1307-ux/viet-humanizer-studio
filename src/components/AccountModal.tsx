@@ -30,6 +30,14 @@ const AUDIT_LABELS: Record<string, string> = {
   save_growth_config: 'Lưu cấu hình tăng trưởng',
 };
 
+const AI_FEATURE_LABELS: Record<string, string> = {
+  humanize: 'Viết lại',
+  editor: 'Biên tập',
+  outline_draft: 'Bài từ dàn ý',
+  fix_sentence: 'Sửa câu',
+  serp: 'Phân tích đối thủ',
+};
+
 function QuotaBar({ label, used, limit, isAdmin }: { label: string; used: number; limit: number; isAdmin: boolean }) {
   const pct = isAdmin ? 10 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
   const color = isAdmin ? '#5b46f6' : pct >= 95 ? '#ef4444' : pct >= 75 ? '#f59e0b' : '#10b981';
@@ -681,6 +689,27 @@ export default function AccountModal({
                         Nguồn UTM: {adminData.funnel7d.topSources.map((s) => `${s.source} (${s.count})`).join(' · ')}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {adminData.aiCost && (
+                  <div className="funnel-admin-box">
+                    <div className="funnel-admin-head">
+                      <strong>Chi phí AI {adminData.aiCost.days} ngày gần nhất (ước tính)</strong>
+                      <span style={{ fontSize: 12, color: '#64748b' }}>
+                        {adminData.aiCost.calls.toLocaleString('vi-VN')} lần gọi ·{' '}
+                        <strong>{adminData.aiCost.costUsd.toFixed(2)} USD</strong>
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#475569' }}>
+                      {adminData.aiCost.byFeature.length
+                        ? adminData.aiCost.byFeature
+                            .map((f) => `${AI_FEATURE_LABELS[f.feature] || f.feature}: ${f.costUsd.toFixed(3)} USD (${f.calls})`)
+                            .join(' · ')
+                        : 'Chưa có lượt gọi AI nào được ghi nhận.'}
+                      {adminData.aiCost.unpricedCalls > 0 &&
+                        ` · ${adminData.aiCost.unpricedCalls} lần gọi chưa có đơn giá nên chưa tính tiền`}
+                    </div>
                   </div>
                 )}
 

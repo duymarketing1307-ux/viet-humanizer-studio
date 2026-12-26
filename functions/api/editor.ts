@@ -89,6 +89,7 @@ export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
   if (!gate.ok) return gate.response;
   const isAdmin = gate.user?.role === 'admin';
   const result = await generateText(env, {
+    feature: 'editor',
     systemPrompt,
     userPrompt,
     temperature: selected ? 0.45 : 0.15,

@@ -1,5 +1,7 @@
 import type { PlanId } from '../../../src/engine/plans';
-import { loadEmailConfig, sendExpiryReminderEmail, type EmailEnv } from '../../_lib/email';
+import { loadAiCostSummary } from '../../_lib/aiCost';
+import { loadEmailConfig, type EmailEnv } from '../../_lib/email';
+import { sendDueExpiryReminders } from '../../_lib/reminders';
 import { loadBankPaymentConfig, saveBankPaymentConfig, type PaymentEnv } from '../../_lib/payment';
 import { effectiveRole, getAuthenticatedUser, getMonthKey, jsonResponse } from '../../_lib/saas';
 import { logAdminAction } from '../../_lib/security';
@@ -259,6 +261,7 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) =>
       })),
       growthConfig,
       funnel7d,
+      aiCost: await loadAiCostSummary(env.DB),
       paymentConfig: {
         bankCode: bankCfg.bankCode,
         accountNumber: bankCfg.accountNumber,
@@ -293,28 +296,7 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
     if (!emailCfg.configured) {
       return jsonResponse({ error: 'Chưa nhập Resend API Key để gửi email nhắc gia hạn.' }, 400);
     }
-    const nowMs = Date.now();
-    const res = await env.DB.prepare(
-      `SELECT id, email, full_name, plan, plan_expires_at
-       FROM users
-       WHERE role != 'admin' AND plan IN ('trial', 'pro', 'premium', 'agency') AND plan_expires_at IS NOT NULL`
-    ).all<{ id: string; email: string; full_name: string; plan: string; plan_expires_at: string }>();
-
-    let sentCount = 0;
-    let failedCount = 0;
-    for (const u of res.results || []) {
-      const expMs = Date.parse(u.plan_expires_at);
-      if (!Number.isFinite(expMs) || expMs <= nowMs || expMs - nowMs > 48 * 60 * 60 * 1000) continue;
-      const hoursLeft = Math.max(1, Math.round((expMs - nowMs) / (60 * 60 * 1000)));
-      const out = await sendExpiryReminderEmail(env, {
-        to: u.email,
-        fullName: u.full_name,
-        plan: u.plan,
-        hoursLeft,
-      });
-      if (out.sent) sentCount++;
-      else failedCount++;
-    }
+    const { sentCount, failedCount } = await sendDueExpiryReminders(env);
     return jsonResponse(
       {
         ok: true,
@@ -323,7 +305,9 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
         message:
           sentCount > 0
             ? `Đã gửi ${sentCount} email nhắc gia hạn / sắp hết dùng thử thành công${failedCount > 0 ? ` (${failedCount} lỗi)` : ''}!`
-            : 'Hiện chưa có tài khoản nào còn dưới 48 giờ hết hạn.',
+            : failedCount > 0
+              ? `Chưa gửi được ${failedCount} email nhắc gia hạn. Hãy kiểm tra khóa Resend rồi thử lại.`
+              : 'Không còn tài khoản nào cần nhắc: chưa ai còn dưới 48 giờ, hoặc đã được nhắc tự động.',
       },
       200
     );

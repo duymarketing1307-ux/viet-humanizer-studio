@@ -1,3 +1,4 @@
+import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
 import { enforceServerQuota, jsonResponse, refundUsage, type SaasEnv } from '../_lib/saas';
 
 interface Env extends SaasEnv {
@@ -166,7 +167,9 @@ Hãy viết hoàn chỉnh bài viết SEO chuẩn E-E-A-T bằng Markdown.`;
       }
       const parsed = JSON.parse(raw) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+        usageMetadata?: GeminiUsage;
       };
+      if (!customKey) await recordAiUsage(env, 'outline_draft', m, parsed.usageMetadata);
       const parts = parsed.candidates?.[0]?.content?.parts || [];
       const vis = parts.filter((p) => !p.thought && typeof p.text === 'string');
       let draft = (vis.length ? vis : parts).map((p) => p.text || '').join('').trim();

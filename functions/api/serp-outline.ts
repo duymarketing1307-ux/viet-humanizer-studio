@@ -1,3 +1,4 @@
+import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
 import { analyzeText } from '../../src/engine/analyzer';
 import { extractDomain, normTokens } from '../../src/engine/plagiarism';
 import { enforceServerQuota, refundUsage, type SaasEnv } from '../_lib/saas';
@@ -283,7 +284,9 @@ async function callGeminiJson(
       }
       const parsed = JSON.parse(raw) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+        usageMetadata?: GeminiUsage;
       };
+      if (apiKey === (env.GEMINI_API_KEY || '').trim()) await recordAiUsage(env, 'serp', model, parsed.usageMetadata);
       const parts = parsed.candidates?.[0]?.content?.parts || [];
       const vis = parts.filter((p) => !p.thought && typeof p.text === 'string');
       const txt = (vis.length ? vis : parts).map((p) => p.text || '').join('').trim();

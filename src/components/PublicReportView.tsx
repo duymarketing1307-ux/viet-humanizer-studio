@@ -122,7 +122,7 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
             </div>
           </div>
           <span className="status-tick-pill">
-            <ShieldCheck size={14} /> Chứng nhận nội dung sạch chuẩn SEO
+            <ShieldCheck size={14} /> Đã chấm điểm theo 5 tiêu chí nội dung
           </span>
         </div>
 

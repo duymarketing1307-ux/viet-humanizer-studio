@@ -125,6 +125,14 @@ export interface Funnel7dStats {
   topSources: Array<{ source: string; count: number }>;
 }
 
+export interface AiCostSummary {
+  days: number;
+  calls: number;
+  costUsd: number;
+  unpricedCalls: number;
+  byFeature: Array<{ feature: string; calls: number; costUsd: number }>;
+}
+
 export interface AdminAuditItem {
   id: string;
   action: string;
@@ -149,6 +157,7 @@ export interface AdminDashboardData {
   paymentConfig?: PaymentConfigAdmin;
   growthConfig?: GrowthConfigAdmin;
   funnel7d?: Funnel7dStats;
+  aiCost?: AiCostSummary;
   recentTransactions?: PaymentTransactionItem[];
   auditLog?: AdminAuditItem[];
 }

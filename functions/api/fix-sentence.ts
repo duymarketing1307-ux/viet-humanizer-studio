@@ -1,3 +1,4 @@
+import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
 import { withinRateLimit } from '../_lib/security';
 import { enforceServerQuota, jsonResponse, rateLimitedResponse, type SaasEnv } from '../_lib/saas';
 import type { PlanId } from '../../src/engine/plans';
@@ -172,7 +173,9 @@ Chỉ trả về DUY NHẤT câu đã sửa sạch sẽ — KHÔNG giải thích
       }
       const parsed = JSON.parse(raw) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+        usageMetadata?: GeminiUsage;
       };
+      if (!customKey) await recordAiUsage(env, 'fix_sentence', m, parsed.usageMetadata);
       const parts = parsed.candidates?.[0]?.content?.parts || [];
       const vis = parts.filter((p) => !p.thought && typeof p.text === 'string');
       let rewritten = (vis.length ? vis : parts).map((p) => p.text || '').join('').trim();

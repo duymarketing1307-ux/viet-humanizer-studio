@@ -954,7 +954,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.2.0'}
+                v{serverStatus?.version || '7.3.0'}
               </span>
             </div>
 
