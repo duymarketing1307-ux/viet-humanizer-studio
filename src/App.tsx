@@ -45,6 +45,7 @@ import {
 } from './engine/humanizerClient';
 import { createSharedReport, fetchCurrentUser, logoutAccount } from './engine/authClient';
 import { initThirdPartyAnalytics, trackFunnelEvent } from './engine/analytics';
+import { initialHandoff } from './engine/handoff';
 import { ADMIN_UNLIMITED_LIMITS, PLAN_CATALOG, type AuthUserProfile, type PlanLimits } from './engine/plans';
 import { exportReportToDocx, exportScorecardPdf, importDocumentFile } from './engine/docFiles';
 import {
@@ -323,21 +324,14 @@ export default function App() {
   const [creatingShareLink, setCreatingShareLink] = useState(false);
   const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
 
-  // Accept ?text=... handoff from Chrome Extension PenBot cleanly on mount
+  // Text sent by the Chrome Extension PenBot
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const incomingText = (params.get('text') || '').trim();
-    if (incomingText.length >= 10) {
-      if (window.location.hash === '#plagiarism') {
-        setPlagiarismSeedText(incomingText);
-        setPlagiarismSeedKey((k) => k + 1);
-      } else {
-        setSourceText(incomingText);
-      }
-      // Clean query param while keeping hash
-      const cleanUrl = `${window.location.pathname}${window.location.hash || '#humanizer'}`;
-      window.history.replaceState({}, '', cleanUrl);
+    if (!initialHandoff) return;
+    if (initialHandoff.target === 'plagiarism') {
+      setPlagiarismSeedText(initialHandoff.text);
+      setPlagiarismSeedKey((k) => k + 1);
+    } else {
+      setSourceText(initialHandoff.text);
     }
   }, []);
 
@@ -954,7 +948,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.3.0'}
+                v{serverStatus?.version || '7.3.1'}
               </span>
             </div>
 

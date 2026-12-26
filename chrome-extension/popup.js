@@ -1,4 +1,4 @@
-const MAX_SAFE_ENCODED_LEN = 3600;
+const MAX_SAFE_ENCODED_LEN = 60000;
 const txt = document.getElementById('txt');
 const btnHumanize = document.getElementById('btnHumanize');
 const btnPlag = document.getElementById('btnPlag');
@@ -43,7 +43,7 @@ function updateMeta(note) {
   } else if (encodedLen > MAX_SAFE_ENCODED_LEN) {
     metaEl.textContent = `${words} từ · Văn bản dài — sẽ tự copy toàn văn + gửi phần đầu an toàn`;
   } else {
-    metaEl.textContent = `${words} từ · Chuyển trọn vẹn 100% sang Studio`;
+    metaEl.textContent = `${words} từ · Chuyển toàn bộ sang Viet Humanizer`;
   }
 }
 
@@ -84,7 +84,7 @@ async function openStudio(hash) {
       updateMeta('Đang mở Studio với đoạn đầu an toàn...');
     }
   }
-  chrome.tabs.create({ url: `${base}?text=${encoded}#${hash}` });
+  chrome.tabs.create({ url: `${base}#${hash}?text=${encoded}` });
 }
 
 btnHumanize?.addEventListener('click', () => openStudio('humanizer'));
