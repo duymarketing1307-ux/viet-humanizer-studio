@@ -153,6 +153,11 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
       };
 
       let result = await runModelAttempt(requestedModel, 26000);
+      const skipped: string[] = [];
+      const noteSkipped = (r: typeof result) => {
+        const reason = r.parsed?.error?.message || r.parsed?.candidates?.[0]?.finishReason || 'trả về rỗng';
+        skipped.push(`${r.model} ${r.status}: ${reason.replace(/\s+/g, ' ').slice(0, 160)}`);
+      };
 
       // Automatic failover on transient Google overload/stall (503 / 504 / 524 / empty output)
       // OR per-minute Free-tier RPM throttling on non-paid models (excludes paid-only limit:0 models).
@@ -171,6 +176,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
         isFreeTierRpmThrottle(r);
 
       if (isTransientFailure(result)) {
+        noteSkipped(result);
         const fallbackChain = [
           'gemini-3.8-flash',
           'gemini-3.5-flash',
@@ -185,6 +191,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
             result = fbRes;
             break;
           }
+          noteSkipped(fbRes);
         }
       }
 
@@ -229,6 +236,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
           provider: 'gemini',
           model: result.model,
           fallbackFrom: result.model !== requestedModel ? requestedModel : undefined,
+          fallbackReasons: skipped.length ? skipped : undefined,
           usedServerKey: !customKey,
           usRelay: Boolean(env.GEMINI_RELAY),
         },

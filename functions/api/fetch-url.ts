@@ -58,6 +58,35 @@ function decodeHtmlEntities(str: string): string {
     });
 }
 
+/**
+ * Attribute values can hold ">" and even whole tags (Wikipedia does this), which breaks tag patterns.
+ * Reads the page once and replaces "<" and ">" inside quoted values with spaces.
+ */
+function blankAnglesInAttributes(html: string): string {
+  const quoted = /=\s*(["'])|>/g;
+  let out = '';
+  let done = 0;
+  let open = html.search(/<[a-z]/i);
+  while (open !== -1) {
+    quoted.lastIndex = open;
+    let hit = quoted.exec(html);
+    while (hit && hit[1]) {
+      const start = quoted.lastIndex;
+      const end = html.indexOf(hit[1], start);
+      if (end === -1) return out + html.slice(done);
+      out += html.slice(done, start) + html.slice(start, end).replace(/[<>]/g, ' ');
+      done = end;
+      quoted.lastIndex = end + 1;
+      hit = quoted.exec(html);
+    }
+    if (!hit) break;
+    const next = /<[a-z]/gi;
+    next.lastIndex = hit.index;
+    open = next.exec(html)?.index ?? -1;
+  }
+  return out + html.slice(done);
+}
+
 export function extractArticleFromHtml(
   html: string,
   skipBoilerplate = true
@@ -65,6 +94,7 @@ export function extractArticleFromHtml(
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? decodeHtmlEntities(titleMatch[1].replace(/\s+/g, ' ').trim()) : '';
 
+  html = blankAnglesInAttributes(html);
   let chunk = html;
 
   // Prefer <article> or <main> when skipping header/menu/footer boilerplate

@@ -95,8 +95,11 @@ async function callStep(
     runId?: string;
     model?: string;
     fallbackFrom?: string;
+    fallbackReasons?: string[];
   };
-  const model = data.fallbackFrom ? `${data.model} thay ${data.fallbackFrom}` : data.model || `lỗi ${res.status}`;
+  const model = data.fallbackReasons
+    ? `${data.model}, sau khi lỗi ở ${data.fallbackReasons.join(' | ')}`
+    : data.model || `lỗi ${res.status}`;
   cfg.onStep?.(`P${payload.part} ${step}: ${Math.round((Date.now() - startedAt) / 1000)}s (${model})`);
   if (!res.ok || !data.text) {
     throw new ApiGateError(data.error || `Lỗi kết nối AI API (${res.status})`, res.status, data.code);
