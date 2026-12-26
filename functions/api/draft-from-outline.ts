@@ -1,4 +1,5 @@
 import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
+import { modelsFor, noteLimit } from '../_lib/models';
 import { enforceServerQuota, jsonResponse, refundUsage, type SaasEnv } from '../_lib/saas';
 
 interface Env extends SaasEnv {
@@ -130,14 +131,7 @@ ${faqs.length ? faqs.map((q) => `- ${q}`).join('\n') : '(Tạo 3–4 câu hỏi 
 Hãy viết hoàn chỉnh bài viết SEO chuẩn E-E-A-T bằng Markdown.`;
 
   const mayChooseModel = usingByok || gate.user?.role === 'admin';
-  const models = [
-    ((mayChooseModel && body.model) || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim(),
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
-    'gemini-3-flash-preview',
-    'gemini-3.5-flash-lite',
-    'gemini-flash-latest',
-  ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+  const models = modelsFor('write', apiKey, ((mayChooseModel && body.model) || env.GEMINI_MODEL || '').trim());
 
   let lastErr = 'Hệ thống AI tạm quá tải.';
   for (const m of models) {
@@ -163,6 +157,7 @@ Hãy viết hoàn chỉnh bài viết SEO chuẩn E-E-A-T bằng Markdown.`;
       }
       if (!up.ok) {
         lastErr = `HTTP ${up.status}`;
+        if (up.status === 429) noteLimit(m, apiKey, raw);
         continue;
       }
       const parsed = JSON.parse(raw) as {

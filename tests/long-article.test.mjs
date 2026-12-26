@@ -90,3 +90,21 @@ test('A limit is not retried, and an article with no finished part reports the e
   await assert.rejects(run('Một bài ngắn chỉ có một phần.'), /Lỗi thử/);
   assert.equal(calls.length, 1);
 });
+
+test('A short rewrite is repaired from the original and the fuller version wins', async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => (globalThis.fetch = original));
+  const calls = [];
+  const full = `# Bài đầy đủ\n\n${'Đội biên tập kiểm tra 25 bảng số liệu trong ngày. '.repeat(35)}`;
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    return Response.json({ runId: 'r', text: body.step === 'repair' ? full : '# Bài ngắn\n\nĐội biên tập kiểm tra bảng.' });
+  };
+  const source = 'Đội biên tập kiểm tra 25 bảng số liệu trong ngày. '.repeat(35);
+  const res = await run(source);
+  assert.equal(calls.find((c) => c.step === 'draft').sourceText, source);
+  assert.match(calls.find((c) => c.step === 'repair').report, /BÀI QUÁ NGẮN/);
+  assert.equal(calls.find((c) => c.step === 'repair').sourceText, source);
+  assert.equal(res.finalText, full.trim());
+});

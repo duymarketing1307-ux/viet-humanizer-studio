@@ -62,6 +62,11 @@ export function buildHumanizerPrompt(input: HumanizerStepInput): StepPrompt {
       }`
     : '';
 
+  // The fact sheet alone loses detail, so the writer also sees the original, for facts and length only.
+  const sourceBlock = sourceText
+    ? `\n\nBẢN GỐC (chỉ để đối chiếu, bảo đảm KHÔNG bỏ sót ý, số liệu, tên riêng và đủ độ dài; TUYỆT ĐỐI không chép lại câu hay thứ tự câu):\n"""\n${sourceText}\n"""`
+    : '';
+
   const { part = 1, parts = 1 } = input;
   const partBlock =
     parts > 1
@@ -145,9 +150,9 @@ Chỉ xuất ra DUY NHẤT bài viết hoàn chỉnh bằng Markdown (1 H1, các
   if (input.step === 'draft') {
     return {
       systemPrompt: editorSystem,
-      userPrompt: `Dựa CHỈ vào bảng FACT_SHEET dưới đây, hãy viết bài mới hoàn chỉnh (khoảng ${Math.max(120, words)} từ, giữ nguyên 100% số liệu & từ khóa SEO: ${kwText}):
+      userPrompt: `Dựa CHỈ vào bảng FACT_SHEET${sourceText ? ' và BẢN GỐC' : ''} dưới đây, hãy viết bài mới hoàn chỉnh (khoảng ${Math.max(120, words)} từ, tối thiểu ${Math.max(100, Math.round(words * 0.9))} từ, giữ nguyên 100% số liệu & từ khóa SEO: ${kwText}):
 
-${factSheet}`,
+${factSheet}${sourceBlock}`,
       temperature: 0.78,
       maxTokens: articleTokens,
     };
@@ -155,7 +160,7 @@ ${factSheet}`,
 
   if (input.step === 'repair') {
     const missingFactBlock = input.includeFactSheet
-      ? `\nBẢNG FACT_SHEET ĐỂ BỔ SUNG SỐ LIỆU THIẾU:\n${factSheet}\n`
+      ? `\nBẢNG FACT_SHEET ĐỂ BỔ SUNG SỐ LIỆU THIẾU:\n${factSheet}\n${sourceBlock}\n`
       : '';
     return {
       systemPrompt: editorSystem,

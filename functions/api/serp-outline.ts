@@ -1,4 +1,5 @@
 import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
+import { modelsFor, noteLimit } from '../_lib/models';
 import { analyzeText } from '../../src/engine/analyzer';
 import { extractDomain, normTokens } from '../../src/engine/plagiarism';
 import { enforceServerQuota, refundUsage, type SaasEnv } from '../_lib/saas';
@@ -243,16 +244,7 @@ async function callGeminiJson(
   systemPrompt: string,
   userPrompt: string
 ): Promise<{ text: string; model: string }> {
-  const models = [
-    requestedModel,
-    'gemini-4-hydrogen',
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
-    'gemini-3-flash-preview',
-    'gemini-3.5-flash-lite',
-    'gemini-flash-latest',
-    'gemini-3.1-flash-lite',
-  ].filter((m, i, arr) => Boolean(m) && arr.indexOf(m) === i);
+  const models = modelsFor('support', apiKey, requestedModel);
   let lastErr = 'Không nhận được phản hồi từ Gemini';
 
   for (const model of models) {
@@ -280,6 +272,7 @@ async function callGeminiJson(
       }
       if (!res.ok) {
         lastErr = `HTTP ${res.status}: ${raw.slice(0, 140)}`;
+        if (res.status === 429) noteLimit(model, apiKey, raw);
         continue;
       }
       const parsed = JSON.parse(raw) as {
@@ -538,7 +531,7 @@ ${relatedSearches.length ? relatedSearches.map((q) => `- ${q}`).join('\n') : '(K
 Hãy tổng hợp JSON chiến lược đánh bại Top 5 đối thủ & tối ưu Google AI Overviews (Query Fan-Out + Entity Coverage + E-E-A-T).`;
 
   try {
-    const requestedModel = (body.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
+    const requestedModel = (body.model || env.GEMINI_MODEL || '').trim();
     const aiRes = await callGeminiJson(env, geminiKey, requestedModel, systemPrompt, userPrompt);
     let cleanJson = aiRes.text.trim();
     if (cleanJson.startsWith('```')) {

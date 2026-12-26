@@ -120,7 +120,7 @@ test('A page visit starts the check without delaying or breaking the visit', asy
 test('Tokens on the server key are priced, a customer key is not counted', async (t) => {
   const s = site(t);
   const call = (extra) =>
-    ai.generateText(s.env, { feature: 'humanize', systemPrompt: '', userPrompt: 'x', model: 'gemini-4-hydrogen', ...extra });
+    ai.generateText(s.env, { feature: 'humanize', job: 'write', systemPrompt: '', userPrompt: 'x', model: 'gemini-4-hydrogen', ...extra });
   await call();
   await call();
   await call({ customKey: 'customer-key' });
@@ -136,7 +136,7 @@ test('An article cut off by the model is an error, not a finished article', asyn
   const s = site(t);
   s.env.GEMINI_RELAY.fetch = async () =>
     Response.json({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Bài viết dở' }] } }] });
-  const out = await ai.generateText(s.env, { feature: 'humanize', systemPrompt: '', userPrompt: 'x' });
+  const out = await ai.generateText(s.env, { feature: 'humanize', job: 'write', systemPrompt: '', userPrompt: 'x' });
   assert.equal(out.ok, false);
   assert.equal(out.status, 422);
 });

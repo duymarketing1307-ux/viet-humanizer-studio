@@ -168,6 +168,11 @@ interface PipelineParams {
   onProgress: (p: PipelineProgress) => void;
 }
 
+/** The AI service's per-minute limit clears within a minute. */
+const BUSY_WAIT_MS = 30_000;
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const isBusy = (err: ApiGateError) => err.status === 429 && !err.code;
+
 /** Rewrites an article, one credit per part. Parts run side by side and are joined in order. */
 export async function runHumanizerPipeline(params: PipelineParams): Promise<PipelineResult> {
   const { sourceText, keywords, brandVoice, onProgress } = params;
@@ -204,9 +209,9 @@ export async function runHumanizerPipeline(params: PipelineParams): Promise<Pipe
         );
       try {
         results[i] = await run().catch((err) => {
-          // Try once more only after a server error, because then the credit was returned.
-          if (err instanceof ApiGateError && err.status >= 500) return run();
-          throw err;
+          // Try once more only after a server error or a busy AI service: the credit was returned.
+          if (!(err instanceof ApiGateError) || (err.status < 500 && !isBusy(err))) throw err;
+          return isBusy(err) ? wait(BUSY_WAIT_MS).then(run) : run();
         });
       } catch (err) {
         firstError ??= err;
@@ -272,7 +277,7 @@ async function rewritePart(params: PipelineParams, part: number, parts: number):
   const factSheet = phase1Res.text;
   const runId = phase1Res.runId;
 
-  // PHA 2: Viết mới cách ly hoàn toàn (Blind Rewrite từ Fact-Sheet — KHÔNG thấy sourceText!)
+  // PHA 2: Viết mới từ Fact-Sheet, có bản gốc để đối chiếu dữ kiện và độ dài
   onProgress({
     phase: 'draft',
     label: 'Bước 3/5 — Viết lại tự nhiên như người thật',
@@ -280,7 +285,7 @@ async function rewritePart(params: PipelineParams, part: number, parts: number):
     percent: 42,
   });
 
-  const phase2Res = await callStep(config, 'draft', { ...shared, factSheet }, runId);
+  const phase2Res = await callStep(config, 'draft', { ...shared, factSheet, sourceText }, runId);
   let draft = clean(phase2Res.text);
   let audit = audited(draft);
   let passesUsed = 1;
@@ -293,8 +298,13 @@ async function rewritePart(params: PipelineParams, part: number, parts: number):
       a.summary.bowtieWrapupCount === 0 &&
       a.summary.echoPairCount === 0);
 
-  // PHA 3: Vòng lặp tự vá lỗi 5 trục (tối đa 2 vòng thông minh + dừng sớm khi đã đạt chuẩn xanh)
-  for (let loop = 1; loop <= 2 && !isNearPerfect(audit); loop++) {
+  const retention = (a: AuditReport) => a.comparison?.factRetentionPct ?? 100;
+  const tooShort = (a: AuditReport) => a.summary.totalWords < shared.words * 0.8;
+
+  // PHA 3: Sửa tối đa 2 lần. Lần 2 chỉ chạy khi bài còn thiếu nhiều dữ kiện hoặc quá ngắn, để tiết kiệm hạn mức AI.
+  for (let loop = 1; loop <= 2; loop++) {
+    const incomplete = retention(audit) < 85 || tooShort(audit);
+    if (loop === 1 ? isNearPerfect(audit) && !incomplete : !incomplete) break;
     onProgress({
       phase: 'surgery',
       label: `Bước 4/5 — Tinh chỉnh độ tự nhiên (Lượt ${loop}/2)`,
@@ -314,16 +324,24 @@ async function rewritePart(params: PipelineParams, part: number, parts: number):
         {
           ...shared,
           draft,
-          report: formatAuditIssuesForPrompt(audit),
-          ...(factsMissing ? { factSheet, includeFactSheet: true } : {}),
+          report: tooShort(audit)
+            ? `BÀI QUÁ NGẮN: đang có ${audit.summary.totalWords} từ, cần khoảng ${shared.words} từ. Bổ sung các ý còn thiếu từ bản gốc, không lặp ý, không bịa.\n\n${formatAuditIssuesForPrompt(audit)}`
+            : formatAuditIssuesForPrompt(audit),
+          ...(factsMissing || incomplete ? { factSheet, sourceText, includeFactSheet: true } : {}),
         },
         runId
       );
       const candidate = clean(candRes.text);
       const candAudit = audited(candidate);
+      const factGain = retention(candAudit) - retention(audit);
+      const losesText = tooShort(candAudit) && candAudit.summary.totalWords < audit.summary.totalWords;
       const improved =
-        candAudit.humanScore > audit.humanScore ||
-        (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct);
+        !losesText &&
+        factGain > -2 &&
+        (candAudit.humanScore > audit.humanScore ||
+          (candAudit.humanScore === audit.humanScore && candAudit.falseFlagRiskPct < audit.falseFlagRiskPct) ||
+          (candAudit.humanScore >= audit.humanScore - 5 &&
+            (factGain >= 3 || (tooShort(audit) && candAudit.summary.totalWords > audit.summary.totalWords * 1.1))));
       if (improved) {
         draft = candidate;
         audit = candAudit;
@@ -341,7 +359,8 @@ async function rewritePart(params: PipelineParams, part: number, parts: number):
   const alreadyElite = audit.overallStatus === 'PASS' && audit.humanScore >= 95 && audit.falseFlagRiskPct <= 10;
   if (alreadyElite) {
     criticVerdict = 'PASS_5_AXIS_ELITE (≥95% tự nhiên)';
-  } else if (runCriticPass && audit.summary.totalWords >= 220) {
+  } else if (runCriticPass && audit.summary.totalWords >= 220 && retention(audit) >= 95) {
+    // A result below 95% is always rejected further down, so the two calls would be wasted.
     onProgress({
       phase: 'critic',
       label: 'Bước 4/5 — Rà soát độc lập chất lượng văn phong',

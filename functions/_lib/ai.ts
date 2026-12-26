@@ -1,4 +1,5 @@
 import { recordAiUsage, type GeminiUsage } from './aiCost';
+import { modelsFor, noteLimit, type ModelJob } from './models';
 import type { SaasEnv } from './saas';
 
 export type AiProviderId = 'gemini' | 'openai' | 'openrouter';
@@ -17,6 +18,8 @@ export interface AiEnv extends SaasEnv {
 export interface GenerateOptions {
   /** Groups the cost of this call in the admin area, e.g. "humanize". */
   feature: string;
+  /** Writing an article gets the best models. Everything else runs on the light ones. */
+  job: ModelJob;
   systemPrompt: string;
   userPrompt: string;
   temperature?: number;
@@ -74,7 +77,8 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
           503
         );
       }
-      const requestedModel = (opts.model || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
+      const models = modelsFor(opts.job, apiKey, (opts.model || env.GEMINI_MODEL || '').trim());
+      const requestedModel = models[0];
 
       type GeminiParsed = {
         candidates?: Array<{
@@ -124,6 +128,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
             } catch {
               parsed = { error: { message: rawText.trim().slice(0, 180) || `HTTP ${up.status}` } };
             }
+            if (up.status === 429) noteLimit(targetModel, apiKey, rawText);
             if (up.ok && !customKey) await recordAiUsage(env, opts.feature, targetModel, parsed.usageMetadata);
             return { ok: up.ok, status: up.status, parsed, timedOut: false };
           } catch (err) {
@@ -169,6 +174,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
 
       const isTransientFailure = (r: typeof result) =>
         r.timedOut ||
+        r.status === 404 ||
         r.status === 503 ||
         r.status === 504 ||
         r.status === 524 ||
@@ -177,15 +183,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
 
       if (isTransientFailure(result)) {
         noteSkipped(result);
-        const fallbackChain = [
-          'gemini-3.8-flash',
-          'gemini-3.5-flash',
-          'gemini-3-flash-preview',
-          'gemini-3.5-flash-lite',
-          'gemini-flash-latest',
-          'gemini-3.1-flash-lite',
-        ].filter((m) => m !== requestedModel);
-        for (const fbModel of fallbackChain) {
+        for (const fbModel of models.slice(1)) {
           const fbRes = await runModelAttempt(fbModel, 20000);
           if (fbRes.ok && fbRes.text) {
             result = fbRes;

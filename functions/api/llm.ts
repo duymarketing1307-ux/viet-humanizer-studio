@@ -175,13 +175,14 @@ export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
     input.words = run.source_words;
     // A step works on this article, so its text cannot be far larger than the source.
     const maxChars = run.source_chars * 2 + 6000;
-    if (input.draft.length > maxChars || input.factSheet.length > maxChars) return tooLong();
+    if (input.draft.length > maxChars || input.factSheet.length > maxChars || input.sourceText.length > maxChars) return tooLong();
   }
 
   const isAdmin = user?.role === 'admin';
   const mayChooseModel = isAdmin || usingByok;
   const result = await generateText(env, {
     feature: 'humanize',
+    job: step === 'draft' ? 'write' : 'support',
     ...buildHumanizerPrompt(input),
     thinkingLevel: 'MINIMAL',
     customKey,

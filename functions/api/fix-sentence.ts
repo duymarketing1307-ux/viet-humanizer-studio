@@ -1,4 +1,5 @@
 import { recordAiUsage, type GeminiUsage } from '../_lib/aiCost';
+import { modelsFor, noteLimit } from '../_lib/models';
 import { withinRateLimit } from '../_lib/security';
 import { enforceServerQuota, jsonResponse, rateLimitedResponse, type SaasEnv } from '../_lib/saas';
 import type { PlanId } from '../../src/engine/plans';
@@ -136,14 +137,7 @@ Chỉ trả về DUY NHẤT câu đã sửa sạch sẽ — KHÔNG giải thích
     .join('\n\n');
 
   const mayChooseModel = usingByok || gate.user?.role === 'admin';
-  const models = [
-    ((mayChooseModel && body.model) || env.GEMINI_MODEL || 'gemini-4-hydrogen').trim(),
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
-    'gemini-3-flash-preview',
-    'gemini-3.5-flash-lite',
-    'gemini-flash-latest',
-  ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+  const models = modelsFor('support', apiKey, ((mayChooseModel && body.model) || env.GEMINI_MODEL || '').trim());
 
   let lastErr = 'Hệ thống AI tạm bận.';
   for (const m of models) {
@@ -169,6 +163,7 @@ Chỉ trả về DUY NHẤT câu đã sửa sạch sẽ — KHÔNG giải thích
       }
       if (!up.ok) {
         lastErr = `HTTP ${up.status}`;
+        if (up.status === 429) noteLimit(m, apiKey, raw);
         continue;
       }
       const parsed = JSON.parse(raw) as {
