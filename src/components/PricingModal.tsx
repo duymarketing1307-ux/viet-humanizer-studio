@@ -45,7 +45,7 @@ const COMPARE_ROWS: Array<{
   agency: string;
 }> = [
   { label: 'Kiểm tra độ tự nhiên & độ tin cậy SEO miễn phí', free: 'Không giới hạn', pro: 'Không giới hạn', premium: 'Không giới hạn', agency: 'Không giới hạn' },
-  { label: 'Viết lại tự nhiên & Tạo bài SEO từ dàn ý / tháng', free: '3 lượt (≤1.000t)', pro: '60 lượt (≤4.500t)', premium: '250 lượt (≤8.000t)', agency: '600 lượt (≤12.000t)' },
+  { label: 'Viết lại tự nhiên & Tạo bài SEO từ dàn ý / tháng', free: '3 lượt (≤1.000t)', pro: '60 lượt (≤4.500t)', premium: '250 lượt (≤4.500t)', agency: '600 lượt (≤4.500t)' },
   { label: 'Kiểm tra Đạo văn trực tuyến toàn diện', free: '3 lượt (≤1.000t)', pro: '50 lượt (≤6.000t)', premium: '200 lượt (≤8.000t)', agency: '500 lượt (≤12.000t)' },
   { label: 'Sửa riêng từng câu Đạo văn & mùi AI 1 chạm (~4 giây)', free: 'Khóa', pro: 'Mở đầy đủ', premium: 'Mở đầy đủ', agency: 'Ưu tiên cao nhất' },
   { label: 'Phân tích Đối thủ Top 5 Google & Làm mới bài cũ URL', free: '1 lượt / tháng', pro: '30 lượt / tháng', premium: '120 lượt / tháng', agency: '300 lượt / tháng' },

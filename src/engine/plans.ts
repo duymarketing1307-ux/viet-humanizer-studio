@@ -159,7 +159,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
     ctaLabel: 'Nâng cấp gói Premium',
     limits: {
       humanizeRunsPerMonth: 250,
-      maxHumanizeWords: 8000,
+      maxHumanizeWords: 4500,
       plagiarismWebRunsPerMonth: 200,
       maxPlagiarismWords: 8000,
       serpRunsPerMonth: 120,
@@ -177,7 +177,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowPublicReport: true,
     },
     highlights: [
-      '250 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (bài dài tới 8.000 từ)',
+      '250 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (≤ 4.500 từ/bài)',
       '200 lượt Kiểm tra Đạo văn Web + Sửa riêng từng câu 1 chạm không giới hạn',
       '120 lượt Phân tích Đối thủ Top 5 & Làm mới bài cũ theo URL',
       '20 Brand Voice dự án + Đăng nháp WordPress 1 chạm + Tiện ích Chrome PenBot',
@@ -196,7 +196,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
     ctaLabel: 'Nâng cấp gói Agency',
     limits: {
       humanizeRunsPerMonth: 600,
-      maxHumanizeWords: 12000,
+      maxHumanizeWords: 4500,
       plagiarismWebRunsPerMonth: 500,
       maxPlagiarismWords: 12000,
       serpRunsPerMonth: 300,
@@ -214,7 +214,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       allowPublicReport: true,
     },
     highlights: [
-      '600 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (bài dài tới 12.000 từ)',
+      '600 lượt Viết lại tự nhiên & Tạo bài SEO / tháng (≤ 4.500 từ/bài)',
       '500 lượt Kiểm tra Đạo văn Web + 300 lượt Phân tích Đối thủ & Content Refresh',
       '50 Brand Voice tách biệt cho từng khách hàng / dự án + Đồng bộ JSON',
       'Link báo cáo duyệt bài White-Label gắn thương hiệu Agency gửi khách duyệt ngay',
