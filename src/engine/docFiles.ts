@@ -202,7 +202,7 @@ export interface ExportScorecardPayload {
 
 /**
  * Generates and downloads a real Microsoft Word (.docx) document containing:
- * 1. Executive 5-Axis Zero-AI + 4-Pillar E-E-A-T Scorecard Summary Table
+ * 1. Executive 5-Axis + 4-Pillar E-E-A-T Scorecard Summary Table
  * 2. Full Polished Article (with native Word Heading 1/2/3, bold runs & bullet lists)
  * 3. Optional SEO Recommendations & Fact-Sheet Appendix
  */
@@ -248,31 +248,35 @@ export async function exportReportToDocx(payload: ExportScorecardPayload): Promi
 
   const metricRows: Array<[string, string, string, string]> = [
     [
-      'Độ tự nhiên tổng hợp (5 trục)',
+      'Điểm văn phong ước tính (5 trục, không phải kết quả GPTZero hay Turnitin)',
       b ? `${b.humanScore}/100` : '—',
-      `${a.humanScore}/100 (${a.overallStatus})`,
+      `${a.humanScore}/100`,
       a.humanScore >= 92 ? 'ĐẠT CHUẨN XANH' : 'CẦN RÀ THÊM',
     ],
+    ...(b && a.comparison
+      ? [
+          [
+            'Số liệu, tên riêng giữ được từ bản gốc',
+            '—',
+            `${a.comparison.factRetentionPct}%`,
+            a.comparison.factRetentionPct >= 95 ? 'ĐẠT' : 'CẦN KIỂM TRA LẠI',
+          ] as [string, string, string, string],
+        ]
+      : []),
     [
-      'Nguy cơ bị báo oan AI (False-Flag)',
-      b ? `${b.falseFlagRiskPct}%` : '—',
-      `${a.falseFlagRiskPct}%`,
-      a.falseFlagRiskPct <= 12 ? 'AN TOÀN (<= 12%)' : 'CHÚ Ý',
-    ],
-    [
-      'Trục 1 — Quetext (Trực diện & Dữ kiện)',
+      'Trục 1 — Trực diện & Dữ kiện',
       b ? `${b.axes.quetextFactDirectness}/100` : '—',
       `${a.axes.quetextFactDirectness}/100`,
       a.axes.quetextFactDirectness >= 90 ? 'ĐẠT' : 'RÀ SOÁT',
     ],
     [
-      'Trục 2 — GPTZero (Nhịp câu & Đoạn)',
+      'Trục 2 — Nhịp câu & Đoạn',
       b ? `${b.axes.gptzeroBurstinessRhythm}/100` : '—',
       `${a.axes.gptzeroBurstinessRhythm}/100`,
       a.axes.gptzeroBurstinessRhythm >= 90 ? 'ĐẠT' : 'RÀ SOÁT',
     ],
     [
-      'Trục 3 — Turnitin (Chống lặp & Entropy)',
+      'Trục 3 — Chống lặp & Đa dạng từ',
       b ? `${b.axes.turnitinAntiEchoEntropy}/100` : '—',
       `${a.axes.turnitinAntiEchoEntropy}/100`,
       a.axes.turnitinAntiEchoEntropy >= 90 ? 'ĐẠT' : 'RÀ SOÁT',
@@ -537,20 +541,22 @@ export function exportScorecardPdf(payload: ExportScorecardPayload, downloadHtml
         <div class="brand">VIET HUMANIZER STUDIO v6.0 — SCORECARD NGHIỆM THU</div>
         <div class="meta">Ngày xuất: ${escapeHtml(today)} · Giọng văn: ${escapeHtml(payload.voiceName)} · Từ khóa: ${escapeHtml(payload.keywords.join(', ') || 'Chưa đặt')}</div>
       </div>
-      <span class="pill">${escapeHtml(a.overallStatus)} · ${a.summary.totalWords} từ</span>
+      <span class="pill">${a.overallStatus === 'PASS' ? 'Đạt' : 'Cần rà thêm'} · ${a.summary.totalWords} từ</span>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-val" style="color:${scoreColor}">${a.humanScore}/100</div><div class="kpi-lbl">Độ tự nhiên${b ? ` (Gốc ${b.humanScore})` : ''}</div></div>
-      <div class="kpi"><div class="kpi-val" style="color:${a.falseFlagRiskPct <= 12 ? '#059669' : '#dc2626'}">${a.falseFlagRiskPct}%</div><div class="kpi-lbl">Nguy cơ báo oan AI</div></div>
+      <div class="kpi"><div class="kpi-val" style="color:${scoreColor}">${a.humanScore}/100</div><div class="kpi-lbl">Điểm văn phong ước tính${b ? ` (Gốc ${b.humanScore})` : ''}</div></div>
+      ${b && a.comparison ? `<div class="kpi"><div class="kpi-val" style="color:${a.comparison.factRetentionPct >= 95 ? '#059669' : '#b45309'}">${a.comparison.factRetentionPct}%</div><div class="kpi-lbl">Số liệu, tên riêng giữ được</div></div>` : ''}
       <div class="kpi"><div class="kpi-val" style="color:#4338ca">${a.axes.googleEeatTrust}/100</div><div class="kpi-lbl">Google E-E-A-T</div></div>
       <div class="kpi"><div class="kpi-val" style="color:#0f766e">${payload.plagiarismReport ? `${payload.plagiarismReport.uniquePct}%` : `${a.axes.googleSeoAiSearch}/100`}</div><div class="kpi-lbl">${payload.plagiarismReport ? 'Độc bản Đạo văn' : 'SEO & AI Overviews'}</div></div>
     </div>
 
+    <div class="meta" style="margin-bottom:12px">Điểm văn phong do Viet Humanizer tự chấm theo tiêu chí riêng, không phải kết quả của GPTZero hay Turnitin.</div>
+
     <div class="axes">
-      ${axisBar('Trục 1 — Quetext (Trực diện & Dữ kiện)', a.axes.quetextFactDirectness)}
-      ${axisBar('Trục 2 — GPTZero (Nhịp câu & Đoạn)', a.axes.gptzeroBurstinessRhythm)}
-      ${axisBar('Trục 3 — Turnitin (Chống lặp & Entropy)', a.axes.turnitinAntiEchoEntropy)}
+      ${axisBar('Trục 1 — Trực diện & Dữ kiện', a.axes.quetextFactDirectness)}
+      ${axisBar('Trục 2 — Nhịp câu & Đoạn', a.axes.gptzeroBurstinessRhythm)}
+      ${axisBar('Trục 3 — Chống lặp & Đa dạng từ', a.axes.turnitinAntiEchoEntropy)}
       ${axisBar('Trục 4 — Google E-E-A-T (4 trụ)', a.axes.googleEeatTrust)}
       ${axisBar('Trục 5 — SEO & AI Overviews', a.axes.googleSeoAiSearch)}
       ${axisBar('Vệ sinh SEO & Chống thủ thuật bẩn', a.axes.googleSeoEeatHygiene)}

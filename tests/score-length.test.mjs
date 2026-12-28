@@ -33,3 +33,9 @@ test('a long article full of stock phrases still scores badly', () => {
   const long = analyzeText(Array(80).fill(slop).join('\n\n'));
   assert.ok(long.falseFlagRiskPct >= 70, `${long.falseFlagRiskPct}%`);
 });
+
+test('names that begin or end with an accented letter are checked against the original', () => {
+  const source = 'Theo ghi chép, bà Đặng Thu Hà và ông Đỗ Kim Ngân cùng mở quán năm 1950 tại phố Hàng Đồng.';
+  const { missingEntities } = analyzeText('Quán mở năm 1950 tại phố Hàng Đồng, do bà Đặng Thu Hà đứng tên.', source).comparison;
+  assert.deepEqual(missingEntities, ['Đỗ Kim Ngân']);
+});

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { FactCheck } from './components/FactCheck';
 import {
   ArrowRight,
   BookmarkCheck,
@@ -90,7 +91,7 @@ import type { Transfer } from './editorial/Workspace';
 const AI_FIX_SENT_STAGES: ProgressStage[] = [
   { atPct: 15, label: 'Bút Bot đang phân tích lỗi câu này...', detail: 'Nhận diện cấu trúc sáo rỗng, lặp ý và khóa chặt số liệu gốc.' },
   { atPct: 48, label: 'Đang viết lại tự nhiên như người thật...', detail: 'Điều chỉnh nhịp câu mượt mà đúng giọng văn bạn đang chọn.' },
-  { atPct: 82, label: 'Đang ghép vào bài & chấm lại điểm 5 trục...', detail: 'Tự động cập nhật độ tự nhiên và nguy cơ báo oan AI cho toàn bài.' },
+  { atPct: 82, label: 'Đang ghép vào bài & chấm lại điểm 5 trục...', detail: 'Tự động cập nhật điểm văn phong cho toàn bài.' },
 ];
 
 const STORAGE_KEY = 'viet_humanizer_settings_v3_1';
@@ -487,7 +488,7 @@ export default function App() {
     const report = analyzeText(target, editedOutput.trim() ? sourceText : undefined, keywordsList, activeBannedPhrases);
     setManualAudit(report);
     showToast(
-      `Đã kiểm tra xong: Độ tự nhiên ${report.humanScore}/100 · Độ tin cậy ${report.axes.googleEeatTrust}/100`
+      `Đã kiểm tra xong: Điểm văn phong ${report.humanScore}/100 · Độ tin cậy ${report.axes.googleEeatTrust}/100`
     );
   };
 
@@ -696,7 +697,7 @@ export default function App() {
           `Phần ${res.unfinishedParts.join(', ')}/${creditsNeeded} của bài chưa viết lại được nên vẫn giữ nguyên bản gốc. Các phần còn lại đã xong. Bạn có thể dán riêng phần đó để viết lại sau.`
         );
       }
-      showToast(`Hoàn tất! Điểm tự nhiên ${res.afterAudit.humanScore}/100 · Báo oan ${res.afterAudit.falseFlagRiskPct}%`);
+      showToast(`Hoàn tất! Điểm văn phong ước tính ${res.afterAudit.humanScore}/100`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi xử lý bài viết.';
       setErrorMsg(msg);
@@ -771,7 +772,7 @@ export default function App() {
         activeBrandVoice?.bannedPhrases || []
       );
       setManualAudit(nextAudit);
-      showToast(`Đã sửa mượt câu #${sentIndex} — Độ tự nhiên hiện tại: ${nextAudit.humanScore}/100 (Báo oan ${nextAudit.falseFlagRiskPct}%)!`);
+      showToast(`Đã sửa mượt câu #${sentIndex} — điểm văn phong hiện tại: ${nextAudit.humanScore}/100`);
     } catch (err) {
       if (err instanceof ApiGateError) {
         if (err.code === 'AUTH_REQUIRED') openAuthGate('register', err.message);
@@ -830,11 +831,10 @@ export default function App() {
   };
 
   const displayScore = activeAudit?.humanScore ?? 0;
-  const displayFf = activeAudit?.falseFlagRiskPct ?? 0;
   const arcTotal = 282.74;
   const arcFill = Number(((arcTotal * displayScore) / 100).toFixed(2));
   const gaugeColor = displayScore >= 92 ? '#10B981' : displayScore >= 78 ? '#F59E0B' : '#EF4444';
-  const ffClass = displayFf <= 12 ? 'ff-ok' : displayFf <= 25 ? 'ff-warn' : 'ff-bad';
+  const scoreClass = displayScore >= 92 ? 'ff-ok' : displayScore >= 78 ? 'ff-warn' : 'ff-bad';
 
   if (publicReportSlug) {
     return (
@@ -974,7 +974,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.3.11'}
+                v{serverStatus?.version || '7.3.13'}
               </span>
             </div>
 
@@ -1369,25 +1369,27 @@ export default function App() {
                       strokeDasharray={`${arcFill} ${arcTotal}`}
                     />
                     <text x="110" y="75" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#475569">
-                      Độ tự nhiên
+                      Điểm văn phong
                     </text>
                     <text x="110" y="106" textAnchor="middle" fontSize="30" fontWeight="800" fill="#0f172a">
-                      {displayScore}%
+                      {displayScore}/100
                     </text>
                   </svg>
                 </div>
 
                 <div className="score-summary">
-                  <div className={`ff-badge ${ffClass}`}>
-                    <Gauge size={15} /> Nguy cơ bị báo oan AI: {displayFf}% (mục tiêu ≤ 12%)
+                  <div className={`ff-badge ${scoreClass}`}>
+                    <Gauge size={15} /> Điểm ước tính theo 5 tiêu chí
                   </div>
                   {activeBefore && (
                     <div style={{ fontSize: 12.5, color: '#475569' }}>
-                      Cải thiện từ <strong>{activeBefore.humanScore}/100</strong> (Báo oan{' '}
-                      {activeBefore.falseFlagRiskPct}%) →{' '}
-                      <strong style={{ color: '#10b981' }}>{displayScore}/100</strong> (Báo oan {displayFf}%)
+                      Cải thiện từ <strong>{activeBefore.humanScore}/100</strong> →{' '}
+                      <strong style={{ color: '#10b981' }}>{displayScore}/100</strong>
                     </div>
                   )}
+                  <div style={{ fontSize: 12.5, color: '#475569' }}>
+                    Viet Humanizer tự chấm theo tiêu chí riêng, không phải kết quả của GPTZero hay Turnitin.
+                  </div>
                   <div style={{ fontSize: 13, color: '#64748b' }}>
                     {activeAudit.overallStatus === 'PASS' ? (
                       <span style={{ color: '#059669', fontWeight: 700 }}>
@@ -1406,19 +1408,19 @@ export default function App() {
                 {[
                   {
                     name: '1. Trực diện & Số liệu',
-                    sub: isAdmin ? 'Chuẩn Quetext (Zero-AI)' : 'Đi thẳng ý chính, rõ dữ kiện',
+                    sub: 'Đi thẳng ý chính, rõ dữ kiện',
                     val: activeAudit.axes.quetextFactDirectness,
                     wide: false,
                   },
                   {
                     name: '2. Nhịp câu & Phân đoạn',
-                    sub: isAdmin ? 'Chuẩn GPTZero (Zero-AI)' : 'Câu ngắn dài linh hoạt, dễ đọc',
+                    sub: 'Câu ngắn dài linh hoạt, dễ đọc',
                     val: activeAudit.axes.gptzeroBurstinessRhythm,
                     wide: false,
                   },
                   {
                     name: '3. Tự nhiên & Chống lặp',
-                    sub: isAdmin ? 'Chuẩn Turnitin (Zero-AI)' : 'Từ ngữ đa dạng, không lặp ý',
+                    sub: 'Từ ngữ đa dạng, không lặp ý',
                     val: activeAudit.axes.turnitinAntiEchoEntropy,
                     wide: false,
                   },
@@ -1468,6 +1470,7 @@ export default function App() {
 
           {result && (
             <div style={{ marginTop: 14 }}>
+              {editedOutput.trim() && activeAudit?.comparison && <FactCheck comparison={activeAudit.comparison} />}
               <div className="tabs">
                 <button
                   type="button"
@@ -2029,7 +2032,7 @@ export default function App() {
           <article className="ba-card ba-before">
             <div className="ba-card-top">
               <strong>Trước (bản nháp nhiều câu sáo rỗng)</strong>
-              <span className="ba-badge-bad">Tự nhiên {SHOWCASE.before.score}/100 · Báo oan AI {SHOWCASE.before.risk}%</span>
+              <span className="ba-badge-bad">Điểm văn phong {SHOWCASE.before.score}/100</span>
             </div>
             <p className="ba-sample">&ldquo;{SHOWCASE.before.text}&rdquo;</p>
             <div className="ba-notes">Lỗi thường gặp: Mở câu sáo rỗng, câu thắt nơ &ldquo;không chỉ... mà còn&rdquo;, giọng quảng cáo thổi phồng.</div>
@@ -2038,7 +2041,7 @@ export default function App() {
           <article className="ba-card ba-after">
             <div className="ba-card-top">
               <strong>Sau khi biên tập</strong>
-              <span className="ba-badge-good">Tự nhiên {SHOWCASE.after.score}/100 · Báo oan AI {SHOWCASE.after.risk}%</span>
+              <span className="ba-badge-good">Điểm văn phong {SHOWCASE.after.score}/100</span>
             </div>
             <p className="ba-sample">&ldquo;{SHOWCASE.after.text}&rdquo;</p>
             <div className="ba-notes">✓ Giữ số liệu 12,5 ha và 28% · Bỏ lời hứa lợi nhuận không có căn cứ · Không thêm tiện ích ngoài bản gốc.</div>

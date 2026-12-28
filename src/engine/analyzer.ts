@@ -370,8 +370,9 @@ function extractNumbersAndEntities(text: string) {
     .filter((ln) => !/^\s*#{1,6}\s+/.test(ln))
     .join('\n');
   const properRe = new RegExp(
-    `(?<!^)(?<![.!?:\n]\\s)\\b([${VI_UPPER}][${VI_LOWER}]+(?:\\s+[${VI_UPPER}][${VI_LOWER}0-9]+){1,3})\\b`,
-    'gm'
+    // Not \b: it only knows ASCII, so it skipped names such as "Đỗ Kim Ngân" and cut "Đặng Thu Hà" short.
+    `(?<!^)(?<![.!?:\n]\\s)(?<![\\p{L}\\d])([${VI_UPPER}][${VI_LOWER}]+(?:\\s+[${VI_UPPER}][${VI_LOWER}0-9]+){1,3})(?![\\p{L}\\d])`,
+    'gmu'
   );
   const entities = new Set<string>();
   let m: RegExpExecArray | null;

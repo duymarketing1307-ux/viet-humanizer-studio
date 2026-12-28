@@ -140,10 +140,7 @@ export default function HistoryModal({
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                     {typeof it.afterScore === 'number' && (
-                      <span className="meta-pill">Điểm: {it.afterScore}/100</span>
-                    )}
-                    {typeof it.falseFlagPct === 'number' && (
-                      <span className="meta-pill">Báo oan AI: {it.falseFlagPct}%</span>
+                      <span className="meta-pill">Điểm văn phong: {it.afterScore}/100</span>
                     )}
                     {it.keywords.length > 0 && (
                       <span className="meta-pill">KW: {it.keywords.slice(0, 2).join(', ')}</span>

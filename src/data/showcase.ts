@@ -8,7 +8,7 @@ export const SHOWCASE_AFTER =
 
 function scored(text: string) {
   const audit = analyzeText(text);
-  return { text, score: audit.humanScore, risk: audit.falseFlagRiskPct };
+  return { text, score: audit.humanScore };
 }
 
 /** Scores come from the tool itself, so the homepage always shows what a visitor would get. */

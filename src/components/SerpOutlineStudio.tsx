@@ -486,11 +486,11 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
 
               <div className="refresh-kpi-grid">
                 <div className="refresh-kpi">
-                  <div className="rk-label">Độ tự nhiên bài cũ</div>
+                  <div className="rk-label">Văn phong bài cũ</div>
                   <div className="rk-val" style={{ color: data.existingArticle.humanScore >= 85 ? '#059669' : '#d97706' }}>
                     {data.existingArticle.humanScore}/100
                   </div>
-                  <div className="rk-sub">Báo oan AI: {data.existingArticle.falseFlagRiskPct}%</div>
+                  <div className="rk-sub">Điểm văn phong ước tính</div>
                 </div>
                 <div className="refresh-kpi">
                   <div className="rk-label">Phủ thực thể Top 5</div>

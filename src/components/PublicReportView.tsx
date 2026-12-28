@@ -82,7 +82,7 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
   const gaugeColor = report.humanScore >= 92 ? '#10B981' : report.humanScore >= 78 ? '#F59E0B' : '#EF4444';
   const arcTotal = 282.74;
   const arcFill = Number(((arcTotal * report.humanScore) / 100).toFixed(2));
-  const ffCls = report.falseFlagRiskPct <= 12 ? 'ff-ok' : report.falseFlagRiskPct <= 25 ? 'ff-warn' : 'ff-bad';
+  const scoreCls = report.humanScore >= 92 ? 'ff-ok' : report.humanScore >= 78 ? 'ff-warn' : 'ff-bad';
   const axisEntries = [
     { key: 'quetextFactDirectness', label: '1. Trực diện & Số liệu' },
     { key: 'gptzeroBurstinessRhythm', label: '2. Nhịp câu & Phân đoạn' },
@@ -139,17 +139,17 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
                 strokeDasharray={`${arcFill} ${arcTotal}`}
               />
               <text x="110" y="74" textAnchor="middle" fontSize="12" fontWeight="700" fill="#475569">
-                Độ tự nhiên
+                Điểm văn phong
               </text>
               <text x="110" y="106" textAnchor="middle" fontSize="30" fontWeight="800" fill="#0f172a">
-                {report.humanScore}%
+                {report.humanScore}/100
               </text>
             </svg>
           </div>
 
           <div className="score-summary">
-            <div className={`ff-badge ${ffCls}`}>
-              <CheckCircle2 size={15} /> Nguy cơ báo oan AI: {report.falseFlagRiskPct}% (mục tiêu ≤ 12%)
+            <div className={`ff-badge ${scoreCls}`}>
+              <CheckCircle2 size={15} /> Điểm ước tính theo 5 tiêu chí
             </div>
             {report.plagiarismSummary && (
               <div className="status-tick-pill" style={{ width: 'fit-content' }}>
@@ -157,7 +157,7 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
               </div>
             )}
             <div style={{ fontSize: 13.5, color: '#475569', marginTop: 4 }}>
-              Bài viết đã được kiểm định đầy đủ 5 tiêu chí tự nhiên hóa và chuẩn SEO Google E-E-A-T trước khi bàn giao duyệt đăng.
+              Điểm do Viet Humanizer tự chấm theo 5 tiêu chí riêng, không phải kết quả của GPTZero hay Turnitin.
             </div>
           </div>
         </div>
