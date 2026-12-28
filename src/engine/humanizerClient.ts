@@ -120,6 +120,19 @@ function formatAuditIssuesForPrompt(audit: AuditReport): string {
     `Tổng điểm 5 trục hiện tại: ${audit.humanScore}/100 | Nguy cơ báo oan AI: ${audit.falseFlagRiskPct}% (mục tiêu <= 12%)`,
     `5 Trục: Quetext=${audit.axes.quetextFactDirectness} | GPTZero=${audit.axes.gptzeroBurstinessRhythm} | Turnitin=${audit.axes.turnitinAntiEchoEntropy} | Google E-E-A-T=${audit.axes.googleEeatTrust} (E1=${audit.eeatBreakdown.experience}, E2=${audit.eeatBreakdown.expertise}, A=${audit.eeatBreakdown.authoritativeness}, T=${audit.eeatBreakdown.trustworthiness}) | SEO & AI Overviews=${audit.axes.googleSeoAiSearch}`,
   ];
+  // First, because the server cuts long reports at the end.
+  if (audit.comparison) {
+    if (audit.comparison.missingNumbers.length) {
+      lines.push(`SỐ LIỆU BỊ THIẾU BẮT BUỘC PHẢI BỔ SUNG (trích từ bản gốc, viết lại bằng câu khác):\n- ${audit.comparison.missingNumberContexts.join('\n- ')}`);
+    }
+    if (audit.comparison.missingEntities.length) {
+      lines.push(`TÊN RIÊNG / PHÁP NHÂN BỊ THIẾU BẮT BUỘC PHẢI BỔ SUNG: ${audit.comparison.missingEntities.join(', ')}`);
+    }
+    const missingKw = audit.comparison.keywords.filter((k) => !k.present).map((k) => k.keyword);
+    if (missingKw.length) {
+      lines.push(`TỪ KHÓA SEO BỊ THIẾU: ${missingKw.join(', ')}`);
+    }
+  }
   if (audit.gateFailures.length) {
     lines.push('CÁC LỖI CHƯA ĐẠT GATE v4.0:\n- ' + audit.gateFailures.join('\n- '));
   }
@@ -142,18 +155,6 @@ function formatAuditIssuesForPrompt(audit: AuditReport): string {
           .map((s) => `- Câu #${s.index} (${s.wordCount}t): "${s.text}" -> Lỗi: ${s.flags.join('; ')}`)
           .join('\n')
     );
-  }
-  if (audit.comparison) {
-    if (audit.comparison.missingNumbers.length) {
-      lines.push(`SỐ LIỆU BỊ THIẾU BẮT BUỘC PHẢI BỔ SUNG: ${audit.comparison.missingNumbers.join(', ')}`);
-    }
-    if (audit.comparison.missingEntities.length) {
-      lines.push(`TÊN RIÊNG / PHÁP NHÂN BỊ THIẾU BẮT BUỘC PHẢI BỔ SUNG: ${audit.comparison.missingEntities.join(', ')}`);
-    }
-    const missingKw = audit.comparison.keywords.filter((k) => !k.present).map((k) => k.keyword);
-    if (missingKw.length) {
-      lines.push(`TỪ KHÓA SEO BỊ THIẾU: ${missingKw.join(', ')}`);
-    }
   }
   return lines.join('\n\n');
 }

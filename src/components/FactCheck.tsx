@@ -1,24 +1,29 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { AuditComparison } from '../engine/analyzer';
 
-const SHOWN = 12;
+const SHOWN = 8;
 
-/** Numbers are compared as "12.5"; writers here expect "12,5". */
-const asVietnamese = (n: string) => n.replace('.', ',');
+const Items = ({ items }: { items: string[] }) => (
+  <ul>
+    {items.map((item) => (
+      <li key={item}>{item}</li>
+    ))}
+  </ul>
+);
 
-function List({ label, items }: { label: string; items: string[] }) {
+function List({ label, count, items }: { label: string; count: number; items: string[] }) {
   if (!items.length) return null;
   const rest = items.slice(SHOWN);
   return (
     <div className="fact-check-list">
       <strong>
-        {label} ({items.length}):
-      </strong>{' '}
-      {items.slice(0, SHOWN).join(' · ')}
+        {label} ({count}):
+      </strong>
+      <Items items={items.slice(0, SHOWN)} />
       {rest.length > 0 && (
         <details>
           <summary>Xem thêm {rest.length} mục</summary>
-          {rest.join(' · ')}
+          <Items items={rest} />
         </details>
       )}
     </div>
@@ -27,7 +32,7 @@ function List({ label, items }: { label: string; items: string[] }) {
 
 /** Tells the writer which details of the original the new article no longer has. */
 export function FactCheck({ comparison }: { comparison: AuditComparison }) {
-  const numbers = [...comparison.missingNumbers].sort((a, b) => parseFloat(a) - parseFloat(b)).map(asVietnamese);
+  const numbers = comparison.missingNumberContexts;
   const names = [...comparison.missingEntities].sort((a, b) => a.localeCompare(b, 'vi'));
 
   if (!numbers.length && !names.length) {
@@ -40,11 +45,11 @@ export function FactCheck({ comparison }: { comparison: AuditComparison }) {
   return (
     <div className="fact-check" role="status">
       <div className="fact-check-title">
-        <AlertTriangle size={16} /> Cần kiểm tra trước khi đăng: bài mới giữ {asVietnamese(String(comparison.factRetentionPct))}% số
+        <AlertTriangle size={16} /> Cần kiểm tra trước khi đăng: bài mới giữ {String(comparison.factRetentionPct).replace('.', ',')}% số
         liệu và tên riêng
       </div>
-      <List label="Con số không thấy trong bài mới" items={numbers} />
-      <List label="Tên riêng không thấy trong bài mới" items={names} />
+      <List label="Số liệu không thấy trong bài mới" count={comparison.missingNumbers.length} items={numbers} />
+      <List label="Tên riêng không thấy trong bài mới" count={names.length} items={names} />
       <div className="fact-check-note">Một số mục có thể vẫn còn trong bài nhưng được viết theo cách khác. Sửa xong, bấm “Kiểm tra nhanh” để cập nhật danh sách này.</div>
     </div>
   );

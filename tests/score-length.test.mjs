@@ -39,3 +39,15 @@ test('names that begin or end with an accented letter are checked against the or
   const { missingEntities } = analyzeText('Quán mở năm 1950 tại phố Hàng Đồng, do bà Đặng Thu Hà đứng tên.', source).comparison;
   assert.deepEqual(missingEntities, ['Đỗ Kim Ngân']);
 });
+
+test('missing facts are listed so that a writer can find them in the original', () => {
+  const source = 'Sài Gòn Tiếp Thị cho biết quán bán 5.000 tô mỗi ngày.[12] Ngày 05/03/2019, ông Lê Văn Tám mở thêm 2 quán tại Hà Nội.';
+  const lost = analyzeText('Ông Lê Văn Tám mở thêm 2 quán.', source).comparison;
+  assert.deepEqual(lost.missingNumbers, ['5000', '5', '3', '2019']);
+  assert.equal(lost.missingNumberContexts[0], '…cho biết quán bán 5.000 tô mỗi ngày. Ngày…');
+  assert.equal(lost.missingNumberContexts.length, 2, 'one line for the whole date');
+  assert.deepEqual(lost.missingEntities, ['Hà Nội', 'Sài Gòn Tiếp Thị']);
+
+  const kept = analyzeText('Mỗi ngày quán bán 5,000 tô, theo Sài Gòn Tiếp Thị. Ông Lê Văn Tám mở 2 quán tại Hà Nội ngày 5/3/2019.', source);
+  assert.equal(kept.comparison.factRetentionPct, 100);
+});

@@ -59,6 +59,8 @@ export interface AuditComparison {
   lengthRatioPct: number;
   factRetentionPct: number;
   missingNumbers: string[];
+  /** Where those numbers stand in the original, with the words around them. */
+  missingNumberContexts: string[];
   missingEntities: string[];
   trigramOverlapPct: number;
   fourgramOverlapPct: number;
@@ -356,30 +358,62 @@ function hasConcreteAnchor(sentText: string): boolean {
   return false;
 }
 
-function extractNumbersAndEntities(text: string) {
-  const rawNums = text.match(/\b\d+(?:[.,]\d+)*%?\b/g) || [];
-  const normNums = new Set<string>();
-  for (const rn of rawNums) {
-    const clean = rn.replace(/%$/, '');
-    let norm = /^\d{1,3}(\.\d{3})+$/.test(clean) ? clean.replace(/\./g, '') : clean.replace(/,/g, '.');
-    if (rn.endsWith('%')) norm += '%';
-    normNums.add(norm);
+/** One spelling per number: "5.000" and "5,000" are both 5000, "12,5" is 12.5, "05" is 5. */
+function normalizeNumber(raw: string): string {
+  if (/^[1-9]\d{0,2}([.,]\d{3})+$/.test(raw)) return raw.replace(/[.,]/g, '');
+  if (/^0\d$/.test(raw)) return raw[1];
+  return raw.replace(/,/g, '.');
+}
+
+/** The lines of the original that hold these numbers, cut to a few words; neighbouring numbers share one entry. */
+function numbersInContext(text: string, starts: number[]): string[] {
+  const entries: string[] = [];
+  const pending = [...starts].sort((a, b) => a - b);
+  let lineStart = 0;
+  for (const line of text.split('\n')) {
+    const words = [...line.matchAll(/\S+/g)];
+    let shownTo = 0;
+    let at = 0;
+    while (pending.length && pending[0] <= lineStart + line.length) {
+      const column = pending.shift()! - lineStart;
+      while (at + 1 < words.length && words[at + 1].index <= column) at++;
+      if (at < shownTo) continue;
+      const from = Math.max(0, at - 4);
+      shownTo = Math.min(words.length, at + 5);
+      const phrase = words.slice(from, shownTo).map((w) => w[0]).join(' ');
+      entries.push(`${from > 0 ? '…' : ''}${phrase}${shownTo < words.length ? '…' : ''}`);
+    }
+    lineStart += line.length + 1;
+  }
+  return entries;
+}
+
+const PROPER_NAME = new RegExp(
+  // Not \b: it only knows ASCII, so it skipped names such as "Đỗ Kim Ngân" and cut "Đặng Thu Hà" short.
+  `(?<![\\p{L}\\d])[${VI_UPPER}][${VI_LOWER}]+(?:[^\\S\\n]+[${VI_UPPER}][${VI_LOWER}0-9]+){1,5}(?![\\p{L}\\d])`,
+  'gu'
+);
+
+function extractNumbersAndEntities(raw: string) {
+  // Footnote marks such as [12] are not facts of the article.
+  const text = raw.replace(/\[\s*\d{1,3}\s*\]/g, ' ');
+  const numbers = new Map<string, number>();
+  for (const m of text.matchAll(/(?<![\p{L}\d])\d+(?:[.,]\d+)*/gu)) {
+    const key = normalizeNumber(m[0]);
+    if (!numbers.has(key)) numbers.set(key, m.index);
   }
   const bodyOnly = text
     .split('\n')
     .filter((ln) => !/^\s*#{1,6}\s+/.test(ln))
     .join('\n');
-  const properRe = new RegExp(
-    // Not \b: it only knows ASCII, so it skipped names such as "Đỗ Kim Ngân" and cut "Đặng Thu Hà" short.
-    `(?<!^)(?<![.!?:\n]\\s)(?<![\\p{L}\\d])([${VI_UPPER}][${VI_LOWER}]+(?:\\s+[${VI_UPPER}][${VI_LOWER}0-9]+){1,3})(?![\\p{L}\\d])`,
-    'gmu'
-  );
-  const entities = new Set<string>();
-  let m: RegExpExecArray | null;
-  while ((m = properRe.exec(bodyOnly)) !== null) {
-    entities.add(m[1].trim());
+  const names = new Set<string>();
+  for (const m of bodyOnly.matchAll(PROPER_NAME)) {
+    // The first word of a sentence is always capitalised: two such words are too weak a sign of a name.
+    const opensSentence = /(^|[.!?:\n]\s*["“(]?)$/.test(bodyOnly.slice(Math.max(0, m.index - 4), m.index));
+    const name = m[0].replace(/\s+/g, ' ');
+    if (!opensSentence || name.split(' ').length >= 3) names.add(name);
   }
-  return { numbers: [...normNums].sort(), properNouns: [...entities].sort() };
+  return { text, numbers, properNouns: [...names].sort() };
 }
 
 function extractNgrams(words: string[], n: number): Map<string, number> {
@@ -397,13 +431,16 @@ function compareWithSource(candidateText: string, sourceText: string, keywords: 
   const candFacts = extractNumbersAndEntities(candidateText);
   const candLower = candidateText.toLowerCase();
 
-  const candNumSet = new Set(candFacts.numbers);
-  const missingNumbers = srcFacts.numbers.filter((n) => !candNumSet.has(n));
-  const missingEntities = srcFacts.properNouns.filter((e) => !candLower.includes(e.toLowerCase()));
+  const missingNumbers = [...srcFacts.numbers.keys()].filter((n) => !candFacts.numbers.has(n));
+  const candOneSpaced = candLower.replace(/\s+/g, ' ');
+  // "Theo Nguyễn Văn An" at the start of a sentence is kept when "Nguyễn Văn An" is.
+  const isKept = (name: string) =>
+    candOneSpaced.includes(name) || (name.split(' ').length >= 3 && candOneSpaced.includes(name.slice(name.indexOf(' ') + 1)));
+  const missingEntities = srcFacts.properNouns.filter((e) => !isKept(e.toLowerCase()));
 
-  const totalFacts = srcFacts.numbers.length + srcFacts.properNouns.length;
+  const totalFacts = srcFacts.numbers.size + srcFacts.properNouns.length;
   const retainedFacts =
-    srcFacts.numbers.length - missingNumbers.length + (srcFacts.properNouns.length - missingEntities.length);
+    srcFacts.numbers.size - missingNumbers.length + (srcFacts.properNouns.length - missingEntities.length);
   const factRetentionPct = totalFacts > 0 ? Number(((retainedFacts / totalFacts) * 100).toFixed(1)) : 100;
 
   const srcWords = tokenizeWords(stripMarkdownInline(sourceText));
@@ -458,6 +495,7 @@ function compareWithSource(candidateText: string, sourceText: string, keywords: 
     lengthRatioPct: srcWords.length ? Number(((candWords.length / srcWords.length) * 100).toFixed(1)) : 100,
     factRetentionPct,
     missingNumbers,
+    missingNumberContexts: numbersInContext(srcFacts.text, missingNumbers.map((n) => srcFacts.numbers.get(n)!)),
     missingEntities,
     trigramOverlapPct,
     fourgramOverlapPct,
@@ -856,6 +894,7 @@ export function analyzeText(
       lengthRatioPct: 100,
       factRetentionPct: 100,
       missingNumbers: [],
+      missingNumberContexts: [],
       missingEntities: [],
       trigramOverlapPct: 0,
       fourgramOverlapPct: 0,
