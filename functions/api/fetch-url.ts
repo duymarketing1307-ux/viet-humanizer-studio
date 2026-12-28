@@ -136,6 +136,8 @@ export function extractArticleFromHtml(
     .replace(/<[^>]+>/g, ' ');
 
   const decoded = decodeHtmlEntities(chunk)
+    // Footnote marks such as [12] are not facts of the article.
+    .replace(/\s*\[\s*\d{1,3}\s*\]/g, '')
     .replace(/\r\n/g, '\n')
     .split('\n')
     .map((line) => line.replace(/[ \t]+/g, ' ').trim())

@@ -11,7 +11,9 @@ const LIGHT = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 const DAILY_REST_MS = 30 * 60_000;
 const MINUTE_REST_MS = 60_000;
-/** Models over their limit, until when. Kept in memory: losing it only costs a few refused calls. */
+/** An overloaded or silent model still uses up a daily request, so other parts should not ask it right away. */
+const BUSY_REST_MS = 2 * 60_000;
+/** Models over their limit or overloaded, until when. Kept in memory: losing it only costs a few refused calls. */
 const restingUntil = new Map<string, number>();
 
 /** Models to try, best first. A model named by an admin or a key owner goes first, unless it is the default. */
@@ -29,4 +31,9 @@ export function noteLimit(model: string, apiKey: string, answer: string, now = D
   const wait = Number(answer.match(/retry(?:Delay"?\s*:\s*"| in )(\d+)/i)?.[1]) * 1000;
   const rest = daily ? DAILY_REST_MS : Math.min(DAILY_REST_MS, wait > 0 ? wait : MINUTE_REST_MS);
   restingUntil.set(`${apiKey}|${model}`, now + rest);
+}
+
+/** Remembers that a model was overloaded or gave no answer in time. */
+export function noteBusy(model: string, apiKey: string, now = Date.now()): void {
+  restingUntil.set(`${apiKey}|${model}`, now + BUSY_REST_MS);
 }

@@ -42,4 +42,15 @@ test('A refused model is asked once, then skipped by the next call', async (t) =
   assert.equal((await write()).ok, true);
   assert.equal((await write()).ok, true);
   assert.deepEqual(asked, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.8-flash']);
+
+  asked.length = 0;
+  globalThis.fetch = async (url) => {
+    const model = String(url).match(/models\/([^:]+)/)[1];
+    asked.push(model);
+    if (model === 'gemini-3.8-flash') return Response.json({ error: { message: 'overloaded' } }, { status: 503 });
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'Xong.' }] } }] });
+  };
+  await write();
+  await write();
+  assert.deepEqual(asked, ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash']);
 });

@@ -1,5 +1,5 @@
 import { recordAiUsage, type GeminiUsage } from './aiCost';
-import { modelsFor, noteLimit, type ModelJob } from './models';
+import { modelsFor, noteBusy, noteLimit, type ModelJob } from './models';
 import type { SaasEnv } from './saas';
 
 export type AiProviderId = 'gemini' | 'openai' | 'openrouter';
@@ -129,11 +129,13 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
               parsed = { error: { message: rawText.trim().slice(0, 180) || `HTTP ${up.status}` } };
             }
             if (up.status === 429) noteLimit(targetModel, apiKey, rawText);
+            else if (up.status === 503 || up.status === 504) noteBusy(targetModel, apiKey);
             if (up.ok && !customKey) await recordAiUsage(env, opts.feature, targetModel, parsed.usageMetadata);
             return { ok: up.ok, status: up.status, parsed, timedOut: false };
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'Timeout kết nối Gemini';
             const isTimeout = /abort|timeout|timed out/i.test(msg);
+            if (isTimeout) noteBusy(targetModel, apiKey);
             return {
               ok: false,
               status: isTimeout ? 504 : 502,
@@ -157,7 +159,7 @@ export async function generateText(env: AiEnv, opts: GenerateOptions): Promise<G
         return { ...res, text, model: targetModel };
       };
 
-      let result = await runModelAttempt(requestedModel, 26000);
+      let result = await runModelAttempt(requestedModel, opts.job === 'write' ? 35000 : 26000);
       const skipped: string[] = [];
       const noteSkipped = (r: typeof result) => {
         const reason = r.parsed?.error?.message || r.parsed?.candidates?.[0]?.finishReason || 'trả về rỗng';

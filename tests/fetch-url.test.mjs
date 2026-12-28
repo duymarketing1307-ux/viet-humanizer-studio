@@ -11,11 +11,12 @@ test('Data hidden in attributes does not leak into the article', () => {
   const html = `<html><title>Phở</title><body>
     <table class="infobox" data-mw='{"wt":"Món [[mì gạo]]<ref>nguồn</ref>","type":"a > b"}'><tr><td>Bảng thông tin tóm tắt món ăn.</td></tr></table>
     <p title="x > y" hidden data-a=1>Phở là món ăn truyền thống của Việt Nam, giá 5 < 7 nghìn.</p>
-    <p>Nước dùng được ninh từ xương bò trong nhiều giờ.<br/><img alt="a>b" src="x.png"/></p></body></html>`;
+    <p>Nước dùng được ninh từ xương bò trong nhiều giờ<sup>[<a>12</a>]</sup>.<br/><img alt="a>b" src="x.png"/></p></body></html>`;
   const { text } = extractArticleFromHtml(html);
   assert.doesNotMatch(text, /wt|infobox|ref|a > b|x\.png|Bảng thông tin/);
   assert.match(text, /Phở là món ăn truyền thống của Việt Nam/);
-  assert.match(text, /Nước dùng được ninh từ xương bò trong nhiều giờ\./);
+  assert.match(text, /Nước dùng được ninh từ xương bò trong nhiều giờ\s*\./);
+  assert.doesNotMatch(text, /12/);
 });
 
 test('Broken markup is handled quickly', () => {
