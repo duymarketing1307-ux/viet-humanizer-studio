@@ -465,6 +465,9 @@ function compareWithSource(candidateText: string, sourceText: string, keywords: 
   };
 }
 
+/** Articles up to this length keep their raw slip counts; longer ones are scaled to it. */
+const TYPICAL_ARTICLE_WORDS = 600;
+
 export function analyzeText(
   rawText: string,
   sourceText?: string,
@@ -818,10 +821,13 @@ export function analyzeText(
   const openerCatEntropy = shannonEntropyNormalized(sentences.map((s) => s.openerCat));
   const mattr40 = computeMattr(allWords, 40);
 
+  // Slips are judged by how often they occur, not by their total: counted raw, a long article always failed.
+  const perArticle = Math.min(1, TYPICAL_ARTICLE_WORDS / Math.max(totalWords, 1));
+
   const trigrams = extractNgrams(allWords, 3);
   let repeatedTrigramsCount = 0;
   for (const [phrase, c] of trigrams.entries()) {
-    if (c >= 3) {
+    if (c >= 3 / perArticle) {
       const contentParts = phrase.split(' ').filter((w) => !VI_STOPWORDS.has(w)).length;
       if (contentParts >= 2) repeatedTrigramsCount++;
     }
@@ -859,13 +865,13 @@ export function analyzeText(
 
   // --- 5 Axis Scores ---
   let ax1 = 100;
-  ax1 -= Math.min(clichePenaltySum, 50);
-  if (abstractDensityPer100 > 0.45 && abstractPaddingCount >= 2) ax1 -= Math.min(18, abstractPaddingCount * 3);
-  ax1 -= Math.min(rhetoricalQuestionCount * 6, 18);
-  if (emptySloganFragments >= 1) ax1 -= Math.min(emptySloganFragments * 5, 18);
+  ax1 -= Math.min(clichePenaltySum * perArticle, 50);
+  if (abstractDensityPer100 > 0.45 && abstractPaddingCount >= 2) ax1 -= Math.min(18, abstractPaddingCount * perArticle * 3);
+  ax1 -= Math.min(rhetoricalQuestionCount * perArticle * 6, 18);
+  if (emptySloganFragments >= 1) ax1 -= Math.min(emptySloganFragments * perArticle * 5, 18);
   if (sentLengths.length >= 5 && concreteSentRatio < 0.65) ax1 -= Math.min(20, (0.65 - concreteSentRatio) * 50);
-  ax1 -= Math.min(emDashCount * 5, 15);
-  ax1 -= Math.min(boldColonBullets * 6, 20);
+  ax1 -= Math.min(emDashCount * perArticle * 5, 15);
+  ax1 -= Math.min(boldColonBullets * perArticle * 6, 20);
   if (clicheCount === 0 && concreteSentRatio >= 0.72 && (quotedPhraseCount >= 1 || parenAsideCount >= 2))
     ax1 = Math.min(100, ax1 + 3);
   const axisQuetext = Math.round(Math.max(0, Math.min(100, ax1)));
@@ -879,23 +885,23 @@ export function analyzeText(
     else if (stdDev < 6.0) ax2 -= 6;
     if (midClusterRatio > 0.65) ax2 -= 10;
     if (sentLengths.length && Math.max(...sentLengths) >= 45) ax2 -= 6;
-    ax2 -= Math.min(monotoneRuns.length * 8, 24);
+    ax2 -= Math.min(monotoneRuns.length * perArticle * 8, 24);
   }
   if (paraWordCounts.length >= 3 && paraCv < 0.22) ax2 -= 10;
   if (paraSentUniformTrapped) ax2 -= 16;
   else if (paraSentCounts.length >= 8 && paraSentMax - paraSentMin < 3) ax2 -= 7;
-  ax2 -= Math.min(weakSpotWindows.length * 7, 28);
+  ax2 -= Math.min(weakSpotWindows.length * perArticle * 7, 28);
   const axisGptzero = Math.round(Math.max(0, Math.min(100, ax2)));
 
   let ax3 = 100;
-  ax3 -= Math.min(bowtieWrapupCount * 7, 25);
-  ax3 -= Math.min(echoPairCount * 8, 28);
-  ax3 -= Math.min(repeatedOpenerPairs * 5, 15);
+  ax3 -= Math.min(bowtieWrapupCount * perArticle * 7, 25);
+  ax3 -= Math.min(echoPairCount * perArticle * 8, 28);
+  ax3 -= Math.min(repeatedOpenerPairs * perArticle * 5, 15);
   if (sentLengths.length >= 6 && openerCatEntropy < 0.65) ax3 -= 12;
   else if (sentLengths.length >= 6 && openerCatEntropy < 0.72) ax3 -= 5;
   if (sentLengths.length >= 6 && topOpenerRatio > 0.25) ax3 -= 7;
   if (totalWords >= 80 && mattr40 < 0.65) ax3 -= 8;
-  ax3 -= Math.min(repeatedTrigramsCount * 3, 12);
+  ax3 -= Math.min(repeatedTrigramsCount * perArticle * 3, 12);
   if (sourceText && comparison) {
     if (comparison.trigramOverlapPct > 28) ax3 -= 20;
     else if (comparison.trigramOverlapPct > 20) ax3 -= 8;
@@ -1029,7 +1035,16 @@ export function analyzeText(
   }
   if (!seoHygiene.passed) humanScore = Math.min(humanScore, 40);
 
-  const worstWinRisk = windows.length ? Math.max(...windows.map((w) => w.riskPct)) : 0;
+  // The worst spot of each article-sized stretch, averaged: one bad paragraph must not condemn 7,000 words.
+  const stretches = Math.max(1, Math.round(1 / perArticle));
+  const perStretch = Math.ceil(windows.length / stretches);
+  const worstWinRisk = windows.length
+    ? mean(
+        Array.from({ length: Math.ceil(windows.length / perStretch) }, (_, i) =>
+          Math.max(...windows.slice(i * perStretch, (i + 1) * perStretch).map((w) => w.riskPct))
+        )
+      )
+    : 0;
   const avgWinRisk = windows.length ? mean(windows.map((w) => w.riskPct)) : 0;
   let falseFlagRaw =
     (100 - finalAxQuetext) * 0.35 +
@@ -1037,7 +1052,7 @@ export function analyzeText(
     (100 - finalAxTurnitin) * 0.35 +
     0.2 * worstWinRisk +
     0.15 * avgWinRisk +
-    vagueAttributionCount * 10 +
+    vagueAttributionCount * perArticle * 10 +
     ymylHypeCount * 12 +
     brandBannedCount * 9 +
     (stuffedKeywords.length > 0 ? 14 : 0);

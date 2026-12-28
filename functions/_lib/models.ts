@@ -12,7 +12,7 @@ const LIGHT = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const DAILY_REST_MS = 30 * 60_000;
 const MINUTE_REST_MS = 60_000;
 /** An overloaded or silent model still uses up a daily request, so other parts should not ask it right away. */
-const BUSY_REST_MS = 2 * 60_000;
+const BUSY_REST_MS = 5 * 60_000;
 /** Models over their limit or overloaded, until when. Kept in memory: losing it only costs a few refused calls. */
 const restingUntil = new Map<string, number>();
 
