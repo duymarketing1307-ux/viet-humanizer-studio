@@ -32,7 +32,7 @@
   </url>
   <url>
     <loc>https://viethumanizer.io.vn/blog/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -75,6 +75,18 @@
   <url>
     <loc>https://viethumanizer.io.vn/blog/quy-trinh-gui-bai-cho-khach-duyet/</loc>
     <lastmod>2026-12-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/mau-brief-bai-viet-seo/</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://viethumanizer.io.vn/blog/cap-nhat-gop-hay-go-bai-cu/</loc>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
