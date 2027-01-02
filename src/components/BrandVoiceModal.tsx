@@ -6,6 +6,7 @@ import {
   parseImportedBrandVoices,
   type BrandVoiceProfile,
 } from '../engine/studioStorage';
+import { applyRichPasteToTextarea } from '../engine/richFormat';
 
 interface BrandVoiceModalProps {
   profiles: BrandVoiceProfile[];
@@ -400,6 +401,7 @@ export default function BrandVoiceModal({
                 style={{ minHeight: 74 }}
                 placeholder="Dán 2–3 câu viết tay chuẩn nhất của team bạn để AI bắt đúng nhịp viết..."
                 value={sampleExcerpt}
+                onPaste={(e) => applyRichPasteToTextarea(e, sampleExcerpt, setSampleExcerpt)}
                 onChange={(e) => setSampleExcerpt(e.target.value)}
               />
             </div>

@@ -18,7 +18,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { exportSerpBriefToDocx } from '../engine/docFiles';
-import { copyArticleRichFormat } from '../engine/richFormat';
+import { copyArticleRichFormat, formatRichPasteNotice } from '../engine/richFormat';
+import RichMarkdownEditor from './RichMarkdownEditor';
 import { ApiGateError, generateDraftFromOutline } from '../engine/humanizerClient';
 import type { AuthUserProfile } from '../engine/plans';
 import type { BrandVoiceProfile } from '../engine/studioStorage';
@@ -612,12 +613,16 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
                 </div>
               </div>
 
-              <textarea
-                aria-label="Bài nháp chuẩn SEO tạo từ dàn ý"
-                className="editor-textarea"
-                style={{ minHeight: 280, marginTop: 10 }}
+              <RichMarkdownEditor
+                ariaLabel="Bài nháp chuẩn SEO tạo từ dàn ý"
+                style={{ minHeight: 280 }}
+                className="serp-draft-editor"
                 value={generatedDraft.draft}
-                onChange={(e) => setGeneratedDraft((prev) => (prev ? { ...prev, draft: e.target.value } : prev))}
+                onChange={(next) => setGeneratedDraft((prev) => (prev ? { ...prev, draft: next } : prev))}
+                onRichPaste={(res) => {
+                  const notice = formatRichPasteNotice(res);
+                  if (notice) onToast(notice);
+                }}
               />
 
               <div className="panel-foot">
@@ -863,17 +868,20 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
                 <label htmlFor="serp-outline-md" className="field-label">
                   Dàn ý chi tiết chuẩn SEO &amp; E-E-A-T (Markdown — có thể chỉnh sửa)
                 </label>
-                <textarea
+                <RichMarkdownEditor
                   id="serp-outline-md"
-                  aria-label="Dàn ý SEO dạng Markdown"
-                  className="editor-textarea"
+                  ariaLabel="Dàn ý SEO dạng Markdown"
                   style={{ minHeight: 240 }}
                   value={data.analysis.outlineMarkdown}
-                  onChange={(e) =>
+                  onChange={(next) =>
                     setData((prev) =>
-                      prev ? { ...prev, analysis: { ...prev.analysis, outlineMarkdown: e.target.value } } : prev
+                      prev ? { ...prev, analysis: { ...prev.analysis, outlineMarkdown: next } } : prev
                     )
                   }
+                  onRichPaste={(res) => {
+                    const notice = formatRichPasteNotice(res);
+                    if (notice) onToast(notice);
+                  }}
                 />
               </div>
 

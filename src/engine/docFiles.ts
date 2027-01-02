@@ -3,6 +3,7 @@ import type { AuditReport } from './analyzer';
 import type { PlagiarismReport } from './plagiarism';
 import {
   escapeHtml,
+  htmlToCleanMarkdown,
   markdownToRichHtml,
   parseMarkdownBlocks,
   type DocBlock,
@@ -18,101 +19,8 @@ export interface ImportedDocResult {
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
 
-function htmlToCleanMarkdown(rawHtml: string): string {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(rawHtml, 'text/html');
-  const blocks: string[] = [];
-
-  const inlineText = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return (node.textContent || '').replace(/\s+/g, ' ');
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return '';
-    const el = node as HTMLElement;
-    const tag = el.tagName.toLowerCase();
-    const inner = Array.from(el.childNodes).map(inlineText).join('');
-    if (tag === 'br') return '\n';
-    if (tag === 'strong' || tag === 'b') {
-      const trimmed = inner.trim();
-      return trimmed ? `**${trimmed}**` : '';
-    }
-    if (tag === 'em' || tag === 'i') {
-      const trimmed = inner.trim();
-      return trimmed ? `*${trimmed}*` : '';
-    }
-    if (tag === 'a') {
-      const href = el.getAttribute('href') || '';
-      const trimmed = inner.trim();
-      if (trimmed && /^https?:\/\//i.test(href)) return `[${trimmed}](${href})`;
-      return trimmed;
-    }
-    return inner;
-  };
-
-  const walkBlock = (el: Element) => {
-    const tag = el.tagName.toLowerCase();
-    if (/^h[1-6]$/.test(tag)) {
-      const level = Math.min(4, parseInt(tag[1], 10));
-      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (txt) blocks.push(`${'#'.repeat(level)} ${txt}`);
-      return;
-    }
-    if (tag === 'p') {
-      const txt = inlineText(el).replace(/[ \t]+/g, ' ').trim();
-      if (txt) blocks.push(txt);
-      return;
-    }
-    if (tag === 'ul' || tag === 'ol') {
-      const items = Array.from(el.children)
-        .filter((c) => c.tagName.toLowerCase() === 'li')
-        .map((li, idx) => {
-          const txt = inlineText(li).replace(/\s+/g, ' ').trim();
-          if (!txt) return '';
-          return tag === 'ol' ? `${idx + 1}. ${txt}` : `- ${txt}`;
-        })
-        .filter(Boolean);
-      if (items.length) blocks.push(items.join('\n'));
-      return;
-    }
-    if (tag === 'blockquote') {
-      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (txt) blocks.push(`> ${txt}`);
-      return;
-    }
-    if (tag === 'table') {
-      const trs = Array.from(el.querySelectorAll('tr'));
-      const rows = trs.map((tr) =>
-        Array.from(tr.querySelectorAll('th, td')).map((cell) => {
-          const paragraphs = Array.from(cell.children).filter((child) => child.tagName === 'P');
-          return (paragraphs.length ? paragraphs.map(inlineText).join(' ') : inlineText(cell))
-            .replace(/[ \t]+/g, ' ')
-            .replace(/\|/g, '/')
-            .trim();
-        })
-      );
-      if (rows.length >= 2 && rows[0].length >= 2) {
-        const colCount = rows[0].length;
-        const header = `| ${rows[0].join(' | ')} |`;
-        const sep = `| ${Array(colCount).fill('---').join(' | ')} |`;
-        const body = rows.slice(1).map((r) => `| ${r.slice(0, colCount).join(' | ')} |`);
-        blocks.push([header, sep, ...body].join('\n'));
-      } else if (rows.length) {
-        blocks.push(rows.map((r) => r.join(' | ')).join('\n'));
-      }
-      return;
-    }
-    Array.from(el.children).forEach(walkBlock);
-  };
-
-  Array.from(doc.body.children).forEach(walkBlock);
-  return blocks
-    .join('\n\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 /**
- * Client-side Document Importer supporting .docx (preserving H1/H2/H3/H4), .pdf (multi-page Unicode), and .txt/.md.
+ * Client-side Document Importer supporting .docx (preserving H1–H6), .pdf (multi-page Unicode), and .txt/.md.
  * Heavy libraries (mammoth, pdfjs-dist) are dynamically imported on demand so initial page load stays tiny.
  */
 export async function importDocumentFile(file: File): Promise<ImportedDocResult> {

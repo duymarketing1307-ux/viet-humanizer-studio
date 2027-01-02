@@ -18,6 +18,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { importDocumentFile } from '../engine/docFiles';
+import { applyRichPasteToTextarea, formatRichPasteNotice, readRichClipboard } from '../engine/richFormat';
+import RichMarkdownEditor from './RichMarkdownEditor';
 import { ApiGateError, fixSingleSentence } from '../engine/humanizerClient';
 import type { AuthUserProfile } from '../engine/plans';
 import type { BrandVoiceProfile } from '../engine/studioStorage';
@@ -152,12 +154,12 @@ export default function PlagiarismChecker({
 
   const handlePasteClipboard = async () => {
     try {
-      const clip = await navigator.clipboard.readText();
-      if (clip.trim()) {
-        setText(clip);
+      const clip = await readRichClipboard();
+      if (clip && clip.text.trim()) {
+        setText(clip.text);
         setReport(null);
         setErrorMsg(null);
-        onToast('Đã dán văn bản từ clipboard!');
+        onToast(formatRichPasteNotice(clip) || 'Đã dán văn bản từ clipboard!');
       } else {
         onToast('Clipboard hiện đang trống.');
       }
@@ -580,13 +582,16 @@ export default function PlagiarismChecker({
           </div>
 
           {!report ? (
-            <textarea
+            <RichMarkdownEditor
               id="plag-main-textarea"
-              aria-label="Văn bản cần kiểm tra đạo văn"
-              className="editor-textarea"
-              placeholder="Dán bài viết cần kiểm tra đạo văn vào đây (hoặc nhập đường dẫn bài viết phía trên rồi bấm 'Lấy bài')...&#10;&#10;Hệ thống tự động phát hiện cả đoạn trùng nguyên văn lẫn câu viết lại gần giống."
+              ariaLabel="Văn bản cần kiểm tra đạo văn"
+              placeholder="Dán bài viết từ Word / Google Docs vào đây (tự động giữ nguyên H1, H2, H3...) hoặc nhập đường dẫn bài viết phía trên rồi bấm 'Lấy bài'...&#10;&#10;Hệ thống tự động phát hiện cả đoạn trùng nguyên văn lẫn câu viết lại gần giống."
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={setText}
+              onRichPaste={(res) => {
+                const notice = formatRichPasteNotice(res);
+                if (notice) onToast(notice);
+              }}
             />
           ) : (
             <div className="colorgrade-box" aria-label="Kết quả bôi màu đoạn trùng lặp">
@@ -816,8 +821,24 @@ export default function PlagiarismChecker({
                       aria-label={`Nội dung bài nguồn đối chiếu số ${idx + 1}`}
                       className="editor-textarea"
                       style={{ minHeight: 165 }}
-                      placeholder={`Dán nội dung bài gốc / bài đối thủ #${idx + 1} vào đây để so khớp chính xác 100%...`}
+                      placeholder={`Dán nội dung bài gốc / bài đối thủ #${idx + 1} vào đây (tự động giữ định dạng Word / Docs) để so khớp chính xác 100%...`}
                       value={src.text}
+                      onPaste={(e) =>
+                        applyRichPasteToTextarea(
+                          e,
+                          src.text,
+                          (nextText) =>
+                            setCompareSources((prev) =>
+                              prev.map((s) => (s.id === src.id ? { ...s, text: nextText } : s))
+                            ),
+                          {
+                            onRichPaste: (res) => {
+                              const notice = formatRichPasteNotice(res);
+                              if (notice) onToast(notice);
+                            },
+                          }
+                        )
+                      }
                       onChange={(e) =>
                         setCompareSources((prev) =>
                           prev.map((s) => (s.id === src.id ? { ...s, text: e.target.value } : s))

@@ -54,7 +54,7 @@ import {
   exportScorecardPdf,
   importDocumentFile,
 } from './engine/docFiles';
-import { copyArticleRichFormat } from './engine/richFormat';
+import { copyArticleRichFormat, formatRichPasteNotice } from './engine/richFormat';
 import {
   clearArticleHistory,
   deleteBrandVoice,
@@ -83,6 +83,7 @@ import AccountModal from './components/AccountModal';
 import PublishKitModal from './components/PublishKitModal';
 import PublicReportView from './components/PublicReportView';
 import ToastNotice, { inferToastTone, type ToastItem, type ToastTone } from './components/ToastNotice';
+import RichMarkdownEditor from './components/RichMarkdownEditor';
 import {
   estimateHumanizeSeconds,
   PenBotGuide,
@@ -1372,13 +1373,16 @@ export default function App() {
             </span>
           </div>
 
-          <textarea
+          <RichMarkdownEditor
             id="humanizer-source-textarea"
-            aria-label="Nội dung gốc cần tối ưu"
-            className="editor-textarea"
-            placeholder="Dán bài viết của bạn vào đây hoặc bấm 'Tải .docx / .pdf' ở bên dưới...&#10;&#10;Mẹo: Bạn có thể bấm 'Dùng bài mẫu BĐS' để trải nghiệm ngay."
+            ariaLabel="Nội dung gốc cần tối ưu"
+            placeholder="Dán bài viết từ Word / Google Docs vào đây (tự động giữ nguyên H1, H2, H3, in đậm, danh sách) hoặc bấm 'Tải .docx / .pdf' ở bên dưới...&#10;&#10;Mẹo: Bạn có thể bấm 'Dùng bài mẫu BĐS' để trải nghiệm ngay."
             value={sourceText}
-            onChange={(e) => setSourceText(e.target.value)}
+            onChange={setSourceText}
+            onRichPaste={(res) => {
+              const notice = formatRichPasteNotice(res);
+              if (notice) showToast(notice, 'success');
+            }}
           />
 
           <div className="panel-foot">
@@ -1602,17 +1606,28 @@ export default function App() {
                 </button>
               </div>
 
-              <textarea
-                id="humanizer-output-textarea"
-                aria-label={activeRightTab === 'output' ? 'Bài viết hoàn chỉnh sau tự nhiên hóa' : 'Fact-Sheet đã khóa'}
-                className="editor-textarea"
-                style={{ minHeight: 270 }}
-                value={activeRightTab === 'output' ? editedOutput : result.factSheet}
-                readOnly={activeRightTab === 'factsheet'}
-                onChange={(e) => {
-                  if (activeRightTab === 'output') setEditedOutput(e.target.value);
-                }}
-              />
+              {activeRightTab === 'output' ? (
+                <RichMarkdownEditor
+                  id="humanizer-output-textarea"
+                  ariaLabel="Bài viết hoàn chỉnh sau tự nhiên hóa"
+                  style={{ minHeight: 270 }}
+                  value={editedOutput}
+                  onChange={setEditedOutput}
+                  onRichPaste={(res) => {
+                    const notice = formatRichPasteNotice(res);
+                    if (notice) showToast(notice, 'success');
+                  }}
+                />
+              ) : (
+                <textarea
+                  id="humanizer-output-textarea"
+                  aria-label="Fact-Sheet đã khóa"
+                  className="editor-textarea"
+                  style={{ minHeight: 270 }}
+                  value={result.factSheet}
+                  readOnly
+                />
+              )}
 
               <div className="panel-foot">
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

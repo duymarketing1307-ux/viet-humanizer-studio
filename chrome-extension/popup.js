@@ -49,6 +49,71 @@ function updateMeta(note) {
 
 txt?.addEventListener('input', () => updateMeta());
 
+function htmlFragmentToMarkdown(rawHtml) {
+  if (!rawHtml || !rawHtml.trim()) return '';
+  const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+  const blocks = [];
+  const walk = (el) => {
+    const tag = el.tagName ? el.tagName.toLowerCase() : '';
+    if (!tag || /^(style|script|meta|link|title|xml|noscript|svg)$/.test(tag)) return;
+    if (/^h([1-6])$/.test(tag)) {
+      const lvl = parseInt(tag[1], 10);
+      const t = (el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      if (t) blocks.push(`${'#'.repeat(lvl)} ${t}`);
+      return;
+    }
+    const cls = el.getAttribute('class') || '';
+    const mCls = cls.match(/\b(?:MsoHeading|Heading)([1-6])\b/i);
+    if (mCls || /\bMsoTitle\b/i.test(cls)) {
+      const lvl = mCls ? parseInt(mCls[1], 10) : 1;
+      const t = (el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      if (t) blocks.push(`${'#'.repeat(lvl)} ${t}`);
+      return;
+    }
+    if (tag === 'ul' || tag === 'ol') {
+      const items = Array.from(el.children)
+        .filter((c) => c.tagName && c.tagName.toLowerCase() === 'li')
+        .map((li, idx) => {
+          const t = (li.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+          return t ? (tag === 'ol' ? `${idx + 1}. ${t}` : `- ${t}`) : '';
+        })
+        .filter(Boolean);
+      if (items.length) blocks.push(items.join('\n'));
+      return;
+    }
+    if (tag === 'p') {
+      const t = (el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      if (t) blocks.push(t);
+      return;
+    }
+    const hasBlock = el.querySelector && el.querySelector('h1,h2,h3,h4,h5,h6,p,div,ul,ol,table,blockquote');
+    if (hasBlock) {
+      Array.from(el.children).forEach(walk);
+    } else {
+      const t = (el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      if (t) blocks.push(t);
+    }
+  };
+  Array.from(doc.body.children).forEach(walk);
+  return blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+txt?.addEventListener('paste', (e) => {
+  const html = e.clipboardData?.getData('text/html') || '';
+  const plain = e.clipboardData?.getData('text/plain') || '';
+  if (!html || (/^\s*#{1,6}\s+/m.test(plain) && !/<h[1-6]\b|MsoHeading|MsoTitle/i.test(html))) return;
+  const md = htmlFragmentToMarkdown(html);
+  if (md && /^#{1,6}\s+/m.test(md)) {
+    e.preventDefault();
+    const start = txt.selectionStart ?? txt.value.length;
+    const end = txt.selectionEnd ?? txt.value.length;
+    txt.value = txt.value.slice(0, start) + md + txt.value.slice(end);
+    const pos = start + md.length;
+    txt.setSelectionRange(pos, pos);
+    updateMeta('Đã dán giữ nguyên định dạng H1–H6!');
+  }
+});
+
 // Auto-grab highlighted text from the active browser tab when opening popup
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   const tabId = tabs[0]?.id;

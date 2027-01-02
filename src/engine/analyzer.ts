@@ -15,6 +15,7 @@ import {
   YMYL_HYPE_CLICKBAIT_VI,
   ZERO_WIDTH_CHARS,
 } from './dictionaries';
+import { matchHeadingLine } from './richFormat';
 
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 export type WindowStatus = 'GREEN' | 'AMBER' | 'WEAK_SPOT';
@@ -250,13 +251,13 @@ function extractStructure(rawText: string) {
       continue;
     }
     if (boldColonRe.test(line)) boldColonBullets++;
-    const hMatch = stripped.match(/^(#{1,6})\s+(.+)$/);
+    const hMatch = matchHeadingLine(stripped);
     if (hMatch) {
       if (buf.length) {
         paragraphs.push(buf.join(' ').trim());
         buf = [];
       }
-      headings.push({ level: hMatch[1].length, text: stripMarkdownInline(hMatch[2]) });
+      headings.push({ level: hMatch.level, text: stripMarkdownInline(hMatch.content) });
       continue;
     }
     if (/^\s*[-*•+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
@@ -404,7 +405,7 @@ function extractNumbersAndEntities(raw: string) {
   }
   const bodyOnly = text
     .split('\n')
-    .filter((ln) => !/^\s*#{1,6}\s+/.test(ln))
+    .filter((ln) => !matchHeadingLine(ln.trim()))
     .join('\n');
   const names = new Set<string>();
   for (const m of bodyOnly.matchAll(PROPER_NAME)) {

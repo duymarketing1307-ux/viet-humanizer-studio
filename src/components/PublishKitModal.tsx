@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { publishToWordPress } from '../engine/authClient';
 import type { AuthUserProfile } from '../engine/plans';
-import { copyArticleRichFormat, markdownToRichHtml } from '../engine/richFormat';
+import { copyArticleRichFormat, markdownToRichHtml, matchHeadingLine } from '../engine/richFormat';
 
 interface PublishKitModalProps {
   open: boolean;
@@ -95,8 +95,12 @@ export default function PublishKitModal({
 
   const initialTitle = useMemo(() => {
     if (seoTitle?.trim()) return seoTitle.trim();
-    const m = articleMarkdown.match(/^#\s+(.+)$/m);
-    return (m ? m[1].trim() : keyword || 'Bài viết chuẩn SEO').slice(0, 75);
+    const h1Line = articleMarkdown
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((ln) => matchHeadingLine(ln.trim()))
+      .find((h) => h && h.level === 1);
+    return (h1Line ? h1Line.content : keyword || 'Bài viết chuẩn SEO').slice(0, 75);
   }, [articleMarkdown, keyword, seoTitle]);
 
   const initialDesc = useMemo(() => {

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { FileUp, ScanText, Sparkles, TextCursorInput } from 'lucide-react';
 import type { LlmConfig } from '../engine/humanizerClient';
+import { applyRichPasteToTextarea } from '../engine/richFormat';
 import {
   applySuggestion,
   checkWriting,
@@ -260,8 +261,9 @@ export function AIEditor({
           value={source}
           rows={4}
           disabled={busy}
-          placeholder="Dán phần nguồn cần đối chiếu…"
+          placeholder="Dán phần nguồn cần đối chiếu (tự giữ định dạng Word / Docs)…"
           aria-label="Tài liệu gốc"
+          onPaste={(event) => applyRichPasteToTextarea(event, source, setSource)}
           onChange={(event) => setSource(event.target.value)}
         />
         <div className="deep-row">

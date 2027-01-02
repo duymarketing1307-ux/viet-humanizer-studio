@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { analyzeText } from '../engine/analyzer';
 import { exportArticleOnlyToDocx, exportReportToDocx, importDocumentFile } from '../engine/docFiles';
-import { copyArticleRichFormat } from '../engine/richFormat';
+import { applyRichPasteToTextarea, copyArticleRichFormat, formatRichPasteNotice } from '../engine/richFormat';
+import RichMarkdownEditor from '../components/RichMarkdownEditor';
 import type { AuthUserProfile } from '../engine/plans';
 import type { BrandVoiceProfile } from '../engine/studioStorage';
 import type { LlmConfig } from '../engine/humanizerClient';
@@ -94,6 +95,7 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
   const [error, setError] = useState(''),
     [settings, setSettings] = useState(false);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [editorView, setEditorView] = useState<'edit' | 'preview'>('edit');
   const [undo, setUndo] = useState<{ id: string; before: string; after: string } | null>(null);
   const [newName, setNewName] = useState('');
   const queue = useRef(Promise.resolve()),
@@ -225,8 +227,16 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
   );
   const plag = props.plagiarism?.text === article.text ? props.plagiarism.report : null;
   function select(start: number, end: number) {
-    editor.current?.focus();
-    editor.current?.setSelectionRange(start, end);
+    if (editorView !== 'edit') {
+      setEditorView('edit');
+      window.requestAnimationFrame(() => {
+        editor.current?.focus();
+        editor.current?.setSelectionRange(start, end);
+      });
+    } else {
+      editor.current?.focus();
+      editor.current?.setSelectionRange(start, end);
+    }
     setSelection({ start, end });
   }
   function replaceText(text: string) {
@@ -519,7 +529,14 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
               </div>
               <label className="ed-field">
                 Yêu cầu trong brief
-                <textarea value={article.brief} onChange={(e) => edit({ brief: e.target.value })} rows={3} />
+                <textarea
+                  value={article.brief}
+                  onPaste={(e) =>
+                    applyRichPasteToTextarea(e, article.brief, (next) => edit({ brief: next }))
+                  }
+                  onChange={(e) => edit({ brief: e.target.value })}
+                  rows={3}
+                />
               </label>
               <button
                 className="ed-btn"
@@ -531,22 +548,30 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
                 Ghi nhận đã đăng
               </button>
             </details>
-            <label className="ed-field">
-              Nội dung bài viết
-              <textarea
-                aria-label="Nội dung bài viết"
-                ref={editor}
-                className="ed-paper"
+            <div className="ed-field">
+              <label htmlFor="ed-paper-textarea">Nội dung bài viết</label>
+              <RichMarkdownEditor
+                id="ed-paper-textarea"
+                ariaLabel="Nội dung bài viết"
+                textareaRef={editor}
+                textareaClassName="ed-paper"
                 value={article.text}
                 rows={17}
                 maxLength={100000}
+                fallbackH1={article.title.trim() || undefined}
+                viewMode={editorView}
+                onViewModeChange={setEditorView}
                 onSelect={(e) =>
                   setSelection({ start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd })
                 }
-                onChange={(e) => edit({ text: e.target.value })}
-                placeholder="Viết hoặc dán bản thảo ở đây. Dùng ## cho đề mục, bôi đen một đoạn để biên tập."
+                onChange={(next) => edit({ text: next })}
+                onRichPaste={(res) => {
+                  const notice = formatRichPasteNotice(res);
+                  if (notice) props.onToast?.(notice, 'success');
+                }}
+                placeholder="Viết hoặc dán bản thảo từ Word / Google Docs (tự giữ H1–H4, in đậm, danh sách). Bôi đen một đoạn để biên tập."
               />
-            </label>
+            </div>
             <div className="ed-row spread">
               <span className="ed-note">{report?.summary.totalWords || 0} từ</span>
               <button

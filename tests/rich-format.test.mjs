@@ -174,3 +174,42 @@ test('inferToastTone classifies success, error, warning, and info messages accur
   assert.equal(toastMod.inferToastTone('Đã xóa mục khỏi lịch sử.'), 'warning');
   assert.equal(toastMod.inferToastTone('Đã chuyển bài sang mục Viết lại tự nhiên!'), 'info');
 });
+
+test('summarizeMarkdownStructure, sanitizePastedPlainText, formatRichPasteNotice, and analyzer H1:/H2: parity', () => {
+  const sum = rich.summarizeMarkdownStructure(SAMPLE_RICH);
+  assert.equal(sum.h1, 1);
+  assert.equal(sum.h2, 2);
+  assert.equal(sum.h3, 1);
+  assert.equal(sum.h4Plus, 1);
+  assert.equal(sum.totalHeadings, 5);
+  assert.equal(sum.lists, 2);
+  assert.equal(sum.tables, 1);
+  assert.equal(sum.blockquotes, 1);
+
+  const sanitized = rich.sanitizePastedPlainText('Tiêu\u00a0đề\u200b thử\r\nDòng\ufeff 2');
+  assert.equal(sanitized, 'Tiêu đề thử\nDòng 2');
+
+  const notice = rich.formatRichPasteNotice({
+    text: SAMPLE_RICH,
+    preservedRich: true,
+    summary: sum,
+    hasInlineStyles: true,
+  });
+  assert.equal(notice, 'Đã giữ nguyên định dạng khi dán (1 H1 · 2 H2 · 1 H3 · 1 H4+ · 1 bảng)!');
+  assert.equal(
+    rich.formatRichPasteNotice({ text: 'plain', preservedRich: false, summary: rich.summarizeMarkdownStructure('plain'), hasInlineStyles: false }),
+    null
+  );
+
+  // Analyzer must recognize both ATX (#/##) and explicit labeled headings (H1:/H2:)
+  const labeledArticle = `H1: Thực trạng quy hoạch khu đất 238 đường 3 Tháng 2 Quận 10
+
+Khu đất 6,64 ha tại số 238 đường 3 Tháng 2, phường 12 hiện chưa được UBND TP.HCM phê duyệt chủ đầu tư hay tên thương mại mới. Sở Xây dựng chưa cấp phép mở bán nhà hình thành trong tương lai.
+
+H2: Vị trí thực tế và hạ tầng giao thông quanh khu đất 238 đường 3 Tháng 2
+
+Khu đất tiếp giáp các trục Cao Thắng, Lê Hồng Phong và Cách Mạng Tháng Tám, cách Vạn Hạnh Mall chưa đầy 1 km. Lưu lượng xe tăng cao vào 7h30 và 17h30 hàng ngày.`;
+  const rep = analyzer.analyzeText(labeledArticle);
+  assert.equal(rep.seoAiSearch.h1Count, 1);
+  assert.equal(rep.seoAiSearch.h2Count, 1);
+});

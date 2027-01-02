@@ -1,6 +1,7 @@
 import { CheckCircle2, CircleAlert, CircleDashed } from 'lucide-react';
 import type { AuditReport } from '../engine/analyzer';
 import type { PlagiarismReport } from '../engine/plagiarism';
+import { matchHeadingLine } from '../engine/richFormat';
 import { fold, intent, siteUrl, type Article } from './model';
 
 interface Criterion {
@@ -62,8 +63,15 @@ export function Audit({
     !!a.description.trim(),
     a.description.length + ' ký tự. Tóm tắt lợi ích cụ thể và đúng với bài viết.',
   );
-  const headings = [...a.text.matchAll(/^#{1,6}\s+(.+)$/gm)];
-  const repeated = headings.find((h, i) => headings.slice(0, i).some((x) => fold(x[1]) === fold(h[1])));
+  const headings = a.text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => {
+      const m = matchHeadingLine(line.trim());
+      return m ? { raw: line.trim(), text: m.content } : null;
+    })
+    .filter((h): h is { raw: string; text: string } => h !== null);
+  const repeated = headings.find((h, i) => headings.slice(0, i).some((x) => fold(x.text) === fold(h.text)));
   add(
     'Hệ thống đề mục',
     seo.h1Count <= 1 &&
@@ -83,7 +91,7 @@ export function Audit({
             ? 'Kiểm tra H1 do giao diện website tạo.'
             : 'Dùng #, ## và ###.',
     ].join(' · '),
-    repeated?.[0],
+    repeated?.raw,
   );
   add(
     'Từ khóa chính và phụ',
