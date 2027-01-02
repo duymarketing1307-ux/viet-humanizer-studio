@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Copy, Eye, FileCheck2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, Download, Eye, FileCheck2, ShieldCheck } from 'lucide-react';
 import { fetchSharedReport, type SharedReportData } from '../engine/authClient';
-import { markdownToCleanWordPressHtml } from './PublishKitModal';
+import { exportArticleOnlyToDocx } from '../engine/docFiles';
+import { copyArticleRichFormat } from '../engine/richFormat';
+import FormattedArticle from './FormattedArticle';
 
 interface PublicReportViewProps {
   slug: string;
   onExitToStudio: () => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
 export default function PublicReportView({ slug, onExitToStudio, onToast }: PublicReportViewProps) {
   const [report, setReport] = useState<SharedReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exportingWord, setExportingWord] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -35,23 +38,34 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
 
   const handleCopyGoogleDocs = async () => {
     if (!report) return;
-    const html = `<h1>${report.title}</h1>\n${markdownToCleanWordPressHtml(report.articleText)}`;
     try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            'text/html': new Blob([html], { type: 'text/html' }),
-            'text/plain': new Blob([report.articleText], { type: 'text/plain' }),
-          }),
-        ]);
-        onToast('Đã sao chép định dạng Google Docs / Word!');
-        return;
-      }
+      const { rich } = await copyArticleRichFormat(report.articleText, { fallbackH1: report.title });
+      onToast(
+        rich
+          ? 'Đã sao chép định dạng Google Docs / Word (giữ nguyên H1, H2, H3, in đậm, bảng) — chỉ cần Ctrl+V!'
+          : 'Đã sao chép toàn bộ bài viết!',
+        'success'
+      );
     } catch {
-      // fallback
+      onToast('Không thể sao chép tự động. Hãy chọn văn bản và bấm Ctrl+C.', 'error');
     }
-    await navigator.clipboard.writeText(report.articleText);
-    onToast('Đã sao chép toàn bộ bài viết!');
+  };
+
+  const handleDownloadWord = async () => {
+    if (!report) return;
+    setExportingWord(true);
+    try {
+      const fname = await exportArticleOnlyToDocx({
+        title: report.title,
+        articleText: report.articleText,
+        includeTitleAsH1IfMissing: true,
+      });
+      onToast(`Đã xuất file Word giữ nguyên định dạng H1/H2: ${fname}`, 'success');
+    } catch {
+      onToast('Không thể xuất file Word lúc này.', 'error');
+    } finally {
+      setExportingWord(false);
+    }
   };
 
   if (loading) {
@@ -84,28 +98,30 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
   const arcFill = Number(((arcTotal * report.humanScore) / 100).toFixed(2));
   const scoreCls = report.humanScore >= 92 ? 'ff-ok' : report.humanScore >= 78 ? 'ff-warn' : 'ff-bad';
   const axisEntries = [
-    { key: 'quetextFactDirectness', label: '1. Trực diện & Số liệu' },
-    { key: 'gptzeroBurstinessRhythm', label: '2. Nhịp câu & Phân đoạn' },
-    { key: 'turnitinAntiEchoEntropy', label: '3. Tự nhiên & Chống lặp' },
-    { key: 'googleEeatTrust', label: '4. Độ tin cậy E-E-A-T' },
-    { key: 'googleSeoAiSearch', label: '5. Cấu trúc chuẩn SEO Google' },
+    { key: 'quetextFactDirectness', label: '1. Trực diện & Số liệu', sub: 'Đi thẳng ý chính, rõ dữ kiện', wide: false },
+    { key: 'gptzeroBurstinessRhythm', label: '2. Nhịp câu & Phân đoạn', sub: 'Câu ngắn dài linh hoạt, dễ đọc', wide: false },
+    { key: 'turnitinAntiEchoEntropy', label: '3. Tự nhiên & Chống lặp', sub: 'Từ ngữ đa dạng, không lặp ý', wide: false },
+    { key: 'googleEeatTrust', label: '4. Độ tin cậy E-E-A-T', sub: 'Trải nghiệm thật & nguồn rõ ràng', wide: false },
+    { key: 'googleSeoAiSearch', label: '5. Cấu trúc chuẩn SEO Google', sub: 'Bố cục tiêu đề H1–H3 & dễ trích dẫn', wide: true },
   ];
 
   return (
     <div className="app-shell" data-clarity-mask="true">
       <header className="topbar anim-up">
-        <div className="topbar-main-row">
-          <div className="brand">
-            <img src="/favicon.svg" alt={report.brandName} />
-            <div>
-              <div className="brand-title">{report.brandName}</div>
-              <div className="brand-sub">Báo cáo Kiểm định &amp; Bàn giao Bài viết Chuẩn SEO</div>
+        <div className="topbar-primary">
+          <div className="topbar-main-row">
+            <div className="brand">
+              <img src="/favicon.svg" alt={report.brandName} />
+              <div>
+                <div className="brand-title">{report.brandName}</div>
+                <div className="brand-sub">Báo cáo Kiểm định &amp; Bàn giao Bài viết Chuẩn SEO</div>
+              </div>
             </div>
-          </div>
-          <div className="topbar-auth-slot">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onExitToStudio}>
-              <ArrowLeft size={14} /> Mở công cụ Viet Humanizer
-            </button>
+            <div className="topbar-auth-slot">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onExitToStudio}>
+                <ArrowLeft size={14} /> Mở công cụ Viet Humanizer
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -165,17 +181,20 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
         <div className="axes-grid" style={{ marginTop: 14 }}>
           {axisEntries.map((ax) => {
             const val = Number(report.axes?.[ax.key] ?? report.humanScore);
-            const col = val >= 92 ? '#10B981' : val >= 78 ? '#F59E0B' : '#EF4444';
+            const col = val >= 88 ? '#10B981' : val >= 75 ? '#F59E0B' : '#EF4444';
             return (
-              <div key={ax.key} className="axis-card">
-                <div className="axis-top">
-                  <div className="axis-name">{ax.label}</div>
-                  <div className="axis-score" style={{ color: col }}>
+              <div key={ax.key} className={`axis-card ${ax.wide ? 'axis-card-wide' : ''}`}>
+                <div className="ax-top">
+                  <div>
+                    <div className="ax-name">{ax.label}</div>
+                    <div className="ax-sub">{ax.sub}</div>
+                  </div>
+                  <div className="ax-val" style={{ color: col }}>
                     {val}
                   </div>
                 </div>
-                <div className="axis-bar">
-                  <div className="axis-fill" style={{ width: `${val}%`, background: col }} />
+                <div className="ax-track">
+                  <div className="ax-fill" style={{ width: `${val}%`, background: col }} />
                 </div>
               </div>
             );
@@ -195,9 +214,17 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
             <button
               type="button"
               className="btn btn-secondary btn-sm"
+              disabled={exportingWord}
+              onClick={() => void handleDownloadWord()}
+            >
+              <Download size={13} /> {exportingWord ? 'Đang tạo .docx...' : 'Tải Word (.docx)'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 void navigator.clipboard.writeText(report.articleText);
-                onToast('Đã sao chép toàn văn Markdown!');
+                onToast('Đã sao chép toàn văn Markdown!', 'success');
               }}
             >
               <Copy size={13} /> Copy Markdown
@@ -205,7 +232,9 @@ export default function PublicReportView({ slug, onExitToStudio, onToast }: Publ
           </div>
         </div>
 
-        <div className="public-article-box">{report.articleText}</div>
+        <div className="public-article-box">
+          <FormattedArticle markdown={report.articleText} renderH1AsTitleDiv />
+        </div>
       </section>
     </div>
   );

@@ -11,7 +11,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { analyzeText } from '../engine/analyzer';
-import { exportReportToDocx, importDocumentFile } from '../engine/docFiles';
+import { exportArticleOnlyToDocx, exportReportToDocx, importDocumentFile } from '../engine/docFiles';
+import { copyArticleRichFormat } from '../engine/richFormat';
 import type { AuthUserProfile } from '../engine/plans';
 import type { BrandVoiceProfile } from '../engine/studioStorage';
 import type { LlmConfig } from '../engine/humanizerClient';
@@ -49,6 +50,7 @@ interface Props {
   onUpgrade: () => void;
   onRefresh: () => void;
   onTool: (tool: 'humanizer' | 'serp' | 'plagiarism' | 'publish', a: Article) => void;
+  onToast?: (msg: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
   plagiarism: { text: string; report: PlagiarismReport } | null;
 }
 type Saved = { book: Book; version: number };
@@ -260,20 +262,55 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
     change((b) => ({ ...b, articleId: a.id }));
     setTab('edit');
   };
+  async function copyRichWordDocs() {
+    if (!article.text.trim()) return;
+    try {
+      const { rich } = await copyArticleRichFormat(article.text, {
+        fallbackH1: article.title.trim() || undefined,
+      });
+      props.onToast?.(
+        rich
+          ? 'Đã sao chép định dạng Word / Google Docs (giữ nguyên H1, H2, H3, in đậm, bảng) — chỉ cần Ctrl+V!'
+          : 'Đã sao chép nội dung bài viết!',
+        'success'
+      );
+    } catch {
+      setError('Không thể sao chép vào clipboard lúc này.');
+      props.onToast?.('Không thể sao chép vào clipboard lúc này.', 'error');
+    }
+  }
+  async function wordArticleOnly() {
+    if (!limits?.allowExportDocxPdf) return gate();
+    if (!article.text.trim()) return;
+    try {
+      const fname = await exportArticleOnlyToDocx({
+        title: articleName(article),
+        articleText: article.text,
+        includeTitleAsH1IfMissing: Boolean(article.title.trim()),
+      });
+      props.onToast?.(`Đã xuất file Word bài viết giữ chuẩn H1/H2: ${fname}`, 'success');
+    } catch {
+      setError('Không xuất được tệp Word bài viết.');
+      props.onToast?.('Không xuất được tệp Word bài viết.', 'error');
+    }
+  }
   async function word() {
     if (!limits?.allowExportDocxPdf) return gate();
     if (!report) return;
     try {
-      await exportReportToDocx({
+      const fname = await exportReportToDocx({
         title: articleName(article),
         articleText: article.text,
         afterAudit: report,
         keywords: [article.keyword],
         voiceName: props.brand?.name || 'Biên tập chuyên sâu',
         plagiarismReport: plag,
+        includeTitleAsH1IfMissing: Boolean(article.title.trim()),
       });
+      props.onToast?.(`Đã xuất báo cáo Word + Scorecard: ${fname}`, 'success');
     } catch {
       setError('Không xuất được báo cáo Word.');
+      props.onToast?.('Không xuất được báo cáo Word.', 'error');
     }
   }
 
@@ -546,6 +583,15 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
                   }}
                 />
               </label>
+              <button className="ed-btn primary" disabled={!article.text.trim()} onClick={() => void copyRichWordDocs()}>
+                Copy dán Word / Docs (Giữ H1/H2)
+              </button>
+              <button className="ed-btn" disabled={!article.text.trim()} onClick={() => void wordArticleOnly()}>
+                Xuất Word bài viết (.docx)
+              </button>
+              <button className="ed-btn" disabled={!report} onClick={() => void word()}>
+                Xuất Word
+              </button>
               <button
                 className="ed-btn"
                 disabled={!article.text}
@@ -554,9 +600,6 @@ function Studio(props: Props & { storageKey: string; initial: Saved; initialFail
                 }
               >
                 Tải Markdown
-              </button>
-              <button className="ed-btn" disabled={!report} onClick={() => void word()}>
-                Xuất Word
               </button>
             </div>
             <div className="ed-row">

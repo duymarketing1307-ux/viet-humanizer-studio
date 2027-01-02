@@ -98,3 +98,23 @@ Cả bảy ID đi qua OPEN → PLANNED → READY_FOR_RETEST → VERIFIED trên b
 | BUG-046 | P2 | Safari trả PNG cho yêu cầu WebP, khiến không thể xuất ảnh | 7.1.5 | VERIFIED |
 
 [Điều kiện kiểm thử và bằng chứng theo môi trường](round-013-retest.md).
+
+## Vòng 014 · Link duyệt bài, Toast góc trên-phải & Định dạng Word/Docs · 02/01/2027
+
+| ID | Tiêu đề | Mức độ | Trạng thái | Cấu hình | Cập nhật gần nhất | Bằng chứng |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| BUG-047 | Bấm "Tạo link duyệt bài" khi chưa chạy Viết lại không hiển thị đường dẫn duyệt bài trên giao diện | P1 | VERIFIED | Local Pages `127.0.0.1:5192`, Chromium Desktop `1440x900` (`main-BFG2sJGJ.js`) | 2027-01-02 (round-014-retest) | [round-014-retest.md#bug-047---verified](./round-014-retest.md) |
+| BUG-048 | Thông báo Toast ở góc dưới-phải bị nút Zalo nổi che khuất, thiếu màu trạng thái, lỗi chồng timer và thiếu ARIA live | P1 | VERIFIED | Local Pages `127.0.0.1:5192`, Desktop `1440x900`, Tablet `768x1024`, Mobile `390x844` & `360x800` (Mô phỏng) | 2027-01-02 (round-014-retest) | [round-014-retest.md#bug-048---verified](./round-014-retest.md) |
+| BUG-049 | Xuất file Word (`.docx`), PDF Scorecard và các nút Copy chưa giữ trọn định dạng H1–H4, in đậm/nghiêng, danh sách, bảng và liên kết | P1 | VERIFIED | Local Pages `127.0.0.1:5192`, Chromium Desktop `1440x900` (`main-BFG2sJGJ.js`) | 2027-01-02 (round-014-retest) | [round-014-retest.md#bug-049---verified](./round-014-retest.md) |
+| BUG-050 | Trang báo cáo công khai `#report=...` ẩn thanh tiến trình 5 trục, lệch header và hiển thị bài viết dạng Markdown thô | P2 | VERIFIED | Local Pages `127.0.0.1:5192/#report=...`, Chromium Desktop `1440x900` | 2027-01-02 (round-014-retest) | [round-014-retest.md#bug-050---verified](./round-014-retest.md) |
+| BUG-051 | Mở lại bài từ Lịch sử (`HistoryModal`) ẩn mất bản hoàn chỉnh nhưng vẫn âm thầm xuất bản/export bản ẩn đó | P2 | VERIFIED | Local Pages `127.0.0.1:5192`, Chromium Desktop `1440x900` | 2027-01-02 (round-014-retest) | [round-014-retest.md#bug-051---verified](./round-014-retest.md) |
+| BUG-052 | `HistoryModal` không khôi phục focus về nút kích hoạt sau khi đóng bằng phím `Escape` | P2 | VERIFIED | Local Pages `127.0.0.1:5192`, Chromium Desktop `1440x900` | 2027-01-02 (round-014-retest) | [round-014-retest.md#bug-052---verified](./round-014-retest.md) |
+
+### Lịch sử chuyển trạng thái vòng 014
+
+- **BUG-047**: `OPEN` (round-014-tester) → `PLANNED` (round-014-planner) → `READY_FOR_RETEST` (round-014-code) → `VERIFIED` (round-014-retest).
+- **BUG-048**: `OPEN` (round-014-tester) → `PLANNED` (round-014-planner) → `READY_FOR_RETEST` (round-014-code) → `VERIFIED` (round-014-retest).
+- **BUG-049**: `OPEN` (round-014-tester) → `PLANNED` (round-014-planner) → `READY_FOR_RETEST` (round-014-code) → `VERIFIED` (round-014-retest).
+- **BUG-050**: `OPEN` (round-014-tester) → `PLANNED` (round-014-planner) → `READY_FOR_RETEST` (round-014-code) → `VERIFIED` (round-014-retest).
+- **BUG-051**: `OPEN` (round-014-tester) → `PLANNED` (round-014-planner) → `READY_FOR_RETEST` (round-014-code) → `VERIFIED` (round-014-retest).
+- **BUG-052**: `OPEN` (round-014-tester) → `PLANNED` (round-014-planner) → `READY_FOR_RETEST` (round-014-code) → `VERIFIED` (round-014-retest).

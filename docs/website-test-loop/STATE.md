@@ -1,5 +1,20 @@
 # Trạng Thái Vòng Kiểm Thử — website-test-loop
 
+## Vòng 014 · 02/01/2027 · Phát hành 7.3.16
+
+- **Mục tiêu**: Kiểm tra chuyên sâu toàn bộ tính năng web và sửa ưu tiên 3 nhóm lỗi người dùng báo cáo (link duyệt bài không hiển thị, thông báo Toast bị che bởi nút Zalo & cần đẩy lên góc trên-phải có màu phân loại trạng thái, xuất Word `.docx` & các nút Copy giữ định dạng H1/H2/H3 để dán sang Word / Google Docs) cùng các lỗi phát hiện thêm trong vòng audit.
+- **Chế độ**: Full loop (`Tester → Planner → Code → Tester Retest`)
+- **Môi trường & URL / Build**:
+  - Môi trường: Local Cloudflare Pages + D1 local (`http://127.0.0.1:5192/`) → Phát hành Production (`https://viethumanizer.io.vn/`)
+  - Build: `viet-humanizer-studio-web` `v7.3.16` (nâng từ `v7.3.15` / `8e147e4`), hoàn tất lúc `2027-01-02 11:58 +07:00`
+  - Cấu hình đã kiểm tra: Chromium Desktop `1440x900`, Tablet `768x1024` (**Mô phỏng viewport**), Mobile `390x844` (**Mô phỏng**), Mobile `360x800` (**Mô phỏng**)
+  - Cấu hình chưa kiểm tra: Thiết bị vật lý iOS Safari / Android Chrome, Firefox Desktop, dán `Ctrl+V` trực tiếp vào Microsoft Word Desktop / Google Docs trực tuyến.
+- **Vòng hiện tại**: `round-014`
+- **Bước đã hoàn tất gần nhất**: `round-014-retest`
+- **Bước đang chờ**: `DONE`
+- **Kết quả**: `6/6` lỗi vòng 014 (`BUG-047`..`BUG-052`) đạt `VERIFIED`; `65/65` unit tests đạt; `round014_retest.mjs`, `scorecard.browser.mjs` và `approval.browser.mjs` đều PASS; `0` Console errors, `0` Network `>=400`, `0` Service Worker registration.
+- **Hồ sơ vòng 014**: [round-014-tester.md](./round-014-tester.md) · [round-014-planner.md](./round-014-planner.md) · [round-014-code.md](./round-014-code.md) · [round-014-retest.md](./round-014-retest.md) · [BUGS.md](./BUGS.md)
+
 ## Vòng 013 · 23/12/2026
 
 Đã phát hành 7.1.6 và xác minh BUG-041 đến BUG-046. Kiểm tra thời gian mở Studio, phục hồi khi tải lỗi, bản nháp và ảnh tiếng Việt trên Chrome/Android và Safari/iOS Simulator. [Nghiệm thu theo trình duyệt và giới hạn](round-013-retest.md) · [Số đo trước và sau](round-013-timings.csv).

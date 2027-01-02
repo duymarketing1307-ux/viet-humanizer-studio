@@ -18,6 +18,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { exportSerpBriefToDocx } from '../engine/docFiles';
+import { copyArticleRichFormat } from '../engine/richFormat';
 import { ApiGateError, generateDraftFromOutline } from '../engine/humanizerClient';
 import type { AuthUserProfile } from '../engine/plans';
 import type { BrandVoiceProfile } from '../engine/studioStorage';
@@ -625,11 +626,16 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => {
-                      void navigator.clipboard.writeText(generatedDraft.draft);
-                      onToast('Đã sao chép bài nháp Markdown!');
+                      void copyArticleRichFormat(generatedDraft.draft, { plainAsMarkdown: true }).then(({ rich }) => {
+                        onToast(
+                          rich
+                            ? 'Đã sao chép bài nháp giữ định dạng H1/H2 (dán thẳng Word / Google Docs)!'
+                            : 'Đã sao chép bài nháp Markdown!'
+                        );
+                      });
                     }}
                   >
-                    <Copy size={13} /> Copy bài nháp
+                    <Copy size={13} /> Copy bài nháp (Giữ H1/H2)
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={()=>sendEditorial(true)}>Biên tập bài nháp</button>
                   {onSendDraftToPlagiarism && (
@@ -877,11 +883,16 @@ export default function SerpOutlineStudio({ seed,onSendToEditor,
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => {
-                      void navigator.clipboard.writeText(data.analysis.outlineMarkdown);
-                      onToast('Đã sao chép dàn ý Markdown!');
+                      void copyArticleRichFormat(data.analysis.outlineMarkdown, { plainAsMarkdown: true }).then(({ rich }) => {
+                        onToast(
+                          rich
+                            ? 'Đã sao chép dàn ý giữ định dạng H1/H2 (dán thẳng Word / Google Docs)!'
+                            : 'Đã sao chép dàn ý Markdown!'
+                        );
+                      });
                     }}
                   >
-                    <Copy size={13} /> Copy Dàn ý
+                    <Copy size={13} /> Copy Dàn ý (Giữ H1/H2)
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={()=>sendEditorial(false)}>Biên tập dàn ý</button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleExportBrief()}>

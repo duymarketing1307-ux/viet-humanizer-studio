@@ -48,7 +48,13 @@ import { createSharedReport, fetchCurrentUser, logoutAccount } from './engine/au
 import { initThirdPartyAnalytics, trackFunnelEvent } from './engine/analytics';
 import { initialHandoff } from './engine/handoff';
 import { ADMIN_UNLIMITED_LIMITS, PLAN_CATALOG, type AuthUserProfile, type PlanLimits } from './engine/plans';
-import { exportReportToDocx, exportScorecardPdf, importDocumentFile } from './engine/docFiles';
+import {
+  exportArticleOnlyToDocx,
+  exportReportToDocx,
+  exportScorecardPdf,
+  importDocumentFile,
+} from './engine/docFiles';
+import { copyArticleRichFormat } from './engine/richFormat';
 import {
   clearArticleHistory,
   deleteBrandVoice,
@@ -76,6 +82,7 @@ import PricingModal from './components/PricingModal';
 import AccountModal from './components/AccountModal';
 import PublishKitModal from './components/PublishKitModal';
 import PublicReportView from './components/PublicReportView';
+import ToastNotice, { inferToastTone, type ToastItem, type ToastTone } from './components/ToastNotice';
 import {
   estimateHumanizeSeconds,
   PenBotGuide,
@@ -355,7 +362,11 @@ export default function App() {
   const [editedOutput, setEditedOutput] = useState<string>('');
   const [manualAudit, setManualAudit] = useState<AuditReport | null>(null);
   const [activeRightTab, setActiveRightTab] = useState<'output' | 'factsheet'>('output');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastItem | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const toastSeqRef = useRef(0);
+  const shareBannerRef = useRef<HTMLDivElement | null>(null);
+  const [isExportingArticleDocx, setIsExportingArticleDocx] = useState(false);
 
   const fetchLiveGeminiModels = async (customKey?: string, autoSelectBest = false) => {
     setModelsLoading(true);
@@ -418,10 +429,33 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2400);
+  const dismissToast = () => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
   };
+
+  const showToast = (msg: string, explicitTone?: ToastTone) => {
+    const tone = explicitTone ?? inferToastTone(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastSeqRef.current += 1;
+    setToast({ id: toastSeqRef.current, message: msg, tone });
+    const duration = tone === 'error' ? 5200 : tone === 'warning' ? 4400 : 3800;
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, duration);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const keywordsList = useMemo(
     () =>
@@ -473,14 +507,17 @@ export default function App() {
     setResult(null);
     setManualAudit(null);
     setEditedOutput('');
+    setLastShareUrl(null);
     setErrorMsg(null);
-    showToast(`Đã nạp bài mẫu BĐS (${wc} từ) để thử nghiệm!`);
+    showToast(`Đã nạp bài mẫu BĐS (${wc} từ) để thử nghiệm!`, 'info');
   };
 
   const handleAuditOnly = () => {
     const target = editedOutput.trim() ? editedOutput : sourceText;
     if (!target.trim()) {
-      setErrorMsg('Vui lòng dán nội dung vào ô bên trái trước khi kiểm tra 5 trục.');
+      const msg = 'Vui lòng dán nội dung vào ô bên trái trước khi kiểm tra 5 trục.';
+      setErrorMsg(msg);
+      showToast(msg, 'warning');
       return;
     }
     trackFunnelEvent('run_audit', { words: tokenizeWords(target).length });
@@ -511,11 +548,14 @@ export default function App() {
       setResult(null);
       setManualAudit(null);
       setEditedOutput('');
+      setLastShareUrl(null);
       const wc = tokenizeWords(parsed.text).length;
       const pageNote = parsed.pages ? ` · ${parsed.pages} trang` : '';
-      showToast(`Đã nhập tệp ${parsed.fileName} (${wc} từ${pageNote})!`);
+      showToast(`Đã nhập tệp ${parsed.fileName} (${wc} từ${pageNote})!`, 'success');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
+      const msg = err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
     } finally {
       setIsImportingDoc(false);
     }
@@ -548,6 +588,37 @@ export default function App() {
     showToast('Đã lưu bài viết vào Lịch sử!');
   };
 
+  const handleExportArticleOnlyDocx = async () => {
+    if (saasAuthEnabled && !effectiveLimits.allowExportDocxPdf) {
+      const msg =
+        'Xuất tệp Word (.docx) giữ chuẩn định dạng H1/H2/H3 dành cho gói Dùng thử Pro 7 ngày (0đ) / Pro / Premium.';
+      if (!currentUser) openAuthGate('register', msg);
+      else openUpgradeGate(msg);
+      return;
+    }
+    const article = editedOutput.trim() || sourceText.trim();
+    if (!article) {
+      const msg = 'Chưa có nội dung bài viết để xuất file Word (.docx).';
+      setErrorMsg(msg);
+      showToast(msg, 'warning');
+      return;
+    }
+    setIsExportingArticleDocx(true);
+    try {
+      const fname = await exportArticleOnlyToDocx({
+        title: deriveArticleTitle(article),
+        articleText: article,
+      });
+      showToast(`Đã xuất file Word bài viết giữ chuẩn H1/H2/H3: ${fname}`, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể xuất file .docx lúc này.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+    } finally {
+      setIsExportingArticleDocx(false);
+    }
+  };
+
   const handleExportDocxReport = async () => {
     if (saasAuthEnabled && !effectiveLimits.allowExportDocxPdf) {
       const msg =
@@ -558,7 +629,9 @@ export default function App() {
     }
     const article = editedOutput.trim() || sourceText.trim();
     if (!article || !activeAudit) {
-      setErrorMsg('Cần có nội dung và điểm kiểm định 5 trục trước khi xuất file Word (.docx).');
+      const msg = 'Cần có nội dung và điểm kiểm định 5 trục trước khi xuất file Word (.docx).';
+      setErrorMsg(msg);
+      showToast(msg, 'warning');
       return;
     }
     setIsExportingDocx(true);
@@ -575,9 +648,11 @@ export default function App() {
         criticVerdict: result?.criticVerdict,
         plagiarismReport: matchingPlagiarism,
       });
-      showToast(`Đã xuất file Word báo cáo: ${fname}`);
+      showToast(`Đã xuất file Word + Scorecard (giữ chuẩn H1/H2): ${fname}`, 'success');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể xuất file .docx lúc này.');
+      const msg = err instanceof Error ? err.message : 'Không thể xuất file .docx lúc này.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
     } finally {
       setIsExportingDocx(false);
     }
@@ -713,6 +788,25 @@ export default function App() {
     }
   };
 
+  const copyRichWordDocs = async () => {
+    const raw = editedOutput.trim() || sourceText.trim();
+    if (!raw) {
+      showToast('Chưa có nội dung để sao chép.', 'warning');
+      return;
+    }
+    try {
+      const { rich } = await copyArticleRichFormat(raw);
+      showToast(
+        rich
+          ? 'Đã sao chép định dạng Word / Google Docs (giữ nguyên H1, H2, H3, in đậm, bảng) — chỉ cần Ctrl+V!'
+          : 'Đã sao chép nội dung bài viết!',
+        'success'
+      );
+    } catch {
+      showToast('Không thể sao chép tự động. Hãy chọn văn bản và bấm Ctrl+C.', 'error');
+    }
+  };
+
   const copyText = (markdown: boolean) => {
     const raw = editedOutput || sourceText;
     if (!raw.trim()) return;
@@ -727,7 +821,9 @@ export default function App() {
         .trim();
     }
     navigator.clipboard.writeText(out).then(() => {
-      showToast(markdown ? 'Đã sao chép bài đầy đủ (Markdown)!' : 'Đã sao chép văn bản thuần (Plain Text)!');
+      showToast(markdown ? 'Đã sao chép bài đầy đủ (Markdown)!' : 'Đã sao chép văn bản thuần (Plain Text)!', 'success');
+    }).catch(() => {
+      showToast('Không thể sao chép tự động vào clipboard.', 'error');
     });
   };
 
@@ -818,13 +914,29 @@ export default function App() {
           : null,
       });
       setLastShareUrl(res.shareUrl);
-      await navigator.clipboard.writeText(res.shareUrl).catch(() => {});
-      showToast('Đã tạo & sao chép link báo cáo duyệt bài công khai — gửi ngay cho sếp / khách hàng!');
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(res.shareUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+      window.setTimeout(() => {
+        shareBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+      showToast(
+        copied
+          ? 'Đã tạo & sao chép link báo cáo duyệt bài công khai — sẵn sàng gửi sếp / khách hàng!'
+          : 'Đã tạo link báo cáo duyệt bài công khai! Bấm "Copy link" trong khung màu xanh ngay bên dưới.',
+        'success'
+      );
     } catch (err) {
       const e = err as Error & { code?: string };
       if (e.code === 'AUTH_REQUIRED') openAuthGate('register', e.message);
       else if (e.code === 'UPGRADE_REQUIRED') openUpgradeGate(e.message);
-      setErrorMsg(e.message || 'Không tạo được link báo cáo lúc này.');
+      const errText = e.message || 'Không tạo được link báo cáo lúc này.';
+      setErrorMsg(errText);
+      showToast(errText, 'error');
     } finally {
       setCreatingShareLink(false);
     }
@@ -856,7 +968,7 @@ export default function App() {
         <span className="floating-zalo-text">Hỗ trợ · 0919 113 630</span>
       </a>
 
-      {toast && <div className="toast" data-clarity-mask="true">{toast}</div>}
+      <ToastNotice toast={toast} onDismiss={dismissToast} />
       </>
     );
   }
@@ -974,7 +1086,7 @@ export default function App() {
               )}
 
               <span className="telemetry-pill telemetry-pill-ver">
-                v{serverStatus?.version || '7.3.15'}
+                v{serverStatus?.version || '7.3.16'}
               </span>
             </div>
 
@@ -1300,6 +1412,8 @@ export default function App() {
                   setResult(null);
                   setEditedOutput('');
                   setManualAudit(null);
+                  setLastShareUrl(null);
+                  showToast('Đã xóa trắng nội dung soạn thảo.', 'info');
                 }}
               >
                 Xóa trắng
@@ -1502,8 +1616,11 @@ export default function App() {
 
               <div className="panel-foot">
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => copyText(true)}>
-                    <Copy size={14} /> Copy bài đầy đủ (Markdown)
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void copyRichWordDocs()}>
+                    <Copy size={14} /> Copy dán Word / Docs (Giữ H1/H2)
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => copyText(true)}>
+                    <Copy size={14} /> Copy Markdown
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => copyText(false)}>
                     <CheckCircle2 size={14} /> Copy văn bản thuần
@@ -1511,11 +1628,20 @@ export default function App() {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
+                    disabled={isExportingArticleDocx}
+                    onClick={() => void handleExportArticleOnlyDocx()}
+                  >
+                    {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <FileDown size={14} /> : <Lock size={13} />}{' '}
+                    {isExportingArticleDocx ? 'Đang tạo .docx...' : 'Xuất Word bài viết (.docx)'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     disabled={isExportingDocx}
                     onClick={() => void handleExportDocxReport()}
                   >
-                    {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <FileDown size={14} /> : <Lock size={13} />}{' '}
-                    {isExportingDocx ? 'Đang tạo .docx...' : 'Xuất Word (.docx)'}
+                    {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <Download size={14} /> : <Lock size={13} />}{' '}
+                    {isExportingDocx ? 'Đang tạo .docx...' : 'Xuất Word + Scorecard'}
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportPdfScorecard}>
                     {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <Printer size={14} /> : <Lock size={13} />}{' '}
@@ -1544,7 +1670,7 @@ export default function App() {
                       setPlagiarismSeedText(editedOutput || sourceText);
                       setPlagiarismSeedKey((k) => k + 1);
                       switchAppTab('plagiarism');
-                      showToast('Đã chuyển bài viết hoàn chỉnh sang tab Check Đạo Văn!');
+                      showToast('Đã chuyển bài viết hoàn chỉnh sang tab Check Đạo Văn!', 'info');
                     }}
                   >
                     <FileSearch size={14} /> Check Đạo Văn bài này
@@ -1555,32 +1681,18 @@ export default function App() {
                   <ScanSearch size={14} /> Đo lại sau khi tự sửa
                 </button>
               </div>
-              {lastShareUrl && (
-                <div className="share-link-banner">
-                  <Link2 size={15} color="#047857" style={{ flexShrink: 0 }} />
-                  <span style={{ flex: 1, minWidth: 160, overflowWrap: 'anywhere' }}>
-                    Link báo cáo duyệt bài: <strong>{lastShareUrl}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(lastShareUrl);
-                      showToast('Đã sao chép link báo cáo duyệt bài!');
-                    }}
-                  >
-                    <Copy size={12} /> Copy link
-                  </button>
-                  <a href={lastShareUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                    Mở xem trước
-                  </a>
-                </div>
-              )}
             </div>
           )}
 
           {activeAudit && !result && (
             <div className="export-bar">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => void copyRichWordDocs()}
+              >
+                <Copy size={14} /> Copy dán Word / Docs (Giữ H1/H2)
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -1600,6 +1712,15 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
+                disabled={isExportingArticleDocx}
+                onClick={() => void handleExportArticleOnlyDocx()}
+              >
+                {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <FileDown size={14} /> : <Lock size={13} />}{' '}
+                {isExportingArticleDocx ? 'Đang tạo .docx...' : 'Xuất Word bài viết (.docx)'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
                 disabled={isExportingDocx}
                 onClick={() => void handleExportDocxReport()}
               >
@@ -1610,6 +1731,56 @@ export default function App() {
                 {!saasAuthEnabled || effectiveLimits.allowExportDocxPdf ? <Printer size={14} /> : <Lock size={13} />}{' '}
                 Xuất PDF Scorecard
               </button>
+            </div>
+          )}
+
+          {lastShareUrl && (
+            <div
+              ref={shareBannerRef}
+              className="share-link-banner"
+              role="region"
+              aria-label="Link báo cáo duyệt bài công khai vừa tạo"
+            >
+              <div className="share-link-head">
+                <span className="share-link-title">
+                  <Link2 size={15} color="#047857" style={{ flexShrink: 0 }} />
+                  <strong>Link báo cáo duyệt bài công khai</strong>
+                  <span className="share-link-meta">(hiệu lực 90 ngày · người nhận không cần đăng nhập)</span>
+                </span>
+                <button
+                  type="button"
+                  className="share-link-dismiss"
+                  aria-label="Ẩn khung link duyệt bài"
+                  onClick={() => setLastShareUrl(null)}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="share-link-controls">
+                <input
+                  type="text"
+                  readOnly
+                  aria-label="Đường dẫn báo cáo duyệt bài công khai"
+                  className="share-link-input"
+                  value={lastShareUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(lastShareUrl)
+                      .then(() => showToast('Đã sao chép link báo cáo duyệt bài!', 'success'))
+                      .catch(() => showToast('Hãy chọn đường dẫn trong ô và bấm Ctrl+C.', 'warning'));
+                  }}
+                >
+                  <Copy size={12} /> Copy link
+                </button>
+                <a href={lastShareUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                  Mở xem trước
+                </a>
+              </div>
             </div>
           )}
         </div>
@@ -1940,8 +2111,9 @@ export default function App() {
             setResult(null);
             setManualAudit(null);
             setEditedOutput('');
+            setLastShareUrl(null);
             switchAppTab('humanizer');
-            showToast('Đã chuyển bài sang mục Viết lại tự nhiên!');
+            showToast('Đã chuyển bài sang mục Viết lại tự nhiên!', 'info');
           }}
           onToast={showToast}
         />
@@ -1973,8 +2145,9 @@ export default function App() {
             setResult(null);
             setManualAudit(null);
             setEditedOutput('');
+            setLastShareUrl(null);
             switchAppTab('humanizer');
-            showToast(`Đã đưa nội dung & từ khóa "${kw}" sang mục Viết lại tự nhiên!`);
+            showToast(`Đã đưa nội dung & từ khóa "${kw}" sang mục Viết lại tự nhiên!`, 'info');
           }}
           onSendDraftToPlagiarism={(draftText) => {
             setPlagiarismSeedText(draftText);
@@ -2006,12 +2179,12 @@ export default function App() {
             if(a&&!currentUser){const {id:_id,images:_images,...rest}=a;guestTransfer.current={...rest,stage:a.text?'draft':'idea'}}
             openAuthGate('login','Đăng nhập để sử dụng chức năng này.');
           }}
-          onUpgrade={()=>openUpgradeGate()} onRefresh={()=>void refreshCurrentUser()} plagiarism={plagEvidence}
+          onUpgrade={()=>openUpgradeGate()} onRefresh={()=>void refreshCurrentUser()} onToast={showToast} plagiarism={plagEvidence}
           onTool={(tool,a)=>{
             if(tool==='publish'){setPublishFrom(a);setShowPublishModal(true);return}
             if(tool==='humanizer'&&sourceText.trim()&&sourceText!==a.text&&!confirm('Thay văn bản đang mở trong Viết lại bằng bài này?'))return;
             editorOrigin.current={id:a.id,keyword:a.keyword,user:currentUser?.id||'guest'};
-            if(tool==='humanizer'){setSourceText(a.text);setKeywordsInput(a.keyword);setResult(null);setManualAudit(null);setEditedOutput('')}
+            if(tool==='humanizer'){setSourceText(a.text);setKeywordsInput(a.keyword);setResult(null);setManualAudit(null);setEditedOutput('');setLastShareUrl(null)}
             if(tool==='plagiarism'){setPlagiarismSeedText(a.text);setPlagiarismSeedKey(k=>k+1)}
             if(tool==='serp')setSerpSeed({id:crypto.randomUUID(),keyword:a.keyword});
             switchAppTab(tool);
@@ -2324,13 +2497,32 @@ export default function App() {
         <HistoryModal
           items={historyItems}
           onRestore={(item) => {
-            setSourceText(item.sourceText || item.finalText);
+            const restoredSource = item.sourceText || item.finalText;
+            const restoredFinal = (item.finalText || '').trim();
+            setSourceText(restoredSource);
             setKeywordsInput(item.keywords.join(', '));
-            setEditedOutput(item.finalText || '');
             setManualAudit(null);
-            setResult(null);
+            setLastShareUrl(null);
+            if (restoredFinal) {
+              const beforeAudit = analyzeText(restoredSource, undefined, item.keywords, activeBannedPhrases);
+              const afterAudit = analyzeText(restoredFinal, restoredSource, item.keywords, activeBannedPhrases);
+              setEditedOutput(restoredFinal);
+              setResult({
+                beforeAudit,
+                factSheet: item.factSheet || '',
+                finalText: restoredFinal,
+                afterAudit,
+                criticVerdict: 'Khôi phục từ Lịch sử',
+                passesUsed: 1,
+                unfinishedParts: [],
+              });
+              setActiveRightTab('output');
+            } else {
+              setEditedOutput('');
+              setResult(null);
+            }
             switchAppTab('humanizer');
-            showToast(`Đã khôi phục bài "${item.title}" từ lịch sử!`);
+            showToast(`Đã khôi phục bài "${item.title}" từ lịch sử!`, 'info');
           }}
           onDelete={(id) => {
             setHistoryItems(deleteHistoryItem(id));
@@ -2357,7 +2549,7 @@ export default function App() {
         <span className="floating-zalo-text">Hỗ trợ · 0919 113 630</span>
       </a>
 
-      {toast && <div className="toast" data-clarity-mask="true">{toast}</div>}
+      <ToastNotice toast={toast} onDismiss={dismissToast} />
     </div>
   );
 }

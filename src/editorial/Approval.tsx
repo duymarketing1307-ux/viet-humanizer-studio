@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, FileCheck2, Link2, MessageSquare, RefreshCw, Unlink } from 'lucide-react';
+import { copyArticleRichFormat } from '../engine/richFormat';
 import './approval.css';
 
 type Decision = 'approved' | 'changes';
@@ -501,7 +502,27 @@ function PublicReview({ token }: { token: string }) {
       </header>
       <div className="rv-layout">
         <section className="rv-card">
-          <h1>{review.title}</h1>
+          <div className="rv-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+            <h1 style={{ margin: 0 }}>{review.title}</h1>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={async () => {
+                try {
+                  const { rich } = await copyArticleRichFormat(review.text, { fallbackH1: review.title });
+                  setNotice(
+                    rich
+                      ? 'Đã sao chép định dạng Word / Google Docs (giữ H1, H2, H3) — chỉ cần Ctrl+V!'
+                      : 'Đã sao chép nội dung bài viết.'
+                  );
+                } catch {
+                  setError('Hãy bôi đen văn bản và sao chép thủ công.');
+                }
+              }}
+            >
+              <Copy size={14} /> Copy dán Word / Docs
+            </button>
+          </div>
           <article ref={content} className="rv-text">
             {review.text}
           </article>
